@@ -12,6 +12,8 @@
                 <field name="batch_id"/>
                 <field name="variant"/>
                 <field name="revision"/>
+                <field name="first_issued_on"/>
+                <field name="issue_count"/>
                 <field name="issued_on"/>
                 <field name="state"/>
                 <field name="verify_state"/>
@@ -25,6 +27,7 @@
             <form string="品管文档">
                 <header>
                     <button name="action_issue" string="签发" type="object" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_reissue" string="重发" type="object" invisible="state != 'issued'"/>
                     <button name="action_void" string="作废" type="object" invisible="state != 'issued'"/>
                     <field name="state" widget="statusbar"/>
                 </header>
@@ -35,6 +38,8 @@
                             <field name="doc_type"/>
                             <field name="variant"/>
                             <field name="revision"/>
+                            <field name="first_issued_on"/>
+                            <field name="issue_count"/>
                             <field name="supersedes_id"/>
                         </group>
                         <group>
@@ -97,7 +102,120 @@
                 <field name="measured_num"/>
                 <field name="source_version"/>
                 <field name="result"/>
+                <field name="null_reason"/>
+                <field name="approval_state"/>
+                <field name="approved_by"/>
             </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_check_form" model="ir.ui.view">
+        <field name="name">qa.doc.check.form</field>
+        <field name="model">qa.doc.check</field>
+        <field name="arch" type="xml">
+            <form string="判定">
+                <header>
+                    <button name="action_approve" string="审批通过" type="object" class="btn-primary" invisible="approval_state == 'approved'"/>
+                    <button name="action_reject" string="驳回" type="object" invisible="approval_state == 'rejected'"/>
+                    <field name="approval_state" readonly="1"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="document_id"/>
+                            <field name="name"/>
+                            <field name="object_kind"/>
+                            <field name="measure_code"/>
+                            <field name="fact_id"/>
+                            <field name="result"/>
+                            <field name="null_reason"/>
+                            <field name="reason"/>
+                        </group>
+                        <group>
+                            <field name="limit_source_id"/>
+                            <field name="source_version"/>
+                            <field name="limit_checksum"/>
+                            <field name="limit_text"/>
+                            <field name="measured_num"/>
+                            <field name="measured_text"/>
+                            <field name="unit"/>
+                            <field name="approved_by"/>
+                            <field name="approved_at"/>
+                            <field name="approval_note"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 待核汇总（SQL 视图，一批一行） -->
+    <record id="view_qa_doc_check_summary_list" model="ir.ui.view">
+        <field name="name">qa.doc.check.summary.list</field>
+        <field name="model">qa.doc.check.summary</field>
+        <field name="arch" type="xml">
+            <list string="待核汇总" create="0" edit="0">
+                <field name="document_name"/>
+                <field name="product_id"/>
+                <field name="batch_id"/>
+                <field name="variant"/>
+                <field name="state"/>
+                <field name="total_count"/>
+                <field name="tested_count"/>
+                <field name="pass_count"/>
+                <field name="fail_count"/>
+                <field name="pending_count"/>
+                <field name="na_count"/>
+                <field name="pending_items"/>
+                <field name="pending_reasons"/>
+                <field name="summary_text"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- 字段注册表 -->
+    <record id="view_qa_doc_field_list" model="ir.ui.view">
+        <field name="name">qa.doc.field.list</field>
+        <field name="model">qa.doc.field</field>
+        <field name="arch" type="xml">
+            <list string="字段注册" sample="1">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="data_type"/>
+                <field name="unit"/>
+                <field name="entity_scope"/>
+                <field name="required"/>
+                <field name="state"/>
+                <field name="effective_version"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_field_form" model="ir.ui.view">
+        <field name="name">qa.doc.field.form</field>
+        <field name="model">qa.doc.field</field>
+        <field name="arch" type="xml">
+            <form string="字段注册">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="data_type"/>
+                            <field name="unit"/>
+                            <field name="enum_values"/>
+                            <field name="entity_scope"/>
+                        </group>
+                        <group>
+                            <field name="required"/>
+                            <field name="owner"/>
+                            <field name="state"/>
+                            <field name="effective_version"/>
+                            <field name="source_ref"/>
+                            <field name="sequence"/>
+                        </group>
+                    </group>
+                    <field name="note"/>
+                </sheet>
+            </form>
         </field>
     </record>
 
@@ -107,8 +225,13 @@
         <field name="model">qa.doc.fact</field>
         <field name="arch" type="xml">
             <list string="事实" sample="1">
+                <field name="fact_no"/>
+                <field name="source_fact_no"/>
                 <field name="entity_type"/>
                 <field name="entity_key"/>
+                <field name="product_id"/>
+                <field name="batch_id"/>
+                <field name="formula_id"/>
                 <field name="field_code"/>
                 <field name="value_text"/>
                 <field name="value_num"/>
@@ -126,12 +249,17 @@
                 <sheet>
                     <group>
                         <group>
+                            <field name="fact_no"/>
+                            <field name="source_fact_no"/>
                             <field name="entity_type"/>
                             <field name="entity_key"/>
                             <field name="field_code"/>
                             <field name="variant"/>
                         </group>
                         <group>
+                            <field name="product_id"/>
+                            <field name="batch_id"/>
+                            <field name="formula_id"/>
                             <field name="value_text"/>
                             <field name="value_num"/>
                             <field name="unit"/>
@@ -301,9 +429,19 @@
         <field name="res_model">qa.doc.check</field>
         <field name="view_mode">list,form</field>
     </record>
+    <record id="action_qa_doc_check_summary" model="ir.actions.act_window">
+        <field name="name">待核汇总</field>
+        <field name="res_model">qa.doc.check.summary</field>
+        <field name="view_mode">list</field>
+    </record>
     <record id="action_qa_doc_fact" model="ir.actions.act_window">
         <field name="name">事实</field>
         <field name="res_model">qa.doc.fact</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_field" model="ir.actions.act_window">
+        <field name="name">字段注册</field>
+        <field name="res_model">qa.doc.field</field>
         <field name="view_mode">list,form</field>
     </record>
     <record id="action_qa_doc_formula" model="ir.actions.act_window">

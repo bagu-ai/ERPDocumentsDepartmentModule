@@ -11,10 +11,12 @@
 | 文件 | 作用 |
 |---|---|
 | qa_doc_source.py | 素材 qa.doc.source + 图证切片 qa.doc.source.slice（页码/坐标/置信度）。 |
-| qa_doc_fact.py | 事实 qa.doc.fact（variant 进唯一键，null_reason 区分空值语义）。 |
+| qa_doc_fact.py | 事实 qa.doc.fact（fact_no 唯一，product/batch/formula 三维度，variant 进唯一键，null_reason 区分空值语义）。 |
+| qa_doc_field.py | 字段注册表 qa.doc.field（新增字段只加行，事实/投影引用时校验）。 |
 | qa_doc_formula.py | 配方组 qa.doc.formula（投放率正式字段）+ 成分行 qa.doc.ingredient。 |
 | qa_doc_rule.py | 规则 qa.doc.rule / 执行记录 / 模板 / 投影位。 |
-| qa_doc_document.py | 文档 qa.doc.document（revision + 作废链）+ 判定 qa.doc.check（实测×限值）。 |
+| qa_doc_document.py | 文档 qa.doc.document（revision + 重发/作废链）+ 判定 qa.doc.check（实测×限值，含审批）。 |
+| qa_doc_check_summary.py | 待核汇总 qa.doc.check.summary（SQL 视图，一份文档一行）。 |
 
 ## 3. 相关目录（跳转）
 

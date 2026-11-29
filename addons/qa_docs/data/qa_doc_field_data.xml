@@ -1,0 +1,1361 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- 资料字段注册表：136 条事实 → 136 个字段含义（F61–F67 的 doc 行拆为 *_DOC） -->
+    <record id="field_f01" model="qa.doc.field">
+        <field name="code">F01</field>
+        <field name="name">商品名</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">product</field>
+        <field name="required" eval="True"/>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F01</field>
+        <field name="sequence">1</field>
+    </record>
+    <record id="field_f02" model="qa.doc.field">
+        <field name="code">F02</field>
+        <field name="name">中文名</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">product</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F02</field>
+        <field name="sequence">2</field>
+    </record>
+    <record id="field_f03" model="qa.doc.field">
+        <field name="code">F03</field>
+        <field name="name">英文名</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">product</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F03</field>
+        <field name="sequence">3</field>
+    </record>
+    <record id="field_f04" model="qa.doc.field">
+        <field name="code">F04</field>
+        <field name="name">香精编号</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">product</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F04</field>
+        <field name="sequence">4</field>
+    </record>
+    <record id="field_f05" model="qa.doc.field">
+        <field name="code">F05</field>
+        <field name="name">香型</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">product</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F05</field>
+        <field name="sequence">5</field>
+    </record>
+    <record id="field_f06" model="qa.doc.field">
+        <field name="code">F06</field>
+        <field name="name">粒径</field>
+        <field name="data_type">number</field>
+        <field name="unit">mm</field>
+        <field name="entity_scope">product</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F06</field>
+        <field name="sequence">6</field>
+    </record>
+    <record id="field_f07" model="qa.doc.field">
+        <field name="code">F07</field>
+        <field name="name">单粒重</field>
+        <field name="data_type">number</field>
+        <field name="unit">mg</field>
+        <field name="entity_scope">product</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F07</field>
+        <field name="sequence">7</field>
+        <field name="note">原文为区间 21.00±1.50；value_num 取 21.00，raw_text 保留原文。</field>
+    </record>
+    <record id="field_f10" model="qa.doc.field">
+        <field name="code">F10</field>
+        <field name="name">生产批号</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">batch</field>
+        <field name="required" eval="True"/>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F10</field>
+        <field name="sequence">8</field>
+    </record>
+    <record id="field_f11" model="qa.doc.field">
+        <field name="code">F11</field>
+        <field name="name">生产日</field>
+        <field name="data_type">date</field>
+        <field name="unit">日</field>
+        <field name="entity_scope">batch</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F11</field>
+        <field name="sequence">9</field>
+    </record>
+    <record id="field_f12" model="qa.doc.field">
+        <field name="code">F12</field>
+        <field name="name">签发日</field>
+        <field name="data_type">date</field>
+        <field name="unit">日</field>
+        <field name="entity_scope">batch</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F12</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="field_f13" model="qa.doc.field">
+        <field name="code">F13</field>
+        <field name="name">到期日</field>
+        <field name="data_type">date</field>
+        <field name="unit">日</field>
+        <field name="entity_scope">batch</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F13</field>
+        <field name="sequence">11</field>
+    </record>
+    <record id="field_f14" model="qa.doc.field">
+        <field name="code">F14</field>
+        <field name="name">保质期</field>
+        <field name="data_type">integer</field>
+        <field name="unit">天</field>
+        <field name="entity_scope">batch</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F14</field>
+        <field name="sequence">12</field>
+        <field name="note">保质期，单位天。</field>
+    </record>
+    <record id="field_f20" model="qa.doc.field">
+        <field name="code">F20</field>
+        <field name="name">外观实测</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F20</field>
+        <field name="sequence">13</field>
+    </record>
+    <record id="field_f21" model="qa.doc.field">
+        <field name="code">F21</field>
+        <field name="name">气味实测</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F21</field>
+        <field name="sequence">14</field>
+    </record>
+    <record id="field_f22" model="qa.doc.field">
+        <field name="code">F22</field>
+        <field name="name">粒径实测</field>
+        <field name="data_type">number</field>
+        <field name="unit">mm</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F22</field>
+        <field name="sequence">15</field>
+    </record>
+    <record id="field_f23" model="qa.doc.field">
+        <field name="code">F23</field>
+        <field name="name">粒径规格</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F23</field>
+        <field name="sequence">16</field>
+        <field name="note">规格原文；判定时解析为 limit_min/limit_max。</field>
+    </record>
+    <record id="field_f24" model="qa.doc.field">
+        <field name="code">F24</field>
+        <field name="name">粒径通过率</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F24</field>
+        <field name="sequence">17</field>
+    </record>
+    <record id="field_f25" model="qa.doc.field">
+        <field name="code">F25</field>
+        <field name="name">压破力实测</field>
+        <field name="data_type">number</field>
+        <field name="unit">N</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F25</field>
+        <field name="sequence">18</field>
+    </record>
+    <record id="field_f26" model="qa.doc.field">
+        <field name="code">F26</field>
+        <field name="name">压破力规格</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F26</field>
+        <field name="sequence">19</field>
+        <field name="note">规格原文；判定时解析为 limit_min/limit_max。</field>
+    </record>
+    <record id="field_f27" model="qa.doc.field">
+        <field name="code">F27</field>
+        <field name="name">压破力通过率</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F27</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="field_f28" model="qa.doc.field">
+        <field name="code">F28</field>
+        <field name="name">单粒重实测</field>
+        <field name="data_type">number</field>
+        <field name="unit">mg</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F28</field>
+        <field name="sequence">21</field>
+    </record>
+    <record id="field_f29" model="qa.doc.field">
+        <field name="code">F29</field>
+        <field name="name">压缩比实测</field>
+        <field name="data_type">number</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F29</field>
+        <field name="sequence">22</field>
+    </record>
+    <record id="field_f30" model="qa.doc.field">
+        <field name="code">F30</field>
+        <field name="name">高度实测</field>
+        <field name="data_type">number</field>
+        <field name="unit">mm</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F30</field>
+        <field name="sequence">23</field>
+    </record>
+    <record id="field_f31" model="qa.doc.field">
+        <field name="code">F31</field>
+        <field name="name">高度规格</field>
+        <field name="data_type">text</field>
+        <field name="unit">mm</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F31</field>
+        <field name="sequence">24</field>
+        <field name="note">规格原文；判定时解析为 limit_min/limit_max。</field>
+    </record>
+    <record id="field_f32" model="qa.doc.field">
+        <field name="code">F32</field>
+        <field name="name">需氧菌规格</field>
+        <field name="data_type">text</field>
+        <field name="unit">cfu/g</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F32</field>
+        <field name="sequence">25</field>
+        <field name="note">规格原文；判定时解析为 limit_min/limit_max。</field>
+    </record>
+    <record id="field_f33" model="qa.doc.field">
+        <field name="code">F33</field>
+        <field name="name">铅规格</field>
+        <field name="data_type">text</field>
+        <field name="unit">ppm</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F33</field>
+        <field name="sequence">26</field>
+        <field name="note">规格原文；判定时解析为 limit_min/limit_max。</field>
+    </record>
+    <record id="field_f34" model="qa.doc.field">
+        <field name="code">F34</field>
+        <field name="name">砷规格</field>
+        <field name="data_type">text</field>
+        <field name="unit">ppm</field>
+        <field name="entity_scope">test</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F34</field>
+        <field name="sequence">27</field>
+        <field name="note">规格原文；判定时解析为 limit_min/limit_max。</field>
+    </record>
+    <record id="field_f90" model="qa.doc.field">
+        <field name="code">F90</field>
+        <field name="name">检测人</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">any</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F90</field>
+        <field name="sequence">28</field>
+    </record>
+    <record id="field_f91" model="qa.doc.field">
+        <field name="code">F91</field>
+        <field name="name">审核人</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">any</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F91</field>
+        <field name="sequence">29</field>
+    </record>
+    <record id="field_f61_doc" model="qa.doc.field">
+        <field name="code">F61_DOC</field>
+        <field name="name">PCT 客户版（文档状态）</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">document</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F61</field>
+        <field name="sequence">30</field>
+        <field name="note">源表 F61 同时表示成分浓度；按 entity=doc 拆分为 F61_DOC，F61 保留给成分浓度。</field>
+    </record>
+    <record id="field_f62_doc" model="qa.doc.field">
+        <field name="code">F62_DOC</field>
+        <field name="name">PCT 海关版（文档状态）</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">document</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F62</field>
+        <field name="sequence">31</field>
+        <field name="note">源表 F62 同时表示成分浓度；按 entity=doc 拆分为 F62_DOC，F62 保留给成分浓度。</field>
+    </record>
+    <record id="field_f63_doc" model="qa.doc.field">
+        <field name="code">F63_DOC</field>
+        <field name="name">CoA（文档状态）</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">document</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F63</field>
+        <field name="sequence">32</field>
+        <field name="note">源表 F63 同时表示成分浓度；按 entity=doc 拆分为 F63_DOC，F63 保留给成分浓度。</field>
+    </record>
+    <record id="field_f64_doc" model="qa.doc.field">
+        <field name="code">F64_DOC</field>
+        <field name="name">TDS 客户版（文档状态）</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">document</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F64</field>
+        <field name="sequence">33</field>
+        <field name="note">源表 F64 同时表示成分浓度；按 entity=doc 拆分为 F64_DOC，F64 保留给成分浓度。</field>
+    </record>
+    <record id="field_f65_doc" model="qa.doc.field">
+        <field name="code">F65_DOC</field>
+        <field name="name">TDS 海关版（文档状态）</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">document</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F65</field>
+        <field name="sequence">34</field>
+        <field name="note">源表 F65 同时表示成分浓度；按 entity=doc 拆分为 F65_DOC，F65 保留给成分浓度。</field>
+    </record>
+    <record id="field_f66_doc" model="qa.doc.field">
+        <field name="code">F66_DOC</field>
+        <field name="name">MSDS 中文（文档状态）</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">document</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F66</field>
+        <field name="sequence">35</field>
+        <field name="note">源表 F66 同时表示成分浓度；按 entity=doc 拆分为 F66_DOC，F66 保留给成分浓度。</field>
+    </record>
+    <record id="field_f67_doc" model="qa.doc.field">
+        <field name="code">F67_DOC</field>
+        <field name="name">MSDS 英文（文档状态）</field>
+        <field name="data_type">text</field>
+        <field name="entity_scope">document</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F67</field>
+        <field name="sequence">36</field>
+        <field name="note">源表 F67 同时表示成分浓度；按 entity=doc 拆分为 F67_DOC，F67 保留给成分浓度。</field>
+    </record>
+    <record id="field_f40" model="qa.doc.field">
+        <field name="code">F40</field>
+        <field name="name">2-甲基丁酸乙酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F40</field>
+        <field name="sequence">37</field>
+    </record>
+    <record id="field_f1040" model="qa.doc.field">
+        <field name="code">F1040</field>
+        <field name="name">2-甲基丁酸乙酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1040</field>
+        <field name="sequence">38</field>
+    </record>
+    <record id="field_f41" model="qa.doc.field">
+        <field name="code">F41</field>
+        <field name="name">叶醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F41</field>
+        <field name="sequence">39</field>
+    </record>
+    <record id="field_f1041" model="qa.doc.field">
+        <field name="code">F1041</field>
+        <field name="name">叶醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1041</field>
+        <field name="sequence">40</field>
+    </record>
+    <record id="field_f42" model="qa.doc.field">
+        <field name="code">F42</field>
+        <field name="name">乙酸异戊酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F42</field>
+        <field name="sequence">41</field>
+    </record>
+    <record id="field_f1042" model="qa.doc.field">
+        <field name="code">F1042</field>
+        <field name="name">乙酸异戊酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1042</field>
+        <field name="sequence">42</field>
+    </record>
+    <record id="field_f43" model="qa.doc.field">
+        <field name="code">F43</field>
+        <field name="name">顺式-3-己烯-1-醇乙酸酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F43</field>
+        <field name="sequence">43</field>
+    </record>
+    <record id="field_f1043" model="qa.doc.field">
+        <field name="code">F1043</field>
+        <field name="name">顺式-3-己烯-1-醇乙酸酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1043</field>
+        <field name="sequence">44</field>
+    </record>
+    <record id="field_f44" model="qa.doc.field">
+        <field name="code">F44</field>
+        <field name="name">乙酸己酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F44</field>
+        <field name="sequence">45</field>
+    </record>
+    <record id="field_f1044" model="qa.doc.field">
+        <field name="code">F1044</field>
+        <field name="name">乙酸己酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1044</field>
+        <field name="sequence">46</field>
+    </record>
+    <record id="field_f45" model="qa.doc.field">
+        <field name="code">F45</field>
+        <field name="name">丁酸异戊酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F45</field>
+        <field name="sequence">47</field>
+    </record>
+    <record id="field_f1045" model="qa.doc.field">
+        <field name="code">F1045</field>
+        <field name="name">丁酸异戊酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1045</field>
+        <field name="sequence">48</field>
+    </record>
+    <record id="field_f46" model="qa.doc.field">
+        <field name="code">F46</field>
+        <field name="name">L-薄荷醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F46</field>
+        <field name="sequence">49</field>
+    </record>
+    <record id="field_f1046" model="qa.doc.field">
+        <field name="code">F1046</field>
+        <field name="name">L-薄荷醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1046</field>
+        <field name="sequence">50</field>
+    </record>
+    <record id="field_f47" model="qa.doc.field">
+        <field name="code">F47</field>
+        <field name="name">留兰香油 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F47</field>
+        <field name="sequence">51</field>
+    </record>
+    <record id="field_f1047" model="qa.doc.field">
+        <field name="code">F1047</field>
+        <field name="name">留兰香油 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1047</field>
+        <field name="sequence">52</field>
+    </record>
+    <record id="field_f48" model="qa.doc.field">
+        <field name="code">F48</field>
+        <field name="name">椒样薄荷油 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F48</field>
+        <field name="sequence">53</field>
+    </record>
+    <record id="field_f1048" model="qa.doc.field">
+        <field name="code">F1048</field>
+        <field name="name">椒样薄荷油 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1048</field>
+        <field name="sequence">54</field>
+    </record>
+    <record id="field_f49" model="qa.doc.field">
+        <field name="code">F49</field>
+        <field name="name">辛癸酸甘油酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F49</field>
+        <field name="sequence">55</field>
+    </record>
+    <record id="field_f1049" model="qa.doc.field">
+        <field name="code">F1049</field>
+        <field name="name">辛癸酸甘油酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1049</field>
+        <field name="sequence">56</field>
+    </record>
+    <record id="field_f50" model="qa.doc.field">
+        <field name="code">F50</field>
+        <field name="name">2-甲基丁酸乙酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F50</field>
+        <field name="sequence">57</field>
+    </record>
+    <record id="field_f1050" model="qa.doc.field">
+        <field name="code">F1050</field>
+        <field name="name">2-甲基丁酸乙酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1050</field>
+        <field name="sequence">58</field>
+    </record>
+    <record id="field_f51" model="qa.doc.field">
+        <field name="code">F51</field>
+        <field name="name">顺式-3-己烯-1-醇乙酸酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F51</field>
+        <field name="sequence">59</field>
+    </record>
+    <record id="field_f1051" model="qa.doc.field">
+        <field name="code">F1051</field>
+        <field name="name">顺式-3-己烯-1-醇乙酸酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1051</field>
+        <field name="sequence">60</field>
+    </record>
+    <record id="field_f52" model="qa.doc.field">
+        <field name="code">F52</field>
+        <field name="name">丁酸异戊酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F52</field>
+        <field name="sequence">61</field>
+    </record>
+    <record id="field_f1052" model="qa.doc.field">
+        <field name="code">F1052</field>
+        <field name="name">丁酸异戊酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1052</field>
+        <field name="sequence">62</field>
+    </record>
+    <record id="field_f53" model="qa.doc.field">
+        <field name="code">F53</field>
+        <field name="name">L-薄荷醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F53</field>
+        <field name="sequence">63</field>
+    </record>
+    <record id="field_f1053" model="qa.doc.field">
+        <field name="code">F1053</field>
+        <field name="name">L-薄荷醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1053</field>
+        <field name="sequence">64</field>
+    </record>
+    <record id="field_f54" model="qa.doc.field">
+        <field name="code">F54</field>
+        <field name="name">留兰香油 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F54</field>
+        <field name="sequence">65</field>
+    </record>
+    <record id="field_f1054" model="qa.doc.field">
+        <field name="code">F1054</field>
+        <field name="name">留兰香油 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1054</field>
+        <field name="sequence">66</field>
+    </record>
+    <record id="field_f55" model="qa.doc.field">
+        <field name="code">F55</field>
+        <field name="name">椒样薄荷油 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F55</field>
+        <field name="sequence">67</field>
+    </record>
+    <record id="field_f1055" model="qa.doc.field">
+        <field name="code">F1055</field>
+        <field name="name">椒样薄荷油 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1055</field>
+        <field name="sequence">68</field>
+    </record>
+    <record id="field_f56" model="qa.doc.field">
+        <field name="code">F56</field>
+        <field name="name">辛癸酸甘油酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F56</field>
+        <field name="sequence">69</field>
+    </record>
+    <record id="field_f1056" model="qa.doc.field">
+        <field name="code">F1056</field>
+        <field name="name">辛癸酸甘油酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1056</field>
+        <field name="sequence">70</field>
+    </record>
+    <record id="field_f57" model="qa.doc.field">
+        <field name="code">F57</field>
+        <field name="name">异丁酸 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F57</field>
+        <field name="sequence">71</field>
+    </record>
+    <record id="field_f1057" model="qa.doc.field">
+        <field name="code">F1057</field>
+        <field name="name">异丁酸 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1057</field>
+        <field name="sequence">72</field>
+    </record>
+    <record id="field_f58" model="qa.doc.field">
+        <field name="code">F58</field>
+        <field name="name">乙酸己酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F58</field>
+        <field name="sequence">73</field>
+    </record>
+    <record id="field_f1058" model="qa.doc.field">
+        <field name="code">F1058</field>
+        <field name="name">乙酸己酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1058</field>
+        <field name="sequence">74</field>
+    </record>
+    <record id="field_f59" model="qa.doc.field">
+        <field name="code">F59</field>
+        <field name="name">丁酸异戊酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F59</field>
+        <field name="sequence">75</field>
+    </record>
+    <record id="field_f1059" model="qa.doc.field">
+        <field name="code">F1059</field>
+        <field name="name">丁酸异戊酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1059</field>
+        <field name="sequence">76</field>
+    </record>
+    <record id="field_f60" model="qa.doc.field">
+        <field name="code">F60</field>
+        <field name="name">乙酸 2-甲基丁酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F60</field>
+        <field name="sequence">77</field>
+    </record>
+    <record id="field_f1060" model="qa.doc.field">
+        <field name="code">F1060</field>
+        <field name="name">乙酸 2-甲基丁酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1060</field>
+        <field name="sequence">78</field>
+    </record>
+    <record id="field_f61" model="qa.doc.field">
+        <field name="code">F61</field>
+        <field name="name">己酸烯丙酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F61</field>
+        <field name="sequence">79</field>
+    </record>
+    <record id="field_f1061" model="qa.doc.field">
+        <field name="code">F1061</field>
+        <field name="name">己酸烯丙酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1061</field>
+        <field name="sequence">80</field>
+    </record>
+    <record id="field_f62" model="qa.doc.field">
+        <field name="code">F62</field>
+        <field name="name">芳樟醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F62</field>
+        <field name="sequence">81</field>
+    </record>
+    <record id="field_f1062" model="qa.doc.field">
+        <field name="code">F1062</field>
+        <field name="name">芳樟醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1062</field>
+        <field name="sequence">82</field>
+    </record>
+    <record id="field_f63" model="qa.doc.field">
+        <field name="code">F63</field>
+        <field name="name">α-松油醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F63</field>
+        <field name="sequence">83</field>
+    </record>
+    <record id="field_f1063" model="qa.doc.field">
+        <field name="code">F1063</field>
+        <field name="name">α-松油醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1063</field>
+        <field name="sequence">84</field>
+    </record>
+    <record id="field_f64" model="qa.doc.field">
+        <field name="code">F64</field>
+        <field name="name">乙基麦芽酚 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F64</field>
+        <field name="sequence">85</field>
+    </record>
+    <record id="field_f1064" model="qa.doc.field">
+        <field name="code">F1064</field>
+        <field name="name">乙基麦芽酚 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1064</field>
+        <field name="sequence">86</field>
+    </record>
+    <record id="field_f65" model="qa.doc.field">
+        <field name="code">F65</field>
+        <field name="name">D,L-香茅醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F65</field>
+        <field name="sequence">87</field>
+    </record>
+    <record id="field_f1065" model="qa.doc.field">
+        <field name="code">F1065</field>
+        <field name="name">D,L-香茅醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1065</field>
+        <field name="sequence">88</field>
+    </record>
+    <record id="field_f66" model="qa.doc.field">
+        <field name="code">F66</field>
+        <field name="name">己酸异戊酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F66</field>
+        <field name="sequence">89</field>
+    </record>
+    <record id="field_f1066" model="qa.doc.field">
+        <field name="code">F1066</field>
+        <field name="name">己酸异戊酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1066</field>
+        <field name="sequence">90</field>
+    </record>
+    <record id="field_f67" model="qa.doc.field">
+        <field name="code">F67</field>
+        <field name="name">香叶醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F67</field>
+        <field name="sequence">91</field>
+    </record>
+    <record id="field_f1067" model="qa.doc.field">
+        <field name="code">F1067</field>
+        <field name="name">香叶醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1067</field>
+        <field name="sequence">92</field>
+    </record>
+    <record id="field_f68" model="qa.doc.field">
+        <field name="code">F68</field>
+        <field name="name">癸酸 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F68</field>
+        <field name="sequence">93</field>
+    </record>
+    <record id="field_f1068" model="qa.doc.field">
+        <field name="code">F1068</field>
+        <field name="name">癸酸 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1068</field>
+        <field name="sequence">94</field>
+    </record>
+    <record id="field_f69" model="qa.doc.field">
+        <field name="code">F69</field>
+        <field name="name">β-大马酮 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F69</field>
+        <field name="sequence">95</field>
+    </record>
+    <record id="field_f1069" model="qa.doc.field">
+        <field name="code">F1069</field>
+        <field name="name">β-大马酮 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1069</field>
+        <field name="sequence">96</field>
+    </record>
+    <record id="field_f70" model="qa.doc.field">
+        <field name="code">F70</field>
+        <field name="name">γ-癸内酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F70</field>
+        <field name="sequence">97</field>
+    </record>
+    <record id="field_f1070" model="qa.doc.field">
+        <field name="code">F1070</field>
+        <field name="name">γ-癸内酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1070</field>
+        <field name="sequence">98</field>
+    </record>
+    <record id="field_f71" model="qa.doc.field">
+        <field name="code">F71</field>
+        <field name="name">β-紫罗兰酮 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F71</field>
+        <field name="sequence">99</field>
+    </record>
+    <record id="field_f1071" model="qa.doc.field">
+        <field name="code">F1071</field>
+        <field name="name">β-紫罗兰酮 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1071</field>
+        <field name="sequence">100</field>
+    </record>
+    <record id="field_f72" model="qa.doc.field">
+        <field name="code">F72</field>
+        <field name="name">桃醛 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F72</field>
+        <field name="sequence">101</field>
+    </record>
+    <record id="field_f1072" model="qa.doc.field">
+        <field name="code">F1072</field>
+        <field name="name">桃醛 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1072</field>
+        <field name="sequence">102</field>
+    </record>
+    <record id="field_f73" model="qa.doc.field">
+        <field name="code">F73</field>
+        <field name="name">γ-十二内酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F73</field>
+        <field name="sequence">103</field>
+    </record>
+    <record id="field_f1073" model="qa.doc.field">
+        <field name="code">F1073</field>
+        <field name="name">γ-十二内酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1073</field>
+        <field name="sequence">104</field>
+    </record>
+    <record id="field_f74" model="qa.doc.field">
+        <field name="code">F74</field>
+        <field name="name">δ-十二内酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F74</field>
+        <field name="sequence">105</field>
+    </record>
+    <record id="field_f1074" model="qa.doc.field">
+        <field name="code">F1074</field>
+        <field name="name">δ-十二内酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1074</field>
+        <field name="sequence">106</field>
+    </record>
+    <record id="field_f75" model="qa.doc.field">
+        <field name="code">F75</field>
+        <field name="name">L-薄荷醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F75</field>
+        <field name="sequence">107</field>
+    </record>
+    <record id="field_f1075" model="qa.doc.field">
+        <field name="code">F1075</field>
+        <field name="name">L-薄荷醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1075</field>
+        <field name="sequence">108</field>
+    </record>
+    <record id="field_f76" model="qa.doc.field">
+        <field name="code">F76</field>
+        <field name="name">椒样薄荷油 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F76</field>
+        <field name="sequence">109</field>
+    </record>
+    <record id="field_f1076" model="qa.doc.field">
+        <field name="code">F1076</field>
+        <field name="name">椒样薄荷油 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1076</field>
+        <field name="sequence">110</field>
+    </record>
+    <record id="field_f77" model="qa.doc.field">
+        <field name="code">F77</field>
+        <field name="name">天竺葵油 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F77</field>
+        <field name="sequence">111</field>
+    </record>
+    <record id="field_f1077" model="qa.doc.field">
+        <field name="code">F1077</field>
+        <field name="name">天竺葵油 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1077</field>
+        <field name="sequence">112</field>
+    </record>
+    <record id="field_f78" model="qa.doc.field">
+        <field name="code">F78</field>
+        <field name="name">辛癸酸甘油酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F78</field>
+        <field name="sequence">113</field>
+    </record>
+    <record id="field_f1078" model="qa.doc.field">
+        <field name="code">F1078</field>
+        <field name="name">辛癸酸甘油酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1078</field>
+        <field name="sequence">114</field>
+    </record>
+    <record id="field_f79" model="qa.doc.field">
+        <field name="code">F79</field>
+        <field name="name">丁酸异戊酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F79</field>
+        <field name="sequence">115</field>
+    </record>
+    <record id="field_f1079" model="qa.doc.field">
+        <field name="code">F1079</field>
+        <field name="name">丁酸异戊酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1079</field>
+        <field name="sequence">116</field>
+    </record>
+    <record id="field_f80" model="qa.doc.field">
+        <field name="code">F80</field>
+        <field name="name">芳樟醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F80</field>
+        <field name="sequence">117</field>
+    </record>
+    <record id="field_f1080" model="qa.doc.field">
+        <field name="code">F1080</field>
+        <field name="name">芳樟醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1080</field>
+        <field name="sequence">118</field>
+    </record>
+    <record id="field_f81" model="qa.doc.field">
+        <field name="code">F81</field>
+        <field name="name">α-松油醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F81</field>
+        <field name="sequence">119</field>
+    </record>
+    <record id="field_f1081" model="qa.doc.field">
+        <field name="code">F1081</field>
+        <field name="name">α-松油醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1081</field>
+        <field name="sequence">120</field>
+    </record>
+    <record id="field_f82" model="qa.doc.field">
+        <field name="code">F82</field>
+        <field name="name">乙基麦芽酚 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F82</field>
+        <field name="sequence">121</field>
+    </record>
+    <record id="field_f1082" model="qa.doc.field">
+        <field name="code">F1082</field>
+        <field name="name">乙基麦芽酚 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1082</field>
+        <field name="sequence">122</field>
+    </record>
+    <record id="field_f83" model="qa.doc.field">
+        <field name="code">F83</field>
+        <field name="name">D,L-香茅醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F83</field>
+        <field name="sequence">123</field>
+    </record>
+    <record id="field_f1083" model="qa.doc.field">
+        <field name="code">F1083</field>
+        <field name="name">D,L-香茅醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1083</field>
+        <field name="sequence">124</field>
+    </record>
+    <record id="field_f84" model="qa.doc.field">
+        <field name="code">F84</field>
+        <field name="name">β-大马酮 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F84</field>
+        <field name="sequence">125</field>
+    </record>
+    <record id="field_f1084" model="qa.doc.field">
+        <field name="code">F1084</field>
+        <field name="name">β-大马酮 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1084</field>
+        <field name="sequence">126</field>
+    </record>
+    <record id="field_f85" model="qa.doc.field">
+        <field name="code">F85</field>
+        <field name="name">γ-癸内酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F85</field>
+        <field name="sequence">127</field>
+    </record>
+    <record id="field_f1085" model="qa.doc.field">
+        <field name="code">F1085</field>
+        <field name="name">γ-癸内酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1085</field>
+        <field name="sequence">128</field>
+    </record>
+    <record id="field_f86" model="qa.doc.field">
+        <field name="code">F86</field>
+        <field name="name">β-紫罗兰酮 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F86</field>
+        <field name="sequence">129</field>
+    </record>
+    <record id="field_f1086" model="qa.doc.field">
+        <field name="code">F1086</field>
+        <field name="name">β-紫罗兰酮 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1086</field>
+        <field name="sequence">130</field>
+    </record>
+    <record id="field_f87" model="qa.doc.field">
+        <field name="code">F87</field>
+        <field name="name">L-薄荷醇 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F87</field>
+        <field name="sequence">131</field>
+    </record>
+    <record id="field_f1087" model="qa.doc.field">
+        <field name="code">F1087</field>
+        <field name="name">L-薄荷醇 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1087</field>
+        <field name="sequence">132</field>
+    </record>
+    <record id="field_f88" model="qa.doc.field">
+        <field name="code">F88</field>
+        <field name="name">椒样薄荷油 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F88</field>
+        <field name="sequence">133</field>
+    </record>
+    <record id="field_f1088" model="qa.doc.field">
+        <field name="code">F1088</field>
+        <field name="name">椒样薄荷油 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1088</field>
+        <field name="sequence">134</field>
+    </record>
+    <record id="field_f89" model="qa.doc.field">
+        <field name="code">F89</field>
+        <field name="name">辛癸酸甘油酯 / 成品浓度</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F89</field>
+        <field name="sequence">135</field>
+    </record>
+    <record id="field_f1089" model="qa.doc.field">
+        <field name="code">F1089</field>
+        <field name="name">辛癸酸甘油酯 / 香精内</field>
+        <field name="data_type">number</field>
+        <field name="unit">%</field>
+        <field name="entity_scope">comp</field>
+        <field name="owner">资料部</field>
+        <field name="source_ref">05_事实 F1089</field>
+        <field name="sequence">136</field>
+    </record>
+</odoo>

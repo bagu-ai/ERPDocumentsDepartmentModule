@@ -318,6 +318,7 @@ coa = get_doc("coa", coa_tpl)
 ensure_pass_checks(coa)
 ensure_pending_checks(coa)
 if coa.state == "draft":
+    coa.signer_name = "pilot（升级前占位）"
     try:
         with env.cr.savepoint():
             coa.action_issue()
@@ -330,6 +331,7 @@ else:
 tds = get_doc("tds_customer", tds_tpl)
 ensure_pass_checks(tds)
 if tds.state == "draft":
+    tds.signer_name = "pilot（升级前占位）"
     tds.action_issue()
     log("TDS issued state=%s issue_count=%s" % (tds.state, tds.issue_count))
     action = tds.action_reissue()

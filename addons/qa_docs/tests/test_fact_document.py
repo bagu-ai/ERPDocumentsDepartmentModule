@@ -152,10 +152,33 @@ class TestDocFactDocument(TransactionCase):
         with self.assertRaises(Exception), self.env.cr.savepoint():
             doc.action_issue()
         check.action_approve()
+        doc.signer_name = "测试签发人"
         doc.action_issue()
         self.assertEqual(doc.state, "issued")
         self.assertTrue(doc.first_issued_on)
         self.assertEqual(doc.issue_count, 1)
+        self.assertEqual(doc.signer_name, "测试签发人")
+        self.assertTrue(doc.signed_at)
+
+    def test_issue_requires_signer(self):
+        doc = self.env["qa.doc.document"].create(
+            {"doc_type": "coa", "product_id": self.product.id}
+        )
+        self.env["qa.doc.check"].create(
+            {
+                "name": "压破力",
+                "document_id": doc.id,
+                "result": "pass",
+                "limit_text": "12.00-22.00",
+                "measured_num": 17.51,
+            }
+        )
+        with self.assertRaises(Exception), self.env.cr.savepoint():
+            doc.action_issue()
+        doc.signer_name = "外部签发人"
+        doc.action_issue()
+        self.assertEqual(doc.signer_name, "外部签发人")
+        self.assertTrue(doc.signed_at)
 
     def test_reissue_creates_next_revision_and_voids_old(self):
         doc = self.env["qa.doc.document"].create(
@@ -170,6 +193,7 @@ class TestDocFactDocument(TransactionCase):
                 "measured_num": 17.51,
             }
         )
+        doc.signer_name = "测试签发人"
         doc.action_issue()
         action = doc.action_reissue()
         new = self.env["qa.doc.document"].browse(action["res_id"])
@@ -284,6 +308,7 @@ class TestDocFactDocument(TransactionCase):
                 "measured_num": 17.51,
             }
         )
+        doc.signer_name = "测试签发人"
         doc.action_issue()
         self.assertEqual(doc.state, "issued")
         self.assertEqual(doc.template_id, template)

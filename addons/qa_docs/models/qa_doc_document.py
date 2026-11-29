@@ -52,6 +52,17 @@ class QaDocDocument(models.Model):
         help="doc→fact 回读校验结果",
     )
     supersedes_id = fields.Many2one("qa.doc.document", string="替代的旧版")
+    signer_id = fields.Many2one(
+        "res.users",
+        string="签发人（系统用户）",
+        help="不固定；每次签发时选择。外部/非系统用户可只填下面的姓名。",
+    )
+    signer_name = fields.Char(
+        string="签发人姓名（快照）",
+        help="签发时写入；选择系统用户时自动取用户姓名。",
+    )
+    signed_at = fields.Datetime(string="签发时间", readonly=True, copy=False)
+    sign_note = fields.Char(string="签发/代签说明")
     check_ids = fields.One2many("qa.doc.check", "document_id", string="判定")
     run_ids = fields.One2many("qa.doc.rule.run", "document_id", string="规则执行")
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
@@ -74,8 +85,18 @@ class QaDocDocument(models.Model):
                 )
         return super().create(vals_list)
 
+    @api.onchange("signer_id")
+    def _onchange_signer_id(self):
+        if self.signer_id:
+            self.signer_name = self.signer_id.name
+
     def action_issue(self):
-        """签发前校验：存在技术失败/未通过的判定，不得签发（D17）。"""
+        """签发前校验：判定通过 + 签发人已填；签发人选择不固定，但必须留痕。"""
+        can_issue = self.env.user.has_group(
+            "qa_docs.group_docs_manager"
+        ) or self.env.user.has_group("base.group_system")
+        if not can_issue:
+            raise UserError("只有资料组主管或系统管理员可以签发。")
         for doc in self:
             if doc.state != "draft":
                 raise UserError("只有草稿状态的文档可以签发。")
@@ -92,10 +113,24 @@ class QaDocDocument(models.Model):
                     "存在未通过、待核或未审批的不判定项，不能签发：%s"
                     % ", ".join(blocking.mapped("name") or ["判定"])
                 )
+            if not doc.signer_id and not doc.signer_name:
+                raise UserError("请填写签发人后再签发。")
+            if doc.signer_id:
+                signer = doc.signer_id
+                if not (
+                    signer.has_group("qa_docs.group_docs_manager")
+                    or signer.has_group("base.group_system")
+                ):
+                    raise UserError(
+                        "签发人必须是资料组主管或系统管理员；外部签发请只填姓名并说明。"
+                    )
+            signer_name = doc.signer_id.name if doc.signer_id else doc.signer_name
             issued_on = doc.issued_on or fields.Date.context_today(doc)
             vals = {
                 "state": "issued",
                 "issued_on": issued_on,
+                "signer_name": signer_name,
+                "signed_at": fields.Datetime.now(),
                 "issue_count": (doc.issue_count or 0) + 1,
             }
             if not doc.first_issued_on:

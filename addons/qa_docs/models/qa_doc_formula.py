@@ -6,8 +6,19 @@ class QaDocFormula(models.Model):
 
     _name = "qa.doc.formula"
     _description = "配方组"
-    _order = "product_id, variant, version desc"
+    _order = "product_id, formula_type, variant, version desc"
 
+    formula_type = fields.Selection(
+        [
+            ("aroma", "香精配方"),
+            ("shell", "壁材配方"),
+            ("mixed", "混合配方"),
+        ],
+        default="aroma",
+        required=True,
+        index=True,
+        help="壁材配方选 shell；香精配方选 aroma。壁材不固定 10%，按产品/版本填写。",
+    )
     name = fields.Char(required=True, default="/")
     product_id = fields.Many2one("product.product", string="产品", index=True)
     flavor_code = fields.Char(
@@ -21,7 +32,9 @@ class QaDocFormula(models.Model):
         [("customer", "客户版"), ("customs", "海关版")], default="customer", required=True
     )
     dosage_rate = fields.Float(
-        string="香精投放率", digits=(6, 4), help="正式字段：0.9 / 1.0 / 0.85 由香精组提供，不由资料部反算"
+        string="香精投放率",
+        digits=(6, 4),
+        help="正式字段：0.9 / 1.0 / 0.85 由香精组提供，不由资料部反算；壁材配方不使用。",
     )
     version = fields.Char(default="v1", required=True)
     effective_from = fields.Date(default=fields.Date.context_today)

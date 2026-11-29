@@ -1,0 +1,575 @@
+{
+  "source": {
+    "path": "data-samples/qa_doc_pilot_source.xlsx",
+    "name": "资料部→平台 字段对照与样例.xlsx",
+    "sha256": "6f74702c199b12b357c15db175980e912496358a0b105e766e77ba1135e0ad60",
+    "version_label": "2026-11-28",
+    "original_path": "c:\\Users\\HP\\Desktop\\??????????\\?????? ???????.xlsx"
+  },
+  "product": {
+    "key": "HU-72164-2",
+    "name": "芳香胶囊（Apple）",
+    "aliases": {
+      "hu": "HU-72164-2",
+      "tb": "TB-72164-2"
+    }
+  },
+  "batch": {
+    "key": "201026-004",
+    "batch_type": "capsule",
+    "production_date": "2026-10-20",
+    "expiry": "2027-10-19"
+  },
+  "flavor_code": "SS-102203-4",
+  "facts": [
+    {
+      "entity_type": "product",
+      "entity_key": "HU-72164-2",
+      "field_code": "F01",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "HU-72164-2",
+      "source_fact_no": "F01",
+      "value_text": "HU-72164-2"
+    },
+    {
+      "entity_type": "product",
+      "entity_key": "HU-72164-2",
+      "field_code": "F02",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "芳香胶囊",
+      "source_fact_no": "F02",
+      "value_text": "芳香胶囊"
+    },
+    {
+      "entity_type": "product",
+      "entity_key": "HU-72164-2",
+      "field_code": "F03",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "Aroma Capsule",
+      "source_fact_no": "F03",
+      "value_text": "Aroma Capsule"
+    },
+    {
+      "entity_type": "product",
+      "entity_key": "HU-72164-2",
+      "field_code": "F04",
+      "variant": "customer",
+      "unit": "",
+      "raw_text": "SS-102203-4",
+      "source_fact_no": "F04",
+      "value_text": "SS-102203-4"
+    },
+    {
+      "entity_type": "product",
+      "entity_key": "HU-72164-2",
+      "field_code": "F05",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "Apple",
+      "source_fact_no": "F05",
+      "value_text": "Apple香"
+    },
+    {
+      "entity_type": "product",
+      "entity_key": "HU-72164-2",
+      "field_code": "F06",
+      "variant": "none",
+      "unit": "mm",
+      "raw_text": "3.50mm",
+      "source_fact_no": "F06",
+      "value_num": 3.5,
+      "value_text": "3.50"
+    },
+    {
+      "entity_type": "product",
+      "entity_key": "HU-72164-2",
+      "field_code": "F07",
+      "variant": "none",
+      "unit": "mg",
+      "raw_text": "21.00±1.50mg",
+      "source_fact_no": "F07",
+      "value_num": 21.0,
+      "value_text": "21.00±1.50"
+    },
+    {
+      "entity_type": "batch",
+      "entity_key": "201026-004",
+      "field_code": "F10",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "201026-004",
+      "source_fact_no": "F10",
+      "value_text": "201026-004"
+    },
+    {
+      "entity_type": "batch",
+      "entity_key": "201026-004",
+      "field_code": "F11",
+      "variant": "none",
+      "unit": "日",
+      "raw_text": "20 Oct, 2026",
+      "source_fact_no": "F11",
+      "value_text": "2026-10-20"
+    },
+    {
+      "entity_type": "batch",
+      "entity_key": "201026-004",
+      "field_code": "F12",
+      "variant": "none",
+      "unit": "日",
+      "raw_text": "21 Oct, 2026",
+      "source_fact_no": "F12",
+      "value_text": "2026-10-21"
+    },
+    {
+      "entity_type": "batch",
+      "entity_key": "201026-004",
+      "field_code": "F13",
+      "variant": "none",
+      "unit": "日",
+      "raw_text": "19 Oct, 2027",
+      "source_fact_no": "F13",
+      "value_text": "2027-10-19"
+    },
+    {
+      "entity_type": "batch",
+      "entity_key": "201026-004",
+      "field_code": "F14",
+      "variant": "none",
+      "unit": "天",
+      "raw_text": "365 Days",
+      "source_fact_no": "F14",
+      "value_num": 365.0,
+      "value_text": "365"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "appearance",
+      "field_code": "F20",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "Light green capsule",
+      "source_fact_no": "F20",
+      "value_text": "Light green capsule"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "odor",
+      "field_code": "F21",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "Characteristic to Apple",
+      "source_fact_no": "F21",
+      "value_text": "Characteristic to Apple"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "diameter.avg",
+      "field_code": "F22",
+      "variant": "none",
+      "unit": "mm",
+      "raw_text": "3.54",
+      "source_fact_no": "F22",
+      "value_num": 3.54,
+      "value_text": "3.54"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "diameter.spec",
+      "field_code": "F23",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "3.50±0.10mm,≥95.00",
+      "source_fact_no": "F23",
+      "value_text": "3.50±0.10mm, ≥95.00"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "diameter.pass",
+      "field_code": "F24",
+      "variant": "none",
+      "unit": "%",
+      "raw_text": "97.00",
+      "source_fact_no": "F24",
+      "value_num": 97.0,
+      "value_text": "97.00"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "resistance",
+      "field_code": "F25",
+      "variant": "none",
+      "unit": "N",
+      "raw_text": "17.51",
+      "source_fact_no": "F25",
+      "value_num": 17.51,
+      "value_text": "17.51"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "resistance.spec",
+      "field_code": "F26",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "17.00±5.00N,≥95.00",
+      "source_fact_no": "F26",
+      "value_text": "17.00±5.00N, ≥95.00"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "resistance.pass",
+      "field_code": "F27",
+      "variant": "none",
+      "unit": "%",
+      "raw_text": "99.75",
+      "source_fact_no": "F27",
+      "value_num": 99.75,
+      "value_text": "99.75"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "weight_pc",
+      "field_code": "F28",
+      "variant": "none",
+      "unit": "mg",
+      "raw_text": "21.40",
+      "source_fact_no": "F28",
+      "value_num": 21.4,
+      "value_text": "21.40"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "shape_ratio",
+      "field_code": "F29",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "0.98",
+      "source_fact_no": "F29",
+      "value_num": 0.98,
+      "value_text": "0.98"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "break_distance",
+      "field_code": "F30",
+      "variant": "none",
+      "unit": "mm",
+      "raw_text": "1.67",
+      "source_fact_no": "F30",
+      "value_num": 1.67,
+      "value_text": "1.67"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "break_distance.spec",
+      "field_code": "F31",
+      "variant": "none",
+      "unit": "mm",
+      "raw_text": "1.22-1.97",
+      "source_fact_no": "F31",
+      "value_text": "1.22-1.97"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "aerobic",
+      "field_code": "F32",
+      "variant": "none",
+      "unit": "cfu/g",
+      "raw_text": "NMT 200",
+      "source_fact_no": "F32",
+      "value_text": "NMT 200"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "pb",
+      "field_code": "F33",
+      "variant": "none",
+      "unit": "ppm",
+      "raw_text": "NMT 10",
+      "source_fact_no": "F33",
+      "value_text": "NMT 10"
+    },
+    {
+      "entity_type": "test",
+      "entity_key": "as",
+      "field_code": "F34",
+      "variant": "none",
+      "unit": "ppm",
+      "raw_text": "NMT 3",
+      "source_fact_no": "F34",
+      "value_text": "NMT 3"
+    },
+    {
+      "entity_type": "document",
+      "entity_key": "201026-004",
+      "field_code": "F61_DOC",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "已生成",
+      "source_fact_no": "F61",
+      "value_text": "已生成"
+    },
+    {
+      "entity_type": "document",
+      "entity_key": "201026-004",
+      "field_code": "F62_DOC",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "已生成",
+      "source_fact_no": "F62",
+      "value_text": "已生成"
+    },
+    {
+      "entity_type": "document",
+      "entity_key": "201026-004",
+      "field_code": "F63_DOC",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "已生成",
+      "source_fact_no": "F63",
+      "value_text": "已生成"
+    },
+    {
+      "entity_type": "document",
+      "entity_key": "201026-004",
+      "field_code": "F64_DOC",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "已生成",
+      "source_fact_no": "F64",
+      "value_text": "已生成"
+    },
+    {
+      "entity_type": "document",
+      "entity_key": "201026-004",
+      "field_code": "F65_DOC",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "已生成",
+      "source_fact_no": "F65",
+      "value_text": "已生成"
+    },
+    {
+      "entity_type": "document",
+      "entity_key": "201026-004",
+      "field_code": "F66_DOC",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "已生成",
+      "source_fact_no": "F66",
+      "value_text": "已生成"
+    },
+    {
+      "entity_type": "document",
+      "entity_key": "201026-004",
+      "field_code": "F67_DOC",
+      "variant": "none",
+      "unit": "",
+      "raw_text": "已生成",
+      "source_fact_no": "F67",
+      "value_text": "已生成"
+    }
+  ],
+  "formulas": {
+    "customer": {
+      "dosage_rate": 0.9,
+      "version": "v1",
+      "ingredients": [
+        {
+          "seq": 1,
+          "material_name_cn": "2-甲基丁酸乙酯",
+          "pct_finished": 0.396,
+          "pct_flavor": 0.44,
+          "kind": "aroma"
+        },
+        {
+          "seq": 2,
+          "material_name_cn": "叶醇",
+          "pct_finished": 0.135,
+          "pct_flavor": 0.15,
+          "kind": "aroma"
+        },
+        {
+          "seq": 3,
+          "material_name_cn": "乙酸异戊酯",
+          "pct_finished": 0.396,
+          "pct_flavor": 0.44,
+          "kind": "aroma"
+        },
+        {
+          "seq": 4,
+          "material_name_cn": "顺式-3-己烯-1-醇乙酸酯",
+          "pct_finished": 0.27,
+          "pct_flavor": 0.3,
+          "kind": "aroma"
+        },
+        {
+          "seq": 5,
+          "material_name_cn": "乙酸己酯",
+          "pct_finished": 0.477,
+          "pct_flavor": 0.53,
+          "kind": "aroma"
+        },
+        {
+          "seq": 6,
+          "material_name_cn": "丁酸异戊酯",
+          "pct_finished": 0.774,
+          "pct_flavor": 0.86,
+          "kind": "aroma"
+        },
+        {
+          "seq": 7,
+          "material_name_cn": "L-薄荷醇",
+          "pct_finished": 15.552,
+          "pct_flavor": 17.28,
+          "kind": "aroma"
+        },
+        {
+          "seq": 8,
+          "material_name_cn": "留兰香油",
+          "pct_finished": 0.225,
+          "pct_flavor": 0.25,
+          "kind": "aroma"
+        },
+        {
+          "seq": 9,
+          "material_name_cn": "椒样薄荷油",
+          "pct_finished": 1.107,
+          "pct_flavor": 1.23,
+          "kind": "aroma"
+        },
+        {
+          "seq": 10,
+          "material_name_cn": "辛癸酸甘油酯",
+          "pct_finished": 70.668,
+          "pct_flavor": 78.52,
+          "kind": "carrier"
+        }
+      ]
+    },
+    "customs": {
+      "dosage_rate": 0.9,
+      "version": "v1",
+      "ingredients": [
+        {
+          "seq": 1,
+          "material_name_cn": "2-甲基丁酸乙酯",
+          "pct_finished": 0.396,
+          "pct_flavor": 0.44,
+          "kind": "aroma"
+        },
+        {
+          "seq": 2,
+          "material_name_cn": "顺式-3-己烯-1-醇乙酸酯",
+          "pct_finished": 0.396,
+          "pct_flavor": 0.44,
+          "kind": "aroma"
+        },
+        {
+          "seq": 3,
+          "material_name_cn": "丁酸异戊酯",
+          "pct_finished": 0.999,
+          "pct_flavor": 1.11,
+          "kind": "aroma"
+        },
+        {
+          "seq": 4,
+          "material_name_cn": "L-薄荷醇",
+          "pct_finished": 15.552,
+          "pct_flavor": 17.28,
+          "kind": "aroma"
+        },
+        {
+          "seq": 5,
+          "material_name_cn": "留兰香油",
+          "pct_finished": 0.198,
+          "pct_flavor": 0.22,
+          "kind": "aroma"
+        },
+        {
+          "seq": 6,
+          "material_name_cn": "椒样薄荷油",
+          "pct_finished": 1.107,
+          "pct_flavor": 1.23,
+          "kind": "aroma"
+        },
+        {
+          "seq": 7,
+          "material_name_cn": "辛癸酸甘油酯",
+          "pct_finished": 71.352,
+          "pct_flavor": 79.28,
+          "kind": "carrier"
+        }
+      ]
+    }
+  },
+  "checks": {
+    "pass": [
+      {
+        "name": "粒径",
+        "field_code": "F22",
+        "measured": 3.54,
+        "unit": "mm",
+        "limit_text": "3.50±0.10mm, ≥95.00"
+      },
+      {
+        "name": "粒径通过率",
+        "field_code": "F24",
+        "measured": 97.0,
+        "unit": "%",
+        "limit_text": "≥95.00%"
+      },
+      {
+        "name": "压破力",
+        "field_code": "F25",
+        "measured": 17.51,
+        "unit": "N",
+        "limit_text": "17.00±5.00N, ≥95.00"
+      },
+      {
+        "name": "压破力通过率",
+        "field_code": "F27",
+        "measured": 99.75,
+        "unit": "%",
+        "limit_text": "≥95.00%"
+      },
+      {
+        "name": "单粒重",
+        "field_code": "F28",
+        "measured": 21.4,
+        "unit": "mg",
+        "limit_text": "21.00±1.50mg"
+      },
+      {
+        "name": "高度",
+        "field_code": "F30",
+        "measured": 1.67,
+        "unit": "mm",
+        "limit_text": "1.22-1.97mm"
+      }
+    ],
+    "pending": [
+      {
+        "name": "需氧菌",
+        "measure_code": "aerobic",
+        "limit_text": "NMT 200 cfu/g",
+        "reason": "待实测"
+      },
+      {
+        "name": "铅",
+        "measure_code": "pb",
+        "limit_text": "NMT 10 ppm",
+        "reason": "待实测"
+      },
+      {
+        "name": "砷",
+        "measure_code": "as",
+        "limit_text": "NMT 3 ppm",
+        "reason": "待实测"
+      }
+    ]
+  }
+}

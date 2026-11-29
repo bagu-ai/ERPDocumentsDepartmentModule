@@ -1,0 +1,33 @@
+id,name,model_id,group_id/id,operation,domain
+access_qa_spec_user,qa.spec user,qa.spec,qa_base.group_qa_user,crud,"[('company_id', 'in', company_ids), ('security_level', '<=', user.clearance_level)]"
+access_qa_batch_user,qa.batch user,qa.batch,qa_base.group_qa_user,crud,"[('company_id', 'in', company_ids), ('department_id', 'child_of', user.department_id.id), ('security_level', '<=', user.clearance_level)]"
+access_qa_test_user,qa.test user,qa.test,qa_base.group_qa_user,crud,"[('company_id', 'in', company_ids), ('department_id', 'child_of', user.department_id.id), ('security_level', '<=', user.clearance_level)]"
+access_qa_spec_manager,qa.spec manager,qa.spec,qa_base.group_qa_manager,crud,"[('company_id', 'in', company_ids), ('security_level', '<=', user.clearance_level)]"
+access_qa_batch_manager,qa.batch manager,qa.batch,qa_base.group_qa_manager,crud,"[('company_id', 'in', company_ids), ('department_id', 'child_of', user.department_id.id), ('security_level', '<=', user.clearance_level)]"
+access_qa_test_manager,qa.test manager,qa.test,qa_base.group_qa_manager,crud,"[('company_id', 'in', company_ids), ('department_id', 'child_of', user.department_id.id), ('security_level', '<=', user.clearance_level)]"
+access_qa_spec_readonly,qa.spec readonly,qa.spec,qa_base.group_qa_readonly,read,"[('company_id', 'in', company_ids), ('security_level', '<=', user.clearance_level)]"
+access_qa_batch_readonly,qa.batch readonly,qa.batch,qa_base.group_qa_readonly,read,"[('company_id', 'in', company_ids), ('department_id', 'child_of', user.department_id.id), ('security_level', '<=', user.clearance_level)]"
+access_qa_test_readonly,qa.test readonly,qa.test,qa_base.group_qa_readonly,read,"[('company_id', 'in', company_ids), ('department_id', 'child_of', user.department_id.id), ('security_level', '<=', user.clearance_level)]"
+access_qa_spec_system,qa.spec system,qa.spec,base.group_system,crud,
+access_qa_batch_system,qa.batch system,qa.batch,base.group_system,crud,
+access_qa_test_system,qa.test system,qa.test,base.group_system,crud,
+access_qa_test_line_user,qa.test.line user,qa.test.line,qa_base.group_qa_user,crud,
+access_qa_test_line_manager,qa.test.line manager,qa.test.line,qa_base.group_qa_manager,crud,
+access_qa_test_line_readonly,qa.test.line readonly,qa.test.line,qa_base.group_qa_readonly,read,
+access_qa_judgement_user,qa.judgement user,qa.judgement,qa_base.group_qa_user,crud,
+access_qa_judgement_manager,qa.judgement manager,qa.judgement,qa_base.group_qa_manager,crud,
+access_qa_judgement_readonly,qa.judgement readonly,qa.judgement,qa_base.group_qa_readonly,read,
+access_qa_test_line_system,qa.test.line system,qa.test.line,base.group_system,crud,
+access_qa_judgement_system,qa.judgement system,qa.judgement,base.group_system,crud,
+access_qa_measure_user,qa.measure user,qa.measure,qa_base.group_qa_user,read,
+access_qa_measure_manager,qa.measure manager,qa.measure,qa_base.group_qa_manager,crud,
+access_qa_measure_system,qa.measure system,qa.measure,base.group_system,crud,
+access_qa_sample_user,qa.sample user,qa.sample,qa_base.group_qa_user,crud,
+access_qa_sample_manager,qa.sample manager,qa.sample,qa_base.group_qa_manager,crud,
+access_qa_sample_readonly,qa.sample readonly,qa.sample,qa_base.group_qa_readonly,read,
+access_qa_test_value_user,qa.test.value user,qa.test.value,qa_base.group_qa_user,crud,
+access_qa_test_value_manager,qa.test.value manager,qa.test.value,qa_base.group_qa_manager,crud,
+access_qa_test_value_readonly,qa.test.value readonly,qa.test.value,qa_base.group_qa_readonly,read,
+access_qa_spec_line_user,qa.spec.line user,qa.spec.line,qa_base.group_qa_user,crud,
+access_qa_spec_line_manager,qa.spec.line manager,qa.spec.line,qa_base.group_qa_manager,crud,
+access_qa_spec_line_readonly,qa.spec.line readonly,qa.spec.line,qa_base.group_qa_readonly,read,

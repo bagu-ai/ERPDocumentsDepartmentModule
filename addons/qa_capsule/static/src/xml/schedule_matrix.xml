@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="qa_capsule.ScheduleMatrix">
+        <div class="o_cap_schedule_matrix p-2">
+            <div class="d-flex align-items-center mb-2">
+                <h2 class="me-3 mb-0">生产排产表</h2>
+                <span class="text-muted small me-3">按车间切换；单元格可直接修改，失焦自动保存</span>
+                <button class="btn btn-primary btn-sm me-2" t-on-click="() => this.createOrder()">新建订单</button>
+                <button class="btn btn-secondary btn-sm" t-on-click="() => this.openImport()">导入排产</button>
+            </div>
+            <div t-if="this.state.loading" class="text-muted">加载中…</div>
+            <t t-else="">
+                <ul class="nav nav-tabs mb-2">
+                    <li class="nav-item" t-foreach="this.state.workshops" t-as="ws" t-key="ws.name">
+                        <button t-attf-class="nav-link {{ this.state.active === ws_index ? 'active' : '' }}"
+                                t-on-click="() => this.setActive(ws_index)" t-esc="ws.name"/>
+                    </li>
+                </ul>
+                <div class="table-responsive" style="max-height: calc(100vh - 230px); overflow: auto;">
+                    <table class="table table-sm table-bordered mb-0 o_schedule_table">
+                        <thead>
+                            <tr>
+                                <th class="o_row_label" style="position: sticky; left: 0; z-index: 3; background: #f8f9fa; min-width: 150px;">项目</th>
+                                <th t-foreach="this.active.records" t-as="rec" t-key="rec.id" class="text-center" style="min-width: 180px;">
+                                    订单 <span t-esc="rec_index + 1"/>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="this.rows" t-as="row" t-key="row.field">
+                                <th class="o_row_label" style="position: sticky; left: 0; z-index: 2; background: #f8f9fa; min-width: 150px;" t-esc="row.label"/>
+                                <td t-foreach="this.active.records" t-as="rec" t-key="rec.id" style="min-width: 180px;">
+                                    <input class="form-control form-control-sm border-0 bg-transparent"
+                                           t-att-value="rec[row.field] || ''"
+                                           t-att-type="row.type === 'date' ? 'date' : 'text'"
+                                           t-on-change="(ev) => this.onCellChange(rec, row, ev)"/>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

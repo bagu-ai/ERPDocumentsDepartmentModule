@@ -1,0 +1,17 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+exclude = ["**/__pycache__", "addons/*/migrations", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501", "E402", "W291", "W293", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+"addons/**/__init__.py" = ["F401"]
+"scripts/seed_data.py" = ["F821"]
+"scripts/import_history.py" = ["F821"]
+"scripts/create_admin.py" = ["F821"]
+"scripts/remove_apps.py" = ["F821"]
+"scripts/recognize_images.py" = ["F821"]
+"scripts/fill_order_headers.py" = ["F821"]

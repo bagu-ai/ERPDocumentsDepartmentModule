@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_spec_list" model="ir.ui.view">
+        <field name="name">qa.spec.list</field>
+        <field name="model">qa.spec</field>
+        <field name="arch" type="xml">
+            <list string="内控规格">
+                <field name="product_id"/>
+                <field name="customer_id"/>
+                <field name="diameter"/>
+                <field name="version"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_spec_form" model="ir.ui.view">
+        <field name="name">qa.spec.form</field>
+        <field name="model">qa.spec</field>
+        <field name="arch" type="xml">
+            <form string="内控规格">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="product_id"/>
+                            <field name="customer_id"/>
+                            <field name="diameter"/>
+                            <field name="diameter_tol"/>
+                            <field name="diameter_pass_min"/>
+                        </group>
+                        <group>
+                            <field name="version"/>
+                            <field name="date_from"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <group string="限值">
+                        <group>
+                            <field name="pressure_min"/>
+                            <field name="pressure_max"/>
+                        </group>
+                        <group>
+                            <field name="ratio_min"/>
+                            <field name="ratio_max"/>
+                        </group>
+                        <group>
+                            <field name="particles_per_kg"/>
+                        </group>
+                    </group>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_spec" model="ir.actions.act_window">
+        <field name="name">内控规格</field>
+        <field name="res_model">qa.spec</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

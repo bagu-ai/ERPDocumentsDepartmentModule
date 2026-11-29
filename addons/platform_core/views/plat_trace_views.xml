@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_plat_trace_list" model="ir.ui.view">
+        <field name="name">plat.trace.list</field>
+        <field name="model">plat.trace</field>
+        <field name="arch" type="xml">
+            <list string="溯源关系" create="false">
+                <field name="create_date"/>
+                <field name="source_model"/>
+                <field name="source_display"/>
+                <field name="relation"/>
+                <field name="target_model"/>
+                <field name="target_display"/>
+                <field name="create_uid"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_plat_trace_form" model="ir.ui.view">
+        <field name="name">plat.trace.form</field>
+        <field name="model">plat.trace</field>
+        <field name="arch" type="xml">
+            <form string="溯源关系" create="false" edit="false">
+                <sheet>
+                    <group>
+                        <group string="来源">
+                            <field name="source_model"/>
+                            <field name="source_id"/>
+                            <field name="source_display"/>
+                        </group>
+                        <group string="目标">
+                            <field name="target_model"/>
+                            <field name="target_id"/>
+                            <field name="target_display"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="relation"/>
+                        <field name="note"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_plat_trace_search" model="ir.ui.view">
+        <field name="name">plat.trace.search</field>
+        <field name="model">plat.trace</field>
+        <field name="arch" type="xml">
+            <search string="溯源关系">
+                <field name="source_model"/>
+                <field name="target_model"/>
+                <field name="relation"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_plat_trace" model="ir.actions.act_window">
+        <field name="name">溯源关系</field>
+        <field name="res_model">plat.trace</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

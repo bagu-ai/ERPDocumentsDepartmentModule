@@ -1,0 +1,6 @@
+id,name,model_id,group_id/id,operation,domain
+access_agt_session,agt.chat.session,agt.chat.session,base.group_user,crud,"[('user_id', '=', user.id)]"
+access_agt_message,agt.chat.message,agt.chat.message,base.group_user,crud,"[('session_id.user_id', '=', user.id)]"
+access_agt_pending,agt.pending.action,agt.pending.action,base.group_user,crud,"[('user_id', '=', user.id)]"
+access_agt_log,agt.action.log,agt.action.log,base.group_user,crud,"[('user_id', '=', user.id)]"
+access_agt_settings,agt.settings,agt.settings,base.group_system,crud,

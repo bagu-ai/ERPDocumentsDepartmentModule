@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_cap_spec_list" model="ir.ui.view">
+        <field name="name">qa.cap.spec.list</field>
+        <field name="model">qa.spec</field>
+        <field name="arch" type="xml">
+            <list string="胶囊内控规格">
+                <field name="customer_name"/>
+                <field name="specific_note"/>
+                <field name="customer_unit"/>
+                <field name="machine"/>
+                <field name="order_diameter"/>
+                <field name="actual_diameter"/>
+                <field name="pressure_text"/>
+                <field name="roundness_text"/>
+                <field name="pressure_mean_text"/>
+                <field name="pressure_min_text"/>
+                <field name="pressure_rate_min"/>
+                <field name="min_particles"/>
+                <field name="shell_weight"/>
+                <field name="core_weight"/>
+                <field name="single_weight"/>
+                <field name="diameter_a_text"/>
+                <field name="pass_rate_a"/>
+                <field name="diameter_b_text"/>
+                <field name="pass_rate_b"/>
+                <field name="ratio_text"/>
+                <field name="ratio_max"/>
+                <field name="indentation_avg_text"/>
+                <field name="bubble_control"/>
+                <field name="defect_control"/>
+                <field name="color_requirement"/>
+                <field name="bag_pack"/>
+                <field name="box_pack"/>
+                <field name="state" widget="badge"/>
+                <field name="version"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_cap_spec_form" model="ir.ui.view">
+        <field name="name">qa.cap.spec.form</field>
+        <field name="model">qa.spec</field>
+        <field name="arch" type="xml">
+            <form string="胶囊内控规格">
+                <header>
+                    <button name="action_sync_capsule_lines" string="生成规格行" type="object" class="btn-primary"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="customer_name"/>
+                            <field name="specific_note"/>
+                            <field name="customer_unit"/>
+                            <field name="machine"/>
+                            <field name="order_diameter"/>
+                            <field name="actual_diameter"/>
+                            <field name="pressure_text"/>
+                            <field name="roundness_text"/>
+                            <field name="pressure_mean_text"/>
+                            <field name="pressure_min_text"/>
+                            <field name="pressure_rate_min"/>
+                            <field name="min_particles"/>
+                            <field name="shell_weight"/>
+                            <field name="core_weight"/>
+                        </group>
+                        <group>
+                            <field name="single_weight"/>
+                            <field name="diameter_a_text"/>
+                            <field name="pass_rate_a"/>
+                            <field name="diameter_b_text"/>
+                            <field name="pass_rate_b"/>
+                            <field name="ratio_text"/>
+                            <field name="ratio_max"/>
+                            <field name="indentation_avg_text"/>
+                            <field name="bubble_control"/>
+                            <field name="defect_control"/>
+                            <field name="color_requirement"/>
+                            <field name="bag_pack"/>
+                            <field name="box_pack"/>
+                            <field name="version"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="规格行（按测量项）" name="lines">
+                            <field name="spec_line_ids" editable="bottom">
+                                <list>
+                                    <field name="measure_id"/>
+                                    <field name="limit_text"/>
+                                    <field name="limit_min"/>
+                                    <field name="limit_max"/>
+                                    <field name="pass_rate_min"/>
+                                    <field name="direction"/>
+                                    <field name="gate_release"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_cap_spec" model="ir.actions.act_window">
+        <field name="name">胶囊内控规格</field>
+        <field name="res_model">qa.spec</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_cap_spec_new" model="ir.actions.act_window">
+        <field name="name">新建内控</field>
+        <field name="res_model">qa.spec</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'default_state': 'draft', 'default_version': 'v1'}</field>
+    </record>
+    <menuitem id="menu_capsule_spec" name="胶囊内控规格" parent="menu_capsule_root"
+              action="action_qa_cap_spec" sequence="30"/>
+</odoo>

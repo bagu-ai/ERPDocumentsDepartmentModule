@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_batch_form_capsule" model="ir.ui.view">
+        <field name="name">qa.batch.form.capsule</field>
+        <field name="model">qa.batch</field>
+        <field name="inherit_id" ref="qa_base.view_qa_batch_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_export_excel" string="导出Excel" type="object"/>
+            </xpath>
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="order_id"/>
+                <field name="capsule_code"/>
+                <field name="customer_name"/>
+                <field name="spec_id"/>
+                <field name="pressure_text"/>
+                <field name="ratio_text"/>
+                <field name="actual_diameter"/>
+                <field name="flavor_code"/>
+                <field name="flavor_code"/>
+                <field name="flavor_batch_id"/>
+                <field name="color_code"/>
+                <field name="capsule_color"/>
+                <field name="label_diameter"/>
+                <field name="machine"/>
+                <field name="tasting"/>
+                <field name="sampling_object"/>
+                <field name="min_particles"/>
+                <field name="retention_person"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_qa_batch_list_capsule" model="ir.ui.view">
+        <field name="name">qa.batch.list.capsule</field>
+        <field name="model">qa.batch</field>
+        <field name="inherit_id" ref="qa_base.view_qa_batch_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="capsule_code"/>
+                <field name="flavor_code"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_qa_batch_search_capsule" model="ir.ui.view">
+        <field name="name">qa.batch.search.capsule</field>
+        <field name="model">qa.batch</field>
+        <field name="inherit_id" ref="qa_base.view_qa_batch_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='lot_no']" position="after">
+                <field name="capsule_code"/>
+                <field name="flavor_code"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

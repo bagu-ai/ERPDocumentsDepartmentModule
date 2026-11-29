@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_agt_settings_form" model="ir.ui.view">
+        <field name="name">agt.settings.form</field>
+        <field name="model">agt.settings</field>
+        <field name="arch" type="xml">
+            <form string="AI 助手设置">
+                <group>
+                    <field name="url" placeholder="https://api.deepseek.com/v1/chat/completions"/>
+                    <field name="api_key" password="True" placeholder="sk-..."/>
+                    <field name="model" placeholder="deepseek-chat"/>
+                </group>
+                <field name="status" readonly="1"/>
+                <footer>
+                    <button name="action_save" string="保存" type="object" class="btn-primary"/>
+                    <button name="action_test" string="测试连接" type="object"/>
+                    <button string="关闭" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_agt_settings" model="ir.actions.act_window">
+        <field name="name">AI 设置</field>
+        <field name="res_model">agt.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_users_form_data_level" model="ir.ui.view">
+        <field name="name">res.users.form.data.level</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='login']" position="after">
+                <field name="job_title"/>
+                <field name="job_level"/>
+                <field name="clearance_level"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

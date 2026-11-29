@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="action_plat_event_dispatch" model="ir.actions.server">
+            <field name="name">事件 Outbox 投递</field>
+            <field name="model_id" ref="model_plat_event"/>
+            <field name="state">code</field>
+            <field name="code">model.dispatch_pending()</field>
+        </record>
+        <record id="ir_cron_plat_event" model="ir.cron">
+            <field name="ir_actions_server_id" ref="action_plat_event_dispatch"/>
+            <field name="interval_number">1</field>
+            <field name="interval_type">minutes</field>
+            <field name="nextcall" eval="(DateTime.now() + timedelta(minutes=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        </record>
+    </data>
+</odoo>

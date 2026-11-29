@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_plat_dictionary_list" model="ir.ui.view">
+        <field name="name">plat.dictionary.list</field>
+        <field name="model">plat.dictionary</field>
+        <field name="arch" type="xml">
+            <list string="数据字典">
+                <field name="category"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_plat_dictionary_form" model="ir.ui.view">
+        <field name="name">plat.dictionary.form</field>
+        <field name="model">plat.dictionary</field>
+        <field name="arch" type="xml">
+            <form string="数据字典">
+                <sheet>
+                    <group>
+                        <field name="category"/>
+                        <field name="code"/>
+                        <field name="name"/>
+                        <field name="active"/>
+                    </group>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_plat_dictionary" model="ir.actions.act_window">
+        <field name="name">数据字典</field>
+        <field name="res_model">plat.dictionary</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

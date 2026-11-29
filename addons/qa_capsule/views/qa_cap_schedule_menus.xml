@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_qa_cap_schedule_matrix" model="ir.actions.client">
+        <field name="name">生产排产</field>
+        <field name="tag">cap_schedule_matrix</field>
+    </record>
+    <record id="action_qa_cap_import_schedule" model="ir.actions.act_window">
+        <field name="name">导入排产</field>
+        <field name="res_model">qa.cap.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'default_import_type': 'schedule'}</field>
+    </record>
+    <menuitem id="menu_capsule_schedule" name="生产排产" parent="menu_capsule_root"
+              action="action_qa_cap_schedule_matrix" sequence="40"/>
+</odoo>

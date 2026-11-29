@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_cap_order_list" model="ir.ui.view">
+        <field name="name">qa.cap.order.list</field>
+        <field name="model">qa.cap.order</field>
+        <field name="arch" type="xml">
+            <list string="胶囊台账" sample="1">
+                <field name="capsule_code"/>
+                <field name="customer_name"/>
+                <field name="capsule_name"/>
+                <field name="capsule_type"/>
+                <field name="flavor_code"/>
+                <field name="production_date"/>
+                <field name="lot_no"/>
+                <field name="qty"/>
+                <field name="machine"/>
+                <field name="color_requirement"/>
+                <field name="sampling_object"/>
+                <field name="judgement" widget="badge"
+                       decoration-success="judgement == 'pass'"
+                       decoration-danger="judgement == 'fail'"
+                       decoration-info="judgement == 'pending'"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-warning="state == 'pending'"
+                       decoration-success="state == 'batched'"
+                       decoration-muted="state == 'cancelled'"/>
+                <field name="batch_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_cap_order_form" model="ir.ui.view">
+        <field name="name">qa.cap.order.form</field>
+        <field name="model">qa.cap.order</field>
+        <field name="arch" type="xml">
+            <form string="胶囊台账">
+                <header>
+                    <button name="action_confirm" string="确认待建" type="object" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_create_batch" string="生成批次" type="object" class="btn-primary" invisible="state not in ('draft','pending') or batch_id"/>
+                    <button name="action_open_physical_import" string="导入物理指标" type="object"/>
+                    <button name="action_open_image_import" string="图片识别" type="object"/>
+                    <button name="action_cancel" string="取消" type="object" invisible="state in ('batched','cancelled')"/>
+                    <field name="state" widget="statusbar" options="{'clickable': '1'}"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="capsule_code"/>
+                        <h1><field name="capsule_code"/></h1>
+                    </div>
+                    <group>
+                        <group string="客户与产品">
+                            <field name="customer_name"/>
+                            <field name="customer_unit"/>
+                            <field name="filter_rod_company"/>
+                            <field name="customer_product_code"/>
+                            <field name="capsule_name"/>
+                            <field name="capsule_type"/>
+                        </group>
+                        <group string="香精与规格">
+                            <field name="flavor_code"/>
+                            <field name="diameter"/>
+                            <field name="qty"/>
+                            <field name="color_requirement"/>
+                            <field name="color_code"/>
+                            <field name="color_standard"/>
+                            <field name="package_spec"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="生产信息">
+                            <field name="production_date"/>
+                            <field name="actual_production_date"/>
+                            <field name="lot_no"/>
+                            <field name="machine"/>
+                            <field name="drying_cage"/>
+                            <field name="designated_line"/>
+                            <field name="dropping_process"/>
+                            <field name="sampling_object"/>
+                            <field name="delivery_date"/>
+                        </group>
+                        <group string="抽检信息">
+                            <field name="sampling_date"/>
+                            <field name="report_qty"/>
+                            <field name="box_range"/>
+                            <field name="sample_box_no"/>
+                            <field name="sample_qty"/>
+                            <field name="bag_weight"/>
+                            <field name="tasting"/>
+                        </group>
+                    </group>
+                    <group string="内控指标">
+                        <group>
+                            <field name="pressure_text"/>
+                            <field name="ratio_text"/>
+                            <field name="diameter_text"/>
+                            <field name="diameter_requirement"/>
+                            <field name="min_particles"/>
+                            <field name="spec_id"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="压力统计">
+                            <field name="pressure_range"/>
+                            <field name="pressure_mean"/>
+                            <field name="pressure_min"/>
+                            <field name="pressure_sd"/>
+                            <field name="pressure_cv"/>
+                            <field name="pressure_rate"/>
+                            <field name="cv_level"/>
+                        </group>
+                        <group string="粒径/压缩比统计">
+                            <field name="diameter_range"/>
+                            <field name="diameter_mean"/>
+                            <field name="diameter_sd"/>
+                            <field name="diameter_rate"/>
+                            <field name="ratio_mean"/>
+                            <field name="ratio_range"/>
+                            <field name="indentation_actual"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="圆度/粒数">
+                            <field name="roundness_mean"/>
+                            <field name="roundness_sd"/>
+                            <field name="roundness_cv"/>
+                            <field name="irregular_result"/>
+                            <field name="single_weight"/>
+                            <field name="shell_weight"/>
+                            <field name="core_weight"/>
+                            <field name="actual_particles"/>
+                            <field name="required_particles"/>
+                        </group>
+                        <group string="检验结论">
+                            <field name="judgement"/>
+                            <field name="tower_ok"/>
+                            <field name="sieve_ok"/>
+                            <field name="light_ok"/>
+                            <field name="static_ok"/>
+                            <field name="temp_humidity"/>
+                            <field name="tds"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="人员">
+                            <field name="light_select_staff"/>
+                            <field name="recorder"/>
+                            <field name="reviewer"/>
+                            <field name="qc_owner"/>
+                            <field name="final_reviewer"/>
+                            <field name="evaluation_staff"/>
+                            <field name="evaluation_result"/>
+                            <field name="retention_person"/>
+                            <field name="retention_date"/>
+                        </group>
+                        <group string="不合格/整改">
+                            <field name="nonconformity_qty"/>
+                            <field name="nonconformity_reason"/>
+                            <field name="problem_description"/>
+                            <field name="responsibility"/>
+                            <field name="solution"/>
+                            <field name="deadline"/>
+                            <field name="rectification_result"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="检测数据" name="lines">
+                            <field name="line_ids" readonly="1">
+                                <list>
+                                    <field name="group_no"/>
+                                    <field name="sequence"/>
+                                    <field name="pressure"/>
+                                    <field name="indentation"/>
+                                    <field name="ratio"/>
+                                    <field name="diameter"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="指标汇总" name="judgements">
+                            <field name="judgement_ids" readonly="1">
+                                <list>
+                                    <field name="group_no"/>
+                                    <field name="indicator"/>
+                                    <field name="n_total"/>
+                                    <field name="n_ok"/>
+                                    <field name="pass_rate"/>
+                                    <field name="mean"/>
+                                    <field name="sd"/>
+                                    <field name="cv"/>
+                                    <field name="limit_min"/>
+                                    <field name="limit_max"/>
+                                    <field name="result"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="图片" name="images">
+                            <field name="attachment_ids" widget="many2many_binary"/>
+                        </page>
+                        <page string="检验单" name="tests">
+                            <field name="test_ids" readonly="1">
+                                <list>
+                                    <field name="group_no"/>
+                                    <field name="test_date"/>
+                                    <field name="result"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                    <group>
+                        <field name="special_note"/>
+                        <field name="special_packaging"/>
+                        <field name="note"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_qa_cap_order_search" model="ir.ui.view">
+        <field name="name">qa.cap.order.search</field>
+        <field name="model">qa.cap.order</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="capsule_code"/>
+                <field name="customer_name"/>
+                <field name="customer_id"/>
+                <field name="flavor_code"/>
+                <field name="capsule_type"/>
+                <field name="judgement"/>
+                <filter name="type_product" string="产品" domain="[('capsule_type','=','product')]"/>
+                <filter name="type_sample" string="样品" domain="[('capsule_type','=','sample')]"/>
+                <filter name="judge_pass" string="合格" domain="[('judgement','=','pass')]"/>
+                <filter name="judge_fail" string="不合格" domain="[('judgement','=','fail')]"/>
+                <filter name="judge_pending" string="待判定" domain="[('judgement','=','pending')]"/>
+                <filter name="pending" string="待建订单" domain="[('state','=','pending')]"/>
+                <filter name="draft" string="草稿" domain="[('state','=','draft')]"/>
+                <filter name="batched" string="已建批" domain="[('state','=','batched')]"/>
+                <group>
+                    <filter name="group_customer" string="客户" context="{'group_by':'customer_id'}"/>
+                    <filter name="group_type" string="类型" context="{'group_by':'capsule_type'}"/>
+                    <filter name="group_judgement" string="判定" context="{'group_by':'judgement'}"/>
+                </group>
+
+                <searchpanel>
+                    <field name="customer_id" string="客户" enable_counters="1"/>
+                    <field name="capsule_type" string="样品类型" enable_counters="1"/>
+                    <field name="judgement" string="判定" enable_counters="1"/>
+                </searchpanel>
+            </search>
+        </field>
+    </record>
+    <record id="action_qa_cap_order" model="ir.actions.act_window">
+        <field name="name">胶囊台账</field>
+        <field name="res_model">qa.cap.order</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_cap_order_pending" model="ir.actions.act_window">
+        <field name="name">待建订单</field>
+        <field name="res_model">qa.cap.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', '=', 'pending')]</field>
+    </record>
+    <record id="action_qa_cap_order_new" model="ir.actions.act_window">
+        <field name="name">新建订单</field>
+        <field name="res_model">qa.cap.order</field>
+        <field name="view_mode">form</field>
+    </record>
+    <menuitem id="menu_capsule_ledger" name="胶囊台账" parent="menu_capsule_root"
+              action="action_qa_cap_order" sequence="2"/>
+</odoo>

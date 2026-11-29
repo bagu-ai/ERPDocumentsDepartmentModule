@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_agt_chat" model="ir.actions.client">
+        <field name="name">AI 助手</field>
+        <field name="tag">agt_chat</field>
+    </record>
+    <menuitem id="menu_agt_root" name="AI 助手" sequence="70"/>
+    <menuitem id="menu_agt_chat" name="AI 对话" parent="menu_agt_root" action="action_agt_chat" sequence="10"/>
+    <menuitem id="menu_agt_settings" name="AI 设置" parent="menu_agt_root" action="action_agt_settings" sequence="20" groups="base.group_system"/>
+</odoo>

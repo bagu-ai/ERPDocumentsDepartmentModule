@@ -1,0 +1,542 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 资料版本 -->
+    <record id="view_qa_fla_source_list" model="ir.ui.view">
+        <field name="name">qa.fla.source.list</field>
+        <field name="model">qa.fla.source</field>
+        <field name="arch" type="xml">
+            <list string="资料版本" sample="1">
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="file_name"/>
+                <field name="received_at"/>
+                <field name="state"/>
+                <field name="department_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_fla_source_form" model="ir.ui.view">
+        <field name="name">qa.fla.source.form</field>
+        <field name="model">qa.fla.source</field>
+        <field name="arch" type="xml">
+            <form string="资料版本">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="kind"/>
+                            <field name="attachment_id"/>
+                            <field name="file_name"/>
+                        </group>
+                        <group>
+                            <field name="file_sha256"/>
+                            <field name="file_size"/>
+                            <field name="mime_type"/>
+                            <field name="received_at"/>
+                            <field name="department_id"/>
+                        </group>
+                    </group>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 物料 -->
+    <record id="view_qa_fla_material_list" model="ir.ui.view">
+        <field name="name">qa.fla.material.list</field>
+        <field name="model">qa.fla.material</field>
+        <field name="arch" type="xml">
+            <list string="物料主数据" sample="1">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="cas_no"/>
+                <field name="form"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_fla_material_form" model="ir.ui.view">
+        <field name="name">qa.fla.material.form</field>
+        <field name="model">qa.fla.material</field>
+        <field name="arch" type="xml">
+            <form string="物料主数据">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="name_key" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="cas_no"/>
+                            <field name="form"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <field name="alias_ids">
+                        <list editable="bottom">
+                            <field name="source_kind"/>
+                            <field name="source_code"/>
+                            <field name="supplier_id"/>
+                            <field name="note"/>
+                        </list>
+                    </field>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 标样 -->
+    <record id="view_qa_fla_standard_list" model="ir.ui.view">
+        <field name="name">qa.fla.standard.list</field>
+        <field name="model">qa.fla.standard</field>
+        <field name="arch" type="xml">
+            <list string="标样" sample="1">
+                <field name="name"/>
+                <field name="series"/>
+                <field name="material_id"/>
+                <field name="material_name"/>
+                <field name="production_date"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_fla_standard_form" model="ir.ui.view">
+        <field name="name">qa.fla.standard.form</field>
+        <field name="model">qa.fla.standard</field>
+        <field name="arch" type="xml">
+            <form string="标样">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="series"/>
+                            <field name="origin_no"/>
+                            <field name="production_date"/>
+                        </group>
+                        <group>
+                            <field name="material_id"/>
+                            <field name="material_code"/>
+                            <field name="material_name"/>
+                            <field name="source_id"/>
+                            <field name="source_sheet"/>
+                            <field name="source_row"/>
+                        </group>
+                    </group>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 车间批次登记 -->
+    <record id="view_qa_fla_production_list" model="ir.ui.view">
+        <field name="name">qa.fla.production.list</field>
+        <field name="model">qa.fla.production</field>
+        <field name="arch" type="xml">
+            <list string="车间批次登记" sample="1">
+                <field name="flavor_code"/>
+                <field name="flavor_name"/>
+                <field name="lot_no"/>
+                <field name="produced_at"/>
+                <field name="quantity"/>
+                <field name="batch_name"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_fla_production_form" model="ir.ui.view">
+        <field name="name">qa.fla.production.form</field>
+        <field name="model">qa.fla.production</field>
+        <field name="arch" type="xml">
+            <form string="车间批次登记">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                    <button name="action_fetch_values" string="原文写入检验" type="object"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="flavor_code"/>
+                            <field name="flavor_name"/>
+                            <field name="lot_no"/>
+                            <field name="batch_id"/>
+                            <field name="batch_name"/>
+                        </group>
+                        <group>
+                            <field name="source_id"/>
+                            <field name="source_line_ref"/>
+                            <field name="source_batch_key"/>
+                            <field name="produced_at"/>
+                            <field name="release_at"/>
+                            <field name="due_at"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group>
+                            <field name="quantity"/>
+                            <field name="quantity_kg"/>
+                            <field name="uom_id"/>
+                            <field name="document_kind"/>
+                            <field name="is_cp"/>
+                        </group>
+                        <group>
+                            <field name="color"/>
+                            <field name="shading"/>
+                            <field name="refraction_reading"/>
+                            <field name="density_note"/>
+                            <field name="tds_reading"/>
+                            <field name="acid_entry"/>
+                        </group>
+                    </group>
+                    <group string="检验与复核">
+                        <field name="test_id"/>
+                        <field name="test_name"/>
+                        <field name="test_date"/>
+                        <field name="reviewed_by"/>
+                        <field name="reviewed_at"/>
+                        <field name="policy_confirmed_by"/>
+                        <field name="policy_confirmed_at"/>
+                    </group>
+                    <field name="measurement_note"/>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 来料报检 -->
+    <record id="view_qa_fla_incoming_list" model="ir.ui.view">
+        <field name="name">qa.fla.incoming.list</field>
+        <field name="model">qa.fla.incoming</field>
+        <field name="arch" type="xml">
+            <list string="来料报检" sample="1">
+                <field name="receipt_no"/>
+                <field name="material_name"/>
+                <field name="material_code"/>
+                <field name="lot_no"/>
+                <field name="supplier_id"/>
+                <field name="received_date"/>
+                <field name="conclusion"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_fla_incoming_form" model="ir.ui.view">
+        <field name="name">qa.fla.incoming.form</field>
+        <field name="model">qa.fla.incoming</field>
+        <field name="arch" type="xml">
+            <form string="来料报检">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                    <button name="action_sync_snapshot" string="同步原文快照" type="object"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="receipt_id"/>
+                            <field name="receipt_no"/>
+                            <field name="origin_receipt_no"/>
+                            <field name="line_no"/>
+                            <field name="supplier_id"/>
+                            <field name="source_id"/>
+                        </group>
+                        <group>
+                            <field name="material_id"/>
+                            <field name="material_code"/>
+                            <field name="material_name"/>
+                            <field name="cas_no"/>
+                            <field name="material_form"/>
+                            <field name="form_confirmed"/>
+                            <field name="material_origin_kind"/>
+                            <field name="report_department_id"/>
+                            <field name="lot_no"/>
+                            <field name="production_date"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="数量与日期">
+                            <group>
+                                <group>
+                                    <field name="quantity"/>
+                                    <field name="quantity_text"/>
+                                    <field name="uom_id"/>
+                                    <field name="package_spec"/>
+                                </group>
+                                <group>
+                                    <field name="received_date"/>
+                                    <field name="document_date"/>
+                                    <field name="test_date"/>
+                                    <field name="evaluation_date"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="实测原文（只读快照）">
+                            <group>
+                                <group>
+                                    <field name="refractive_index_text" readonly="1"/>
+                                    <field name="density_text" readonly="1"/>
+                                    <field name="color_text" readonly="1"/>
+                                    <field name="gc_content_text" readonly="1"/>
+                                </group>
+                                <group>
+                                    <field name="temperature_text" readonly="1"/>
+                                    <field name="refractive_requirement_text"/>
+                                    <field name="density_requirement_text"/>
+                                    <field name="snapshot_synced_at" readonly="1"/>
+                                </group>
+                            </group>
+                            <field name="requirement_text"/>
+                            <field name="conditions"/>
+                        </page>
+                        <page string="判定与流程">
+                            <group>
+                                <group>
+                                    <field name="conclusion"/>
+                                    <field name="disposition"/>
+                                    <field name="disposition_ref"/>
+                                </group>
+                                <group>
+                                    <field name="batch_id"/>
+                                    <field name="batch_name"/>
+                                    <field name="test_id"/>
+                                    <field name="test_name"/>
+                                    <field name="reviewed_by"/>
+                                    <field name="reviewed_at"/>
+                                </group>
+                            </group>
+                            <field name="basis_ids">
+                                <list editable="bottom">
+                                    <field name="measure_id"/>
+                                    <field name="basis_kind"/>
+                                    <field name="source_id"/>
+                                    <field name="raw_value"/>
+                                    <field name="state"/>
+                                    <field name="revision"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="标样与评析">
+                            <group>
+                                <field name="standard_candidate_id"/>
+                                <field name="standard_id"/>
+                                <field name="standard_scope"/>
+                                <field name="standard_new"/>
+                                <field name="conditions_confirmed"/>
+                            </group>
+                            <group string="标样免出（按笔留痕）">
+                                <field name="standard_waived"/>
+                                <field name="waived_by" invisible="not standard_waived"/>
+                                <field name="waived_at" invisible="not standard_waived"/>
+                                <field name="waive_reason" invisible="not standard_waived"/>
+                            </group>
+                            <group string="到货台账定位">
+                                <field name="reference_source_id"/>
+                                <field name="arrival_sheet"/>
+                                <field name="arrival_row"/>
+                            </group>
+                            <field name="taste_observation"/>
+                            <field name="aroma_observation"/>
+                            <field name="other_results"/>
+                            <field name="evaluation"/>
+                        </page>
+                    </notebook>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 厂家报告识别行 -->
+    <record id="view_qa_fla_report_line_list" model="ir.ui.view">
+        <field name="name">qa.fla.supplier.report.line.list</field>
+        <field name="model">qa.fla.supplier.report.line</field>
+        <field name="arch" type="xml">
+            <list string="厂家报告识别行" sample="1">
+                <field name="source_id"/>
+                <field name="source_sheet"/>
+                <field name="source_row"/>
+                <field name="material_name"/>
+                <field name="material_code"/>
+                <field name="material_form"/>
+                <field name="production_date"/>
+                <field name="parse_state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_fla_report_line_form" model="ir.ui.view">
+        <field name="name">qa.fla.supplier.report.line.form</field>
+        <field name="model">qa.fla.supplier.report.line</field>
+        <field name="arch" type="xml">
+            <form string="厂家报告识别行">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="source_id"/>
+                            <field name="source_sheet"/>
+                            <field name="source_row"/>
+                            <field name="material_form"/>
+                        </group>
+                        <group>
+                            <field name="material_name"/>
+                            <field name="material_code"/>
+                            <field name="cas_no"/>
+                            <field name="production_date"/>
+                            <field name="parse_state"/>
+                        </group>
+                    </group>
+                    <group string="折光（液体 F/G/H）">
+                        <field name="refractive_temp_text"/>
+                        <field name="refractive_reading_text"/>
+                        <field name="refractive_min"/>
+                        <field name="refractive_max"/>
+                        <field name="refractive_limit_text"/>
+                    </group>
+                    <group string="密度（液体 I/J/K）">
+                        <field name="density_temp_text"/>
+                        <field name="density_reading_text"/>
+                        <field name="density_min"/>
+                        <field name="density_max"/>
+                        <field name="density_limit_text"/>
+                    </group>
+                    <group string="含量（固体 F/G/H）">
+                        <field name="content_reading_text"/>
+                        <field name="content_num"/>
+                        <field name="content_requirement_text"/>
+                        <field name="content_min"/>
+                        <field name="content_max"/>
+                        <field name="color_text"/>
+                    </group>
+                    <group string="来源补充">
+                        <field name="supplier_id"/>
+                        <field name="supplier_lot_no"/>
+                        <field name="page_no"/>
+                        <field name="attachment_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 取数依据 -->
+    <record id="view_qa_fla_basis_list" model="ir.ui.view">
+        <field name="name">qa.fla.incoming.basis.list</field>
+        <field name="model">qa.fla.incoming.basis</field>
+        <field name="arch" type="xml">
+            <list string="取数依据" sample="1">
+                <field name="incoming_id"/>
+                <field name="measure_id"/>
+                <field name="basis_kind"/>
+                <field name="raw_value"/>
+                <field name="state"/>
+                <field name="revision"/>
+                <field name="adopted_by"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- 报检单头 -->
+    <record id="view_qa_fla_receipt_list" model="ir.ui.view">
+        <field name="name">qa.fla.receipt.list</field>
+        <field name="model">qa.fla.receipt</field>
+        <field name="arch" type="xml">
+            <list string="报检单" sample="1">
+                <field name="receipt_no"/>
+                <field name="origin_receipt_no"/>
+                <field name="supplier_id"/>
+                <field name="document_date"/>
+                <field name="line_count"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_fla_receipt_form" model="ir.ui.view">
+        <field name="name">qa.fla.receipt.form</field>
+        <field name="model">qa.fla.receipt</field>
+        <field name="arch" type="xml">
+            <form string="报检单">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="receipt_no"/>
+                            <field name="origin_receipt_no"/>
+                            <field name="supplier_id"/>
+                        </group>
+                        <group>
+                            <field name="source_id"/>
+                            <field name="report_department_id"/>
+                            <field name="document_date"/>
+                            <field name="received_date"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <list editable="bottom">
+                            <field name="line_no"/>
+                            <field name="material_name"/>
+                            <field name="material_code"/>
+                            <field name="lot_no"/>
+                            <field name="material_form"/>
+                            <field name="quantity"/>
+                            <field name="conclusion"/>
+                            <field name="state"/>
+                        </list>
+                    </field>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 动作 -->
+    <record id="action_qa_fla_receipt" model="ir.actions.act_window">
+        <field name="name">报检单</field>
+        <field name="res_model">qa.fla.receipt</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_fla_incoming" model="ir.actions.act_window">
+        <field name="name">来料报检</field>
+        <field name="res_model">qa.fla.incoming</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_fla_production" model="ir.actions.act_window">
+        <field name="name">车间批次登记</field>
+        <field name="res_model">qa.fla.production</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_fla_standard" model="ir.actions.act_window">
+        <field name="name">标样</field>
+        <field name="res_model">qa.fla.standard</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_fla_material" model="ir.actions.act_window">
+        <field name="name">物料主数据</field>
+        <field name="res_model">qa.fla.material</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_fla_report_line" model="ir.actions.act_window">
+        <field name="name">厂家报告识别行</field>
+        <field name="res_model">qa.fla.supplier.report.line</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_fla_basis" model="ir.actions.act_window">
+        <field name="name">取数依据</field>
+        <field name="res_model">qa.fla.incoming.basis</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_fla_source" model="ir.actions.act_window">
+        <field name="name">资料版本</field>
+        <field name="res_model">qa.fla.source</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

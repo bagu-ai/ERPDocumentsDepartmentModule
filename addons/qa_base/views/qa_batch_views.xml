@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_batch_list" model="ir.ui.view">
+        <field name="name">qa.batch.list</field>
+        <field name="model">qa.batch</field>
+        <field name="arch" type="xml">
+            <list string="批次" sample="1">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="lot_no"/>
+                <field name="production_date"/>
+                <field name="qty"/>
+                <field name="uom_id"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-success="state == 'running'"
+                       decoration-muted="state in ('done','cancel')"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_batch_form" model="ir.ui.view">
+        <field name="name">qa.batch.form</field>
+        <field name="model">qa.batch</field>
+        <field name="arch" type="xml">
+            <form string="批次">
+                <header>
+                    <button name="action_start" string="开始" type="object" class="btn-primary"
+                            invisible="state != 'draft'"/>
+                    <button name="action_done" string="完成" type="object"
+                            invisible="state != 'running'"/>
+                    <button name="action_create_test" string="新建检验单" type="object"
+                            invisible="state == 'cancel'"/>
+                    <button name="action_view_traces" string="关联数据" type="object"/>
+                    <field name="state" widget="statusbar" options="{'clickable': '1'}"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="product_id"/>
+                            <field name="lot_no"/>
+                            <field name="production_date"/>
+                        </group>
+                        <group>
+                            <field name="qty"/>
+                            <field name="uom_id"/>
+                            <field name="customer_id"/>
+                            <field name="department_id"/>
+                            <field name="security_level"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="origin"/>
+                        <field name="note"/>
+                    </group>
+                    <notebook>
+                        <page string="检验单" name="tests">
+                            <field name="test_ids" readonly="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="test_type"/>
+                                    <field name="test_date"/>
+                                    <field name="operator_id"/>
+                                    <field name="state"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_qa_batch_search" model="ir.ui.view">
+        <field name="name">qa.batch.search</field>
+        <field name="model">qa.batch</field>
+        <field name="arch" type="xml">
+            <search string="批次">
+                <field name="name"/>
+                <field name="lot_no"/>
+                <field name="product_id"/>
+                <filter name="running" string="进行中" domain="[('state', '=', 'running')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_qa_batch" model="ir.actions.act_window">
+        <field name="name">批次</field>
+        <field name="res_model">qa.batch</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

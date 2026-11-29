@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_capsule_root" name="胶囊模块" parent="qa_base.menu_qa_root" sequence="5"/>
+</odoo>

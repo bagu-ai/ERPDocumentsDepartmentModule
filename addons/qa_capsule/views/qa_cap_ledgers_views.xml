@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_cap_retention_ledger_list" model="ir.ui.view">
+        <field name="name">qa.cap.retention.ledger.list</field>
+        <field name="model">qa.cap.retention.ledger</field>
+        <field name="arch" type="xml">
+            <list string="留样台账">
+                <field name="seq"/>
+                <field name="customer_name"/>
+                <field name="flavor_code"/>
+                <field name="product_code"/>
+                <field name="product_name"/>
+                <field name="delivery_qty"/>
+                <field name="capsule_color"/>
+                <field name="production_date"/>
+                <field name="retention_date"/>
+                <field name="retention_qty"/>
+                <field name="location"/>
+                <field name="retention_person"/>
+                <field name="stored"/>
+                <field name="match_record"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_cap_retention_ledger_form" model="ir.ui.view">
+        <field name="name">qa.cap.retention.ledger.form</field>
+        <field name="model">qa.cap.retention.ledger</field>
+        <field name="arch" type="xml">
+            <form string="留样台账">
+                <sheet>
+                    <group>
+                        <field name="seq"/><field name="customer_name"/><field name="flavor_code"/>
+                        <field name="product_code"/><field name="product_name"/><field name="delivery_qty"/>
+                        <field name="capsule_color"/><field name="production_date"/><field name="retention_date"/>
+                        <field name="retention_qty"/><field name="location"/><field name="retention_person"/>
+                        <field name="days"/><field name="stored"/><field name="match_record"/>
+                        <field name="label_ok"/><field name="seal_ok"/><field name="leak"/>
+                        <field name="mold"/><field name="temp_ok"/><field name="env_ok"/>
+                        <field name="shelf_ok"/><field name="destroyed"/><field name="destroy_date"/>
+                        <field name="destroy_person"/><field name="use_purpose"/><field name="caller"/>
+                        <field name="call_time"/><field name="approver"/><field name="returned"/>
+                        <field name="return_date"/><field name="recorder"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_qa_cap_label_check_ledger_list" model="ir.ui.view">
+        <field name="name">qa.cap.label.check.ledger.list</field>
+        <field name="model">qa.cap.label.check.ledger</field>
+        <field name="arch" type="xml">
+            <list string="标识与标签核对">
+                <field name="seq"/><field name="check_date"/><field name="customer"/>
+                <field name="product_code"/><field name="product_name"/><field name="flavor_code"/>
+                <field name="diameter"/><field name="color_standard"/><field name="printer"/>
+                <field name="internal_checker"/><field name="conclusion"/><field name="market_checker"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_cap_label_check_ledger_form" model="ir.ui.view">
+        <field name="name">qa.cap.label.check.ledger.form</field>
+        <field name="model">qa.cap.label.check.ledger</field>
+        <field name="arch" type="xml">
+            <form string="标识与标签核对">
+                <sheet><group>
+                    <field name="seq"/><field name="check_date"/><field name="customer"/>
+                    <field name="product_code"/><field name="product_name"/><field name="flavor_code"/>
+                    <field name="diameter"/><field name="color_standard"/><field name="printer"/>
+                    <field name="internal_checker"/><field name="internal_result"/>
+                    <field name="qc_label"/><field name="check_result"/><field name="conclusion"/>
+                    <field name="market_checker"/><field name="qc_confirmer"/>
+                </group></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_qa_cap_label_issue_ledger_list" model="ir.ui.view">
+        <field name="name">qa.cap.label.issue.ledger.list</field>
+        <field name="model">qa.cap.label.issue.ledger</field>
+        <field name="arch" type="xml">
+            <list string="标签领用">
+                <field name="seq"/><field name="product_code"/><field name="product_name"/>
+                <field name="diameter"/><field name="production_batch"/><field name="detail"/>
+                <field name="issuer"/><field name="receiver"/><field name="issue_date"/><field name="note"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_cap_label_issue_ledger_form" model="ir.ui.view">
+        <field name="name">qa.cap.label.issue.ledger.form</field>
+        <field name="model">qa.cap.label.issue.ledger</field>
+        <field name="arch" type="xml">
+            <form string="标签领用">
+                <sheet><group>
+                    <field name="seq"/><field name="product_code"/><field name="product_name"/>
+                    <field name="diameter"/><field name="production_batch"/><field name="detail"/>
+                    <field name="issuer"/><field name="receiver"/><field name="issue_date"/><field name="note"/>
+                </group></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_qa_cap_three_ledger_import_form" model="ir.ui.view">
+        <field name="name">qa.cap.three.ledger.import.form</field>
+        <field name="model">qa.cap.three.ledger.import</field>
+        <field name="arch" type="xml">
+            <form string="导入台账">
+                <group>
+                    <field name="import_type"/>
+                    <field name="file" filename="filename"/>
+                    <field name="filename" invisible="1"/>
+                </group>
+                <field name="log" readonly="1"/>
+                <footer>
+                    <button name="action_import" string="开始导入" type="object" class="btn-primary"/>
+                    <button string="关闭" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_cap_retention_ledger" model="ir.actions.act_window">
+        <field name="name">留样台账</field><field name="res_model">qa.cap.retention.ledger</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_cap_label_check_ledger" model="ir.actions.act_window">
+        <field name="name">标识与标签核对</field><field name="res_model">qa.cap.label.check.ledger</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_cap_label_issue_ledger" model="ir.actions.act_window">
+        <field name="name">标签领用</field><field name="res_model">qa.cap.label.issue.ledger</field><field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_cap_three_ledger_import" model="ir.actions.act_window">
+        <field name="name">导入台账</field><field name="res_model">qa.cap.three.ledger.import</field><field name="view_mode">form</field><field name="target">new</field>
+    </record>
+        <menuitem id="menu_capsule_retention_ledger" name="留样台账" parent="menu_capsule_ledger"
+              action="action_qa_cap_retention_ledger" sequence="10"/>
+    <menuitem id="menu_capsule_label_check_ledger" name="标识与标签核对" parent="menu_capsule_ledger"
+              action="action_qa_cap_label_check_ledger" sequence="20"/>
+    <menuitem id="menu_capsule_label_issue_ledger" name="标签领用" parent="menu_capsule_ledger"
+              action="action_qa_cap_label_issue_ledger" sequence="30"/>
+    <menuitem id="menu_capsule_ledger_import" name="导入台账" parent="menu_capsule_ledger"
+              action="action_qa_cap_three_ledger_import" sequence="90"/>
+</odoo>

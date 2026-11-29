@@ -1,0 +1,12 @@
+id,name,model_id,group_id/id,operation,domain
+access_plat_trace_user,plat.trace user,plat.trace,base.group_user,read,
+access_plat_trace_manager,plat.trace manager,plat.trace,platform_core.group_platform_user,crud,
+access_plat_dictionary_user,plat.dictionary user,plat.dictionary,base.group_user,read,
+access_plat_dictionary_manager,plat.dictionary manager,plat.dictionary,platform_core.group_platform_user,crud,
+access_plat_department_user,plat.department user,plat.department,base.group_user,read,
+access_plat_department_manager,plat.department manager,plat.department,platform_core.group_platform_user,crud,
+access_plat_event_manager,plat.event manager,plat.event,platform_core.group_platform_user,read,
+access_plat_event_consumer_manager,plat.event.consumer manager,plat.event.consumer,platform_core.group_platform_user,crud,
+access_plat_event_log_manager,plat.event.log manager,plat.event.log,platform_core.group_platform_user,read,
+access_plat_sequence_readonly,plat.sequence readonly,plat.sequence,base.group_user,read,
+access_plat_sequence_manager,plat.sequence manager,plat.sequence,platform_core.group_platform_user,crud,

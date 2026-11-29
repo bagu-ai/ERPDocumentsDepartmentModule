@@ -1,0 +1,22 @@
+{
+    "name": "Platform Core",
+    "version": "20.0.1.0.0",
+    "category": "Technical",
+    "summary": "平台内核：数据溯源、数据字典",
+    "author": "QA Team",
+    "license": "LGPL-3",
+    "depends": ["base", "web", "product"],
+    "data": [
+        "security/groups.xml",
+        "security/ir.access.csv",
+        "views/plat_trace_views.xml",
+        "views/plat_department_views.xml",
+        "views/plat_event_views.xml",
+        "views/res_users_views.xml",
+        "views/plat_dictionary_views.xml",
+        "views/menus.xml",
+        "data/ir_cron.xml",
+    ],
+    "installable": True,
+    "application": False,
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="rule_particle_samwha" model="qa.cap.particle.rule">
+            <field name="customer_name">韩国-Samwha</field>
+            <field name="delta">1000</field>
+            <field name="reason">客户特殊要求（+1000）</field>
+        </record>
+    </data>
+</odoo>

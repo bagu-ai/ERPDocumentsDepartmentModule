@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_flavor_root" name="香精模块" parent="qa_base.menu_qa_root" sequence="10"/>
+    <menuitem id="menu_flavor_receipt" name="报检单" parent="menu_flavor_root"
+              action="action_qa_fla_receipt" sequence="5"/>
+    <menuitem id="menu_flavor_incoming" name="来料报检" parent="menu_flavor_root"
+              action="action_qa_fla_incoming" sequence="10"/>
+    <menuitem id="menu_flavor_production" name="车间批次登记" parent="menu_flavor_root"
+              action="action_qa_fla_production" sequence="20"/>
+    <menuitem id="menu_flavor_standard" name="标样" parent="menu_flavor_root"
+              action="action_qa_fla_standard" sequence="30"/>
+    <menuitem id="menu_flavor_material" name="物料主数据" parent="menu_flavor_root"
+              action="action_qa_fla_material" sequence="40"/>
+    <menuitem id="menu_flavor_report_line" name="厂家报告识别行" parent="menu_flavor_root"
+              action="action_qa_fla_report_line" sequence="50"/>
+    <menuitem id="menu_flavor_basis" name="取数依据" parent="menu_flavor_root"
+              action="action_qa_fla_basis" sequence="60"/>
+    <menuitem id="menu_flavor_source" name="资料版本" parent="menu_flavor_root"
+              action="action_qa_fla_source" sequence="90"/>
+</odoo>

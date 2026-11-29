@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_cap_ledger_import_form" model="ir.ui.view">
+        <field name="name">qa.cap.ledger.import.form</field>
+        <field name="model">qa.cap.ledger.import</field>
+        <field name="arch" type="xml">
+            <form string="导入胶囊台账">
+                <group>
+                    <field name="file" filename="filename"/>
+                    <field name="filename" invisible="1"/>
+                    <field name="update_existing"/>
+                </group>
+                <field name="log" readonly="1"/>
+                <footer>
+                    <button name="action_import" string="开始导入" type="object" class="btn-primary"/>
+                    <button string="关闭" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_cap_ledger_import" model="ir.actions.act_window">
+        <field name="name">导入胶囊台账</field>
+        <field name="res_model">qa.cap.ledger.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

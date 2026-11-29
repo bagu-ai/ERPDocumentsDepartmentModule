@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_cap_physical_import_form" model="ir.ui.view">
+        <field name="name">qa.cap.physical.import.form</field>
+        <field name="model">qa.cap.physical.import</field>
+        <field name="arch" type="xml">
+            <form string="导入物理指标工作簿">
+                <group>
+                    <field name="file" filename="filename"/>
+                    <field name="filename" invisible="1"/>
+                    <field name="order_id"/>
+                </group>
+                <field name="log" readonly="1"/>
+                <footer>
+                    <button name="action_import" string="开始导入" type="object" class="btn-primary"/>
+                    <button string="关闭" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_cap_physical_import" model="ir.actions.act_window">
+        <field name="name">导入物理指标</field>
+        <field name="res_model">qa.cap.physical.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

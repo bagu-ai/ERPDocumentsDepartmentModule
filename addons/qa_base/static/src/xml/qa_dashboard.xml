@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="qa_base.QaDashboard">
+        <div class="o_qa_dashboard p-4">
+            <div class="d-flex align-items-center mb-4">
+                <h1 class="me-3 mb-0">品管工作台</h1>
+                <span class="text-muted">胶囊 · 香精 · 品管资料</span>
+            </div>
+            <div class="row g-3">
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-bold">胶囊模块</div>
+                        <div class="card-body">
+                            <p class="text-muted small">台账（订单信息）与内控规格</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="btn btn-primary btn-sm" t-on-click="() => this.openModel('qa.cap.order', '胶囊台账')">胶囊台账</button>
+                                <button class="btn btn-primary btn-sm" t-on-click="() => this.openModel('qa.spec', '胶囊内控规格')">胶囊内控规格</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-bold">香精模块</div>
+                        <div class="card-body">
+                            <p class="text-muted small">香精台账、来料检验、评级、感官评价（队友 A）</p>
+                            <button class="btn btn-outline-primary btn-sm" t-on-click="() => this.openModel('qa.fla.production', '香精台账')">香精台账</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-bold">品管资料模块</div>
+                        <div class="card-body">
+                            <p class="text-muted small">测试数据、成分、标准库、报告（队友 B）</p>
+                            <button class="btn btn-outline-secondary btn-sm disabled" disabled="disabled">资料库（待建）</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

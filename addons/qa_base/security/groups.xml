@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_qa_user" model="res.groups">
+        <field name="name">品管用户</field>
+    </record>
+    <record id="group_qa_manager" model="res.groups">
+        <field name="name">品管主管</field>
+        <field name="implied_ids" eval="[(4, ref('group_qa_user'))]"/>
+    </record>
+    <record id="group_qa_readonly" model="res.groups">
+        <field name="name">品管只读</field>
+    </record>
+</odoo>

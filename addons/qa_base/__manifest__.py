@@ -1,0 +1,23 @@
+{
+    "name": "QA Base",
+    "version": "20.0.1.1.0",
+    "category": "Quality",
+    "summary": "共享质量内核：规格 / 批次 / 检验",
+    "author": "QA Team",
+    "license": "LGPL-3",
+    "depends": ["platform_core", "product", "uom"],
+    "assets": {"web.assets_backend": ["qa_base/static/src/js/qa_dashboard.js", "qa_base/static/src/xml/qa_dashboard.xml"]},
+    "data": [
+        "security/groups.xml",
+        "security/ir.access.csv",
+        "data/ir_sequence.xml",
+        "data/qa_measure_data.xml",
+        "views/qa_spec_views.xml",
+        "views/qa_batch_views.xml",
+        "views/qa_test_views.xml",
+        "views/qa_dashboard_views.xml",
+        "views/menus.xml",
+    ],
+    "installable": True,
+    "application": False,
+}

@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 文档 -->
+    <record id="view_qa_doc_document_list" model="ir.ui.view">
+        <field name="name">qa.doc.document.list</field>
+        <field name="model">qa.doc.document</field>
+        <field name="arch" type="xml">
+            <list string="品管文档" sample="1">
+                <field name="name"/>
+                <field name="doc_type"/>
+                <field name="product_id"/>
+                <field name="batch_id"/>
+                <field name="variant"/>
+                <field name="revision"/>
+                <field name="issued_on"/>
+                <field name="state"/>
+                <field name="verify_state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_document_form" model="ir.ui.view">
+        <field name="name">qa.doc.document.form</field>
+        <field name="model">qa.doc.document</field>
+        <field name="arch" type="xml">
+            <form string="品管文档">
+                <header>
+                    <button name="action_issue" string="签发" type="object" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_void" string="作废" type="object" invisible="state != 'issued'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="doc_type"/>
+                            <field name="variant"/>
+                            <field name="revision"/>
+                            <field name="supersedes_id"/>
+                        </group>
+                        <group>
+                            <field name="product_id"/>
+                            <field name="batch_id"/>
+                            <field name="entity_key"/>
+                            <field name="issued_on"/>
+                            <field name="expiry"/>
+                            <field name="template_id"/>
+                            <field name="rule_version_set"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="attachment_id"/>
+                        <field name="verify_state"/>
+                        <field name="department_id"/>
+                    </group>
+                    <notebook>
+                        <page string="判定">
+                            <field name="check_ids">
+                                <list editable="bottom">
+                                    <field name="name"/>
+                                    <field name="object_kind"/>
+                                    <field name="measure_code"/>
+                                    <field name="limit_text"/>
+                                    <field name="measured_num"/>
+                                    <field name="unit"/>
+                                    <field name="result"/>
+                                    <field name="null_reason"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="规则执行">
+                            <field name="run_ids">
+                                <list>
+                                    <field name="rule_id"/>
+                                    <field name="rule_version"/>
+                                    <field name="output_text"/>
+                                    <field name="run_at"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 判定 -->
+    <record id="view_qa_doc_check_list" model="ir.ui.view">
+        <field name="name">qa.doc.check.list</field>
+        <field name="model">qa.doc.check</field>
+        <field name="arch" type="xml">
+            <list string="判定" sample="1">
+                <field name="document_id"/>
+                <field name="name"/>
+                <field name="measure_code"/>
+                <field name="limit_text"/>
+                <field name="measured_num"/>
+                <field name="source_version"/>
+                <field name="result"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- 事实 -->
+    <record id="view_qa_doc_fact_list" model="ir.ui.view">
+        <field name="name">qa.doc.fact.list</field>
+        <field name="model">qa.doc.fact</field>
+        <field name="arch" type="xml">
+            <list string="事实" sample="1">
+                <field name="entity_type"/>
+                <field name="entity_key"/>
+                <field name="field_code"/>
+                <field name="value_text"/>
+                <field name="value_num"/>
+                <field name="unit"/>
+                <field name="variant"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_fact_form" model="ir.ui.view">
+        <field name="name">qa.doc.fact.form</field>
+        <field name="model">qa.doc.fact</field>
+        <field name="arch" type="xml">
+            <form string="事实">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="entity_type"/>
+                            <field name="entity_key"/>
+                            <field name="field_code"/>
+                            <field name="variant"/>
+                        </group>
+                        <group>
+                            <field name="value_text"/>
+                            <field name="value_num"/>
+                            <field name="unit"/>
+                            <field name="raw_text"/>
+                            <field name="null_reason"/>
+                            <field name="state"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="source_id"/>
+                        <field name="slice_id"/>
+                        <field name="confirmed_by"/>
+                        <field name="confirmed_at"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 配方与成分 -->
+    <record id="view_qa_doc_formula_list" model="ir.ui.view">
+        <field name="name">qa.doc.formula.list</field>
+        <field name="model">qa.doc.formula</field>
+        <field name="arch" type="xml">
+            <list string="配方组" sample="1">
+                <field name="product_id"/>
+                <field name="flavor_code"/>
+                <field name="variant"/>
+                <field name="dosage_rate"/>
+                <field name="version"/>
+                <field name="line_count"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_formula_form" model="ir.ui.view">
+        <field name="name">qa.doc.formula.form</field>
+        <field name="model">qa.doc.formula</field>
+        <field name="arch" type="xml">
+            <form string="配方组">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="product_id"/>
+                            <field name="flavor_code"/>
+                            <field name="variant"/>
+                            <field name="dosage_rate"/>
+                        </group>
+                        <group>
+                            <field name="version"/>
+                            <field name="effective_from"/>
+                            <field name="source_id"/>
+                        </group>
+                    </group>
+                    <field name="ingredient_ids">
+                        <list editable="bottom">
+                            <field name="seq"/>
+                            <field name="material_name_cn"/>
+                            <field name="material_name_en"/>
+                            <field name="cas_no"/>
+                            <field name="pct_flavor"/>
+                            <field name="pct_finished"/>
+                            <field name="kind"/>
+                        </list>
+                    </field>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 素材 -->
+    <record id="view_qa_doc_source_list" model="ir.ui.view">
+        <field name="name">qa.doc.source.list</field>
+        <field name="model">qa.doc.source</field>
+        <field name="arch" type="xml">
+            <list string="素材" sample="1">
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="file_name"/>
+                <field name="version_label"/>
+                <field name="provider"/>
+                <field name="received_at"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_source_form" model="ir.ui.view">
+        <field name="name">qa.doc.source.form</field>
+        <field name="model">qa.doc.source</field>
+        <field name="arch" type="xml">
+            <form string="素材">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="kind"/>
+                            <field name="attachment_id"/>
+                            <field name="file_name"/>
+                            <field name="file_sha256"/>
+                        </group>
+                        <group>
+                            <field name="version_label"/>
+                            <field name="provider"/>
+                            <field name="received_at"/>
+                            <field name="state"/>
+                        </group>
+                    </group>
+                    <field name="slice_ids">
+                        <list editable="bottom">
+                            <field name="page_no"/>
+                            <field name="field_code"/>
+                            <field name="ocr_text"/>
+                            <field name="confidence"/>
+                            <field name="state"/>
+                        </list>
+                    </field>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- 规则与投影 -->
+    <record id="view_qa_doc_rule_list" model="ir.ui.view">
+        <field name="name">qa.doc.rule.list</field>
+        <field name="model">qa.doc.rule</field>
+        <field name="arch" type="xml">
+            <list string="规则" sample="1">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="inputs"/>
+                <field name="condition"/>
+                <field name="code_location"/>
+                <field name="effective_version"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_projection_list" model="ir.ui.view">
+        <field name="name">qa.doc.projection.list</field>
+        <field name="model">qa.doc.projection</field>
+        <field name="arch" type="xml">
+            <list string="投影位" sample="1">
+                <field name="doc_type"/>
+                <field name="anchor_part"/>
+                <field name="anchor_field"/>
+                <field name="source_kind"/>
+                <field name="field_code"/>
+                <field name="rule_code"/>
+                <field name="render_mode"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- 动作 -->
+    <record id="action_qa_doc_document" model="ir.actions.act_window">
+        <field name="name">文档</field>
+        <field name="res_model">qa.doc.document</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_check" model="ir.actions.act_window">
+        <field name="name">判定</field>
+        <field name="res_model">qa.doc.check</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_fact" model="ir.actions.act_window">
+        <field name="name">事实</field>
+        <field name="res_model">qa.doc.fact</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_formula" model="ir.actions.act_window">
+        <field name="name">配方与成分</field>
+        <field name="res_model">qa.doc.formula</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_source" model="ir.actions.act_window">
+        <field name="name">素材</field>
+        <field name="res_model">qa.doc.source</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_rule" model="ir.actions.act_window">
+        <field name="name">规则</field>
+        <field name="res_model">qa.doc.rule</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_projection" model="ir.actions.act_window">
+        <field name="name">投影位</field>
+        <field name="res_model">qa.doc.projection</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

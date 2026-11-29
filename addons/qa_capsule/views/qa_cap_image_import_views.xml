@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_cap_image_import_form" model="ir.ui.view">
+        <field name="name">qa.cap.image.import.form</field>
+        <field name="model">qa.cap.image.import</field>
+        <field name="arch" type="xml">
+            <form string="检测数据图片识别">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="image" filename="filename"/>
+                        <field name="filename" invisible="1"/>
+                        <field name="order_id"/>
+                    </group>
+                    <group string="识别出的表头（可改）">
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="flavor"/>
+                        </group>
+                        <group>
+                            <field name="prod_date"/>
+                            <field name="lot_no"/>
+                            <field name="qty_kg"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="预览明细" name="lines">
+                            <field name="line_ids" editable="bottom">
+                                <list>
+                                    <field name="sequence"/>
+                                    <field name="pressure"/>
+                                    <field name="diameter"/>
+                                    <field name="indentation"/>
+                                    <field name="ratio"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="准确率校验" name="accuracy">
+                            <group>
+                                <field name="truth_test_id"/>
+                            </group>
+                        </page>
+                    </notebook>
+                    <field name="log" readonly="1"/>
+                </sheet>
+                <footer>
+                    <button name="action_extract" string="识别" type="object" class="btn-primary"/>
+                    <button name="action_confirm" string="确认写入" type="object" class="btn-primary" invisible="state != 'preview'"/>
+                    <button name="action_compare" string="校验准确率" type="object" invisible="not line_ids"/>
+                    <button string="关闭" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_cap_image_import" model="ir.actions.act_window">
+        <field name="name">图片识别</field>
+        <field name="res_model">qa.cap.image.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_platform_root" name="平台" sequence="90"/>
+    <menuitem id="menu_platform_trace" name="溯源关系" parent="menu_platform_root"
+              action="action_plat_trace" sequence="10"/>
+    <menuitem id="menu_platform_dictionary" name="数据字典" parent="menu_platform_root"
+              action="action_plat_dictionary" sequence="20"/>
+    <menuitem id="menu_platform_department" name="部门/车间" parent="menu_platform_root"
+              action="action_plat_department" sequence="30"/>
+    <menuitem id="menu_platform_event" name="事件" parent="menu_platform_root"
+              action="action_plat_event" sequence="40"/>
+    <menuitem id="menu_platform_event_consumer" name="事件订阅" parent="menu_platform_root"
+              action="action_plat_event_consumer" sequence="50"/>
+</odoo>

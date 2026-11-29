@@ -1,0 +1,28 @@
+id,name,model_id,group_id/id,operation,domain
+access_qa_fla_source_user,qa.fla.source user,qa.fla.source,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_source_manager,qa.fla.source manager,qa.fla.source,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_material_user,qa.fla.material user,qa.fla.material,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_material_manager,qa.fla.material manager,qa.fla.material,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_material_alias_user,qa.fla.material.alias user,qa.fla.material.alias,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_material_alias_manager,qa.fla.material.alias manager,qa.fla.material.alias,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_standard_user,qa.fla.standard user,qa.fla.standard,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_standard_manager,qa.fla.standard manager,qa.fla.standard,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_production_shared_read,qa.fla.production shared read,qa.fla.production,qa_base.group_qa_user,read,"[('company_id', 'in', company_ids)]"
+access_qa_fla_production_user,qa.fla.production user,qa.fla.production,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_production_manager,qa.fla.production manager,qa.fla.production,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_receipt_user,qa.fla.receipt user,qa.fla.receipt,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_receipt_manager,qa.fla.receipt manager,qa.fla.receipt,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_receipt_system,qa.fla.receipt system,qa.fla.receipt,base.group_system,crud,
+access_qa_fla_incoming_user,qa.fla.incoming user,qa.fla.incoming,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_incoming_manager,qa.fla.incoming manager,qa.fla.incoming,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_report_line_user,qa.fla.supplier.report.line user,qa.fla.supplier.report.line,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_report_line_manager,qa.fla.supplier.report.line manager,qa.fla.supplier.report.line,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_basis_user,qa.fla.incoming.basis user,qa.fla.incoming.basis,qa_flavor.group_flavor_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_basis_manager,qa.fla.incoming.basis manager,qa.fla.incoming.basis,qa_flavor.group_flavor_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_fla_source_system,qa.fla.source system,qa.fla.source,base.group_system,crud,
+access_qa_fla_material_system,qa.fla.material system,qa.fla.material,base.group_system,crud,
+access_qa_fla_standard_system,qa.fla.standard system,qa.fla.standard,base.group_system,crud,
+access_qa_fla_production_system,qa.fla.production system,qa.fla.production,base.group_system,crud,
+access_qa_fla_incoming_system,qa.fla.incoming system,qa.fla.incoming,base.group_system,crud,
+access_qa_fla_report_line_system,qa.fla.supplier.report.line system,qa.fla.supplier.report.line,base.group_system,crud,
+access_qa_fla_basis_system,qa.fla.incoming.basis system,qa.fla.incoming.basis,base.group_system,crud,

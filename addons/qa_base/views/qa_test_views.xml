@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_qa_test_list" model="ir.ui.view">
+        <field name="name">qa.test.list</field>
+        <field name="model">qa.test</field>
+        <field name="arch" type="xml">
+            <list string="检验单" sample="1">
+                <field name="batch_id"/>
+                <field name="group_no"/>
+                <field name="test_type"/>
+                <field name="test_date"/>
+                <field name="operator_id"/>
+                <field name="result" widget="badge"
+                       decoration-success="result == 'pass'"
+                       decoration-danger="result == 'fail'"
+                       decoration-info="result == 'pending'"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_test_form" model="ir.ui.view">
+        <field name="name">qa.test.form</field>
+        <field name="model">qa.test</field>
+        <field name="arch" type="xml">
+            <form string="检验单">
+                <header>
+                    <button name="action_compute_judgement" string="计算并判定" type="object" class="btn-primary"/>
+                    <button name="action_done" string="完成" type="object" invisible="state != 'draft'"/>
+                    <button name="action_view_traces" string="关联数据" type="object"/>
+                    <field name="state" widget="statusbar" options="{'clickable': '1'}"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="group_no"/>
+                        <h1>第 <field name="group_no" class="oe_inline"/> 组</h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="batch_id"/>
+                            <field name="test_type"/>
+                            <field name="test_date"/>
+                        </group>
+                        <group>
+                            <field name="instrument"/>
+                            <field name="operator_id"/>
+                            <field name="department_id"/>
+                            <field name="security_level"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="result" widget="badge"/>
+                        <field name="judged_at"/>
+                        <field name="judged_by"/>
+                    </group>
+                    <notebook>
+                        <page string="明细" name="lines">
+                            <field name="line_ids" editable="bottom">
+                                <list>
+                                    <field name="sequence"/>
+                                    <field name="pressure"/>
+                                    <field name="indentation"/>
+                                    <field name="ratio"/>
+                                    <field name="diameter"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="判定" name="judgements">
+                            <field name="judgement_ids" readonly="1">
+                                <list>
+                                    <field name="indicator"/>
+                                    <field name="n_total"/>
+                                    <field name="n_ok"/>
+                                    <field name="pass_rate"/>
+                                    <field name="mean"/>
+                                    <field name="sd"/>
+                                    <field name="cv"/>
+                                    <field name="limit_min"/>
+                                    <field name="limit_max"/>
+                                    <field name="result" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_test" model="ir.actions.act_window">
+        <field name="name">检验单</field>
+        <field name="res_model">qa.test</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

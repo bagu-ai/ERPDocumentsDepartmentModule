@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- 胶囊物理指标 -->
+        <record id="measure_cap_pressure" model="qa.measure">
+            <field name="code">cap.pressure</field>
+            <field name="name">压力</field>
+            <field name="category">capsule</field>
+            <field name="unit_text">kg.f</field>
+            <field name="direction">range</field>
+            <field name="decimals">2</field>
+        </record>
+        <record id="measure_cap_indentation" model="qa.measure">
+            <field name="code">cap.indentation</field>
+            <field name="name">压陷量</field>
+            <field name="category">capsule</field>
+            <field name="unit_text">mm</field>
+            <field name="direction">range</field>
+            <field name="decimals">3</field>
+        </record>
+        <record id="measure_cap_ratio" model="qa.measure">
+            <field name="code">cap.ratio</field>
+            <field name="name">压缩比</field>
+            <field name="category">capsule</field>
+            <field name="unit_text">%</field>
+            <field name="direction">range</field>
+            <field name="decimals">2</field>
+        </record>
+        <record id="measure_cap_diameter" model="qa.measure">
+            <field name="code">cap.diameter</field>
+            <field name="name">粒径</field>
+            <field name="category">capsule</field>
+            <field name="unit_text">mm</field>
+            <field name="direction">range</field>
+            <field name="decimals">2</field>
+        </record>
+        <record id="measure_cap_roundness" model="qa.measure">
+            <field name="code">cap.roundness</field>
+            <field name="name">圆度</field>
+            <field name="category">capsule</field>
+            <field name="unit_text">%</field>
+            <field name="direction">min</field>
+            <field name="decimals">2</field>
+        </record>
+        <record id="measure_cap_single_weight" model="qa.measure">
+            <field name="code">cap.single_weight</field>
+            <field name="name">单粒重</field>
+            <field name="category">capsule</field>
+            <field name="unit_text">mg</field>
+            <field name="direction">range</field>
+            <field name="decimals">2</field>
+        </record>
+        <!-- 香精（不参与胶囊质检，只用于香精自身来料/放行判定） -->
+        <record id="measure_fla_refractive_index" model="qa.measure">
+            <field name="code">fla.refractive_index</field>
+            <field name="name">折光指数</field>
+            <field name="category">flavor</field>
+            <field name="direction">range</field>
+            <field name="decimals">4</field>
+        </record>
+        <record id="measure_fla_density" model="qa.measure">
+            <field name="code">fla.density</field>
+            <field name="name">相对密度</field>
+            <field name="category">flavor</field>
+            <field name="direction">range</field>
+            <field name="decimals">4</field>
+        </record>
+        <record id="measure_fla_color" model="qa.measure">
+            <field name="code">fla.color</field>
+            <field name="name">颜色</field>
+            <field name="category">flavor</field>
+            <field name="value_type">text</field>
+            <field name="direction">none</field>
+        </record>
+        <record id="measure_fla_gc_content" model="qa.measure">
+            <field name="code">fla.gc_content</field>
+            <field name="name">GC 含量</field>
+            <field name="category">flavor</field>
+            <field name="unit_text">%</field>
+            <field name="direction">min</field>
+            <field name="decimals">2</field>
+        </record>
+        <record id="measure_fla_tds" model="qa.measure">
+            <field name="code">fla.tds</field>
+            <field name="name">TDS</field>
+            <field name="category">flavor</field>
+            <field name="value_type">text</field>
+            <field name="direction">none</field>
+        </record>
+        <record id="measure_fla_acid_value" model="qa.measure">
+            <field name="code">fla.acid_value</field>
+            <field name="name">酸值</field>
+            <field name="category">flavor</field>
+            <field name="unit_text">mgKOH/g</field>
+            <field name="direction">max</field>
+            <field name="decimals">2</field>
+        </record>
+        <!-- 通用条件项 -->
+        <record id="measure_gen_temperature" model="qa.measure">
+            <field name="code">gen.temperature</field>
+            <field name="name">检测温度</field>
+            <field name="category">general</field>
+            <field name="unit_text">℃</field>
+            <field name="direction">none</field>
+            <field name="decimals">1</field>
+        </record>
+    </data>
+</odoo>

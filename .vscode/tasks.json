@@ -1,0 +1,54 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "DB: Snapshot",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "d:\\odoo20\\erp-qc\\scripts\\db_snapshot.ps1",
+        "-Label",
+        "${input:snapshotLabel}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "DB: Restore latest to new DB",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$label = (Import-Csv 'd:\\odoo20\\erp-qc\\backups\\manifest.csv' | Select-Object -Last 1).label; & 'd:\\odoo20\\erp-qc\\scripts\\db_restore.ps1' -Label $label"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "DB: Restore latest IN PLACE (stop Odoo first)",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$label = (Import-Csv 'd:\\odoo20\\erp-qc\\backups\\manifest.csv' | Select-Object -Last 1).label; & 'd:\\odoo20\\erp-qc\\scripts\\db_restore.ps1' -Label $label -TargetDb erp_qc_test -Force"
+      ],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "snapshotLabel",
+      "type": "promptString",
+      "description": "快照 label（例如 20261201_before_xxx）",
+      "default": "20261201_before_xxx"
+    }
+  ]
+}

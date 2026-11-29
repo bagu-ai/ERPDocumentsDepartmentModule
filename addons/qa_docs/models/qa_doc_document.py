@@ -206,6 +206,8 @@ class QaDocCheck(models.Model):
     fact_id = fields.Many2one("qa.doc.fact", string="事实")
     measure_code = fields.Char(string="测量项编码", help="如 cap.pressure / fla.density")
     limit_source_id = fields.Many2one("qa.doc.source", string="限值来源文件")
+    banlist_id = fields.Many2one("qa.doc.banlist", string="禁用清单")
+    banlist_line_id = fields.Many2one("qa.doc.banlist.line", string="命中条目")
     source_version = fields.Char(string="来源版本")
     limit_checksum = fields.Char(string="来源校验和", help="文件 SHA-256，回答按哪版判的")
     limit_min = fields.Float(string="下限", digits=(14, 4))

@@ -3,6 +3,8 @@
     <menuitem id="menu_docs_root" name="资料模块" parent="qa_base.menu_qa_root" sequence="20"/>
     <menuitem id="menu_docs_field" name="字段注册" parent="menu_docs_root"
               action="action_qa_doc_field" sequence="5"/>
+    <menuitem id="menu_docs_banlist" name="禁用清单" parent="menu_docs_root"
+              action="action_qa_doc_banlist" sequence="28"/>
     <menuitem id="menu_docs_document" name="文档" parent="menu_docs_root"
               action="action_qa_doc_document" sequence="10"/>
     <menuitem id="menu_docs_check" name="判定" parent="menu_docs_root"

@@ -5,5 +5,4 @@ __pycache__/
 .DS_Store
 Thumbs.db
 backups/*
-!backups/manifest.csv
 !backups/README.md

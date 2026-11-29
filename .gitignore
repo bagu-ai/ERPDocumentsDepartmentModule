@@ -6,3 +6,4 @@ __pycache__/
 Thumbs.db
 backups/*
 !backups/manifest.csv
+!backups/README.md

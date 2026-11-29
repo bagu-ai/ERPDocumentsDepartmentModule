@@ -43,7 +43,14 @@ class TestDocFactDocument(TransactionCase):
         self.assertTrue(customer.fact_no.startswith("FCT/"))
         self.assertNotEqual(customer.fact_no, customs.fact_no)
         self.assertEqual(
-            self.env["qa.doc.fact"].search_count([("field_code", "=", "F25")]), 2
+            self.env["qa.doc.fact"].search_count(
+                [
+                    ("entity_type", "=", "product"),
+                    ("entity_key", "=", "HU-72164-2"),
+                    ("field_code", "=", "F25"),
+                ]
+            ),
+            2,
         )
 
     def test_same_field_same_variant_rejected(self):
@@ -119,11 +126,13 @@ class TestDocFactDocument(TransactionCase):
 
     def test_product_alias_systems(self):
         Alias = self.env["plat.product.alias"]
-        Alias.create({"product_id": self.product.id, "system": "tb", "code": "TB-71149"})
-        Alias.create({"product_id": self.product.id, "system": "hu", "code": "HU-72164-2"})
+        Alias.create({"product_id": self.product.id, "system": "tb", "code": "TB-TEST-0001"})
+        Alias.create({"product_id": self.product.id, "system": "hu", "code": "HU-TEST-0001"})
         self.assertEqual(Alias.search_count([("product_id", "=", self.product.id)]), 2)
         with self.assertRaises(Exception), self.env.cr.savepoint():
-            Alias.create({"product_id": self.product.id, "system": "tb", "code": "TB-71149"})
+            Alias.create(
+                {"product_id": self.product.id, "system": "tb", "code": "TB-TEST-0001"}
+            )
 
     def test_na_issue_requires_reason_and_approval(self):
         doc = self.env["qa.doc.document"].create(

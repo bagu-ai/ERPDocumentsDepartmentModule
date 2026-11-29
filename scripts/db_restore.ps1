@@ -47,14 +47,22 @@ $pgrestore = Join-Path $PgBin "pg_restore.exe"
 Write-Host "Terminating connections to $target ..."
 & $psql -U $PgUser -h $PgHost -d postgres -Atc "select pg_terminate_backend(pid) from pg_stat_activity where datname = '$target' and pid <> pg_backend_pid();" | Out-Null
 Write-Host "Recreating $target ..."
-& $dropdb -U $PgUser -h $PgHost --if-exists $target 2>$null
-if ($LASTEXITCODE -ne 0) { throw "dropdb failed with exit code $LASTEXITCODE" }
+$existsRaw = & $psql -U $PgUser -h $PgHost -d postgres -Atc "select 1 from pg_database where datname = '$target';"
+$exists = (@($existsRaw) -join "").Trim()
+if ($exists -eq "1") {
+    & $dropdb -U $PgUser -h $PgHost $target
+    if ($LASTEXITCODE -ne 0) { throw "dropdb failed with exit code $LASTEXITCODE" }
+}
 & $createdb -U $PgUser -h $PgHost -T template0 $target
 if ($LASTEXITCODE -ne 0) { throw "createdb failed with exit code $LASTEXITCODE" }
 
 Write-Host "Restoring $dumpPath -> $target ..."
+$oldEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 & $pgrestore -U $PgUser -h $PgHost -d $target --no-owner --no-privileges $dumpPath
-if ($LASTEXITCODE -ne 0) { throw "pg_restore failed with exit code $LASTEXITCODE" }
+$restoreExit = $LASTEXITCODE
+$ErrorActionPreference = $oldEap
+if ($restoreExit -ne 0) { throw "pg_restore failed with exit code $restoreExit" }
 
 $targetFs = Join-Path $OdooDataDir "filestore\$target"
 if (Test-Path $targetFs) {

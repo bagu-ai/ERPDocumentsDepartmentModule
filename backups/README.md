@@ -5,14 +5,7 @@
 
 ## 1. 当前快照
 
-- label：`20261129_pilot_qa_docs-20.0.1.2.0`
-- 数据库：`erp_qc_test`（37 MB）
-- dump：`backups/erp_qc_test_20261129_pilot_qa_docs-20.0.1.2.0.dump`（约 2.6 MB）
-- 附件：`backups/filestore_erp_qc_test_20261129_pilot_qa_docs-20.0.1.2.0.zip`
-- 代码：分支 `feature/qa-docs-extensible`，commit `fb0f856`，tag `db-snapshot-20261129-pilot`
-- 版本参数：`erp_qc.db_version=qa_docs-20.0.1.2.0-pilot`
-
-`backups/manifest.csv` 记录每个快照的 label、模块版本、git 分支/commit/tag、dump 与 filestore 的 SHA-256。
+以 `backups/manifest.csv` 最后一行为准；每行记录 label、数据库、模块版本、git 分支/commit/tag、dump 与 filestore 的 SHA-256。
 
 ## 2. 改动前先拍一张
 
@@ -30,7 +23,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File d:\odoo20\erp-qc\scripts\db_
 ## 3. 先恢复到新库检查（安全）
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File d:\odoo20\erp-qc\scripts\db_restore.ps1 -Label "20261129_pilot_qa_docs-20.0.1.2.0"
+$label = (Import-Csv d:\odoo20\erp-qc\backups\manifest.csv | Select-Object -Last 1).label
+powershell -NoProfile -ExecutionPolicy Bypass -File d:\odoo20\erp-qc\scripts\db_restore.ps1 -Label $label
 ```
 
 默认恢复到 `erp_qc_test_restore_<label>`，不会动原库。确认数据没问题再决定是否原地恢复。
@@ -47,7 +41,8 @@ git -C d:\odoo20\erp-qc switch -c rollback/20261129 db-snapshot-20261129-pilot
 3. 原地恢复：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File d:\odoo20\erp-qc\scripts\db_restore.ps1 -Label "20261129_pilot_qa_docs-20.0.1.2.0" -TargetDb erp_qc_test -Force
+$label = (Import-Csv d:\odoo20\erp-qc\backups\manifest.csv | Select-Object -Last 1).label
+powershell -NoProfile -ExecutionPolicy Bypass -File d:\odoo20\erp-qc\scripts\db_restore.ps1 -Label $label -TargetDb erp_qc_test -Force
 ```
 
 4. 启动 Odoo：

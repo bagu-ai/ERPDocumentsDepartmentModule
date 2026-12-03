@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api'
+import FileDropZone from './FileDropZone.vue'
 
 // 「色素成分填写」窗口：一份表单一份基础料（客户版 / 海关版）。
 // 三条来路都对得上工作台：截图识别（PP-OCR）、Excel 导入、手填；
@@ -25,8 +26,8 @@ const active = ref('customer')
 const note = ref('')
 const showTemplate = reactive({ customer: false, customs: false })
 const rowsByMarket = reactive({ customer: [], customs: [] })
-const imgInput = ref(null)
-const xlsInput = ref(null)
+const imgZone = ref(null)
+const xlsZone = ref(null)
 
 const current = computed(() => markets.value.find((m) => m.market === active.value) || null)
 const rows = computed(() => rowsByMarket[active.value] || [])
@@ -94,26 +95,18 @@ function applyRows(list, extraNote) {
 }
 
 function triggerImage() {
-  const el = imgInput.value
-  if (el && typeof el.click === 'function') {
-    el.click()
-    return
-  }
-  ElMessage.error('选择图片的入口没挂上（前端组件问题），刷新页面再试')
+  if (imgZone.value) imgZone.value.open()
 }
 
 function triggerExcel() {
-  const el = xlsInput.value
-  if (el && typeof el.click === 'function') {
-    el.click()
-    return
-  }
-  ElMessage.error('选择 Excel 的入口没挂上（前端组件问题），刷新页面再试')
+  if (xlsZone.value) xlsZone.value.open()
 }
 
-async function onImage(event) {
-  const file = event.target.files && event.target.files[0]
-  event.target.value = ''
+function onBadFile() {
+  ElMessage.error('这个文件类型不对：图片选图片，Excel 选 .xlsx / .xlsm')
+}
+
+async function onImageFile(file) {
   if (!file) return
   busy.value = 'ocr'
   note.value = '正在认这张图（第一次要读模型，约 3-5 秒）…'
@@ -129,9 +122,7 @@ async function onImage(event) {
   }
 }
 
-async function onExcel(event) {
-  const file = event.target.files && event.target.files[0]
-  event.target.value = ''
+async function onExcelFile(file) {
   if (!file) return
   busy.value = 'excel'
   try {
@@ -213,6 +204,34 @@ function fillFromTemplate() {
       <span class="muted">作业单：{{ workName }}</span>
     </div>
 
+    <div class="drop-row">
+      <FileDropZone
+        ref="imgZone"
+        class="grow"
+        accept="image/*"
+        :disabled="busy !== ''"
+        :active-paste="visible"
+        hint="把色素 / 基础料截图拖到这里，或点这里选图片"
+        sub="也支持 Ctrl+V 直接粘贴截图；认出来的行进当前页签"
+        @file="onImageFile"
+        @invalid="onBadFile"
+      />
+      <FileDropZone
+        ref="xlsZone"
+        class="grow"
+        accept=".xlsx,.xlsm"
+        :disabled="busy !== ''"
+        :active-paste="visible"
+        hint="把 Excel 拖到这里，或点这里选 .xlsx"
+        sub="按表头认列：主要成分 / 英文 / 浓度% / CAS"
+        @file="onExcelFile"
+        @invalid="onBadFile"
+      />
+    </div>
+    <div class="muted drop-where" v-if="current">
+      现在填的是：<b>{{ current.market_label }}</b>（换页签就换一版）<span v-if="busy === 'ocr'">　正在识别…</span>
+    </div>
+
     <el-tabs v-model="active">
       <el-tab-pane v-for="m in markets" :key="m.market" :name="m.market">
         <template #label>
@@ -222,8 +241,6 @@ function fillFromTemplate() {
         </template>
 
         <div class="toolbar">
-          <el-button size="small" type="primary" :loading="busy === 'ocr'" @click="triggerImage">上传图片识别</el-button>
-          <el-button size="small" :loading="busy === 'excel'" @click="triggerExcel">导入 Excel</el-button>
           <el-button size="small" @click="fillFromTemplate">把模板那几行摆进来</el-button>
           <el-button size="small" @click="addRow">加一行</el-button>
           <div class="spacer" />
@@ -292,11 +309,6 @@ function fillFromTemplate() {
       </el-tab-pane>
     </el-tabs>
 
-    <!-- 隐藏的文件选择框只能放一份、且不能放在 v-for 里：
-         同名 ref 在 v-for 里会收集成数组，imgInput.value.click() 就点不动了 -->
-    <input ref="imgInput" type="file" accept="image/*" style="display: none" @change="onImage" />
-    <input ref="xlsInput" type="file" accept=".xlsx,.xlsm" style="display: none" @change="onExcel" />
-
     <template #footer>
       <el-button @click="visible = false">关闭</el-button>
     </template>
@@ -305,6 +317,9 @@ function fillFromTemplate() {
 
 <style scoped>
 .base-tip { font-size: 12.5px; color: var(--ink-2); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+.drop-row { display: flex; gap: 10px; margin: 6px 0 4px; }
+.drop-row .grow { flex: 1; min-width: 0; }
+.drop-where { font-size: 11.5px; padding-bottom: 6px; }
 .toolbar { display: flex; align-items: center; gap: 8px; padding: 4px 0 10px; }
 .spacer { flex: 1; }
 .tpl-line { font-size: 11.5px; padding-bottom: 8px; }

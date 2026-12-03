@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import PageHeader from '../components/PageHeader.vue'
 import BaseMaterialDialog from '../components/BaseMaterialDialog.vue'
+import FileDropZone from '../components/FileDropZone.vue'
 import { api, downloadPctFile, downloadScreenFile } from '../api'
 
 const route = useRoute()
@@ -22,7 +23,7 @@ const screening = ref(false)
 const pctRunning = ref(false) // ② PCT 正在填
 const pctDetails = ref({}) // PCT 版本 -> 明细（逐行成分）
 const baseDialog = ref(false) // 「色素成分填写」窗口
-const formulaInput = ref(null) // 成分表 xlsx 选择框
+const formulaDialog = reactive({ visible: false }) // 拖/粘 成分表的入口
 const importDialog = reactive({ visible: false, busy: false, file: null, summary: null })
 const pcts = computed(() => (current.value && current.value.pcts) || [])
 
@@ -249,13 +250,13 @@ async function onBaseSaved(payload) {
 }
 
 function pickFormula() {
-  if (formulaInput.value) formulaInput.value.click()
+  if (!current.value) return
+  formulaDialog.visible = true
 }
 
-async function onFormulaFile(event) {
-  const file = event.target.files && event.target.files[0]
-  event.target.value = ''
+async function onFormulaFile(file) {
   if (!file || !current.value) return
+  formulaDialog.visible = false
   importDialog.busy = true
   try {
     const got = await api.importFormula(current.value.id, file, false)
@@ -498,7 +499,6 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
               <h2>① 成分表与核对</h2>
               <span class="muted">数据库里的配方成分 × 启用中的禁用清单，按 CAS 号 → 中文名 → 英文名 → 名称包含 → 高相似度 逐条比</span>
               <div class="spacer" />
-              <input ref="formulaInput" type="file" accept=".xlsx,.xlsm" style="display: none" @change="onFormulaFile" />
               <el-button size="small" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
               <el-button size="small" :loading="screening" @click="runScreen(['customer', 'customs'])">重跑客户版 + 海关版</el-button>
             </div>
@@ -692,6 +692,23 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
         <el-empty v-else-if="!loadingDetail" description="左侧选一张作业单，或新建" :image-size="80" />
       </div>
     </div>
+
+    <el-dialog v-model="formulaDialog.visible" title="导入成分表" width="560px">
+      <FileDropZone
+        accept=".xlsx,.xlsm"
+        :active-paste="formulaDialog.visible"
+        hint="把成分表 xlsx 拖到这里，或点这里选文件"
+        sub="一个文件里三张表（汇总 / 成分明细 / 最终）；拖进来只预览，确认后才写库"
+        @file="onFormulaFile"
+        @invalid="() => ElMessage.error('成分表要 .xlsx 或 .xlsm 文件')"
+      />
+      <div class="muted" style="margin-top: 8px; font-size: 12px">
+        也可以先在资源管理器/微信里复制文件，再 Ctrl+V 粘贴进来（取剪贴板里的第一个文件）。
+      </div>
+      <template #footer>
+        <el-button @click="formulaDialog.visible = false">取消</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="importDialog.visible" title="导入成分表（预览）" width="720px">
       <div class="muted" v-if="importDialog.summary">

@@ -29,11 +29,41 @@ function buildQuery(query) {
   return s ? `?${s}` : ''
 }
 
+// 不是 JSON 的响应该怎么理解：真的掉登录 vs 服务刚重启
+async function explainNotJson(res) {
+  const url = res.url || ''
+  // 1) 被 303 到登录页：这才是真的没登录/会话过期
+  if (res.redirected && url.includes('/web/login')) {
+    throw new UnauthorizedError()
+  }
+  // 2) 会话还在（能查到 session 信息）→ 多半是服务重启/502 之类，别吓人
+  try {
+    const info = await fetch('/web/session/get_session_info', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+    const type = info.headers.get('content-type') || ''
+    if (info.ok && type.includes('application/json')) {
+      const data = await info.json()
+      if (data && data.uid) {
+        throw new ApiError(
+          '后端服务刚重启过，这一次没拿到数据；稍等几秒再点一次就行（不用重新登录）。',
+          'server_busy',
+          res.status
+        )
+      }
+    }
+  } catch (e) {
+    if (e instanceof ApiError) throw e
+    /* 查不到就按未登录处理 */
+  }
+  throw new UnauthorizedError()
+}
+
 async function parseResponse(res) {
   const type = res.headers.get('content-type') || ''
   if (!type.includes('application/json')) {
-    // Odoo 对未登录的 http 路由会 303 到 /web/login，fetch 跟随之后拿到 HTML
-    throw new UnauthorizedError()
+    await explainNotJson(res)
   }
   let payload = null
   try {
@@ -69,7 +99,17 @@ async function request(path, { method = 'GET', body = null, query = null } = {})
   } catch (e) {
     throw new ApiError('无法连接后端服务，请确认 ERP 服务已启动。', 'network_error', 0)
   }
-  return parseResponse(res)
+  try {
+    return await parseResponse(res)
+  } catch (e) {
+    // 服务刚重启的那一下：等一会儿自动重试一次，别打断手上正在做的事
+    if (e && e.code === 'server_busy') {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      const again = await fetch(BASE + path + buildQuery(query), opts)
+      return parseResponse(again)
+    }
+    throw e
+  }
 }
 
 async function requestForm(path, formData) {

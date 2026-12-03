@@ -904,6 +904,19 @@ class QaDocsApi(http.Controller):
             raise UserError("批次作业单不存在或无权访问。")
         return self._ser_work(work, with_steps=True)
 
+    @http.route(
+        API + "/batches/<int:work_id>/conclude",
+        type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_conclude(self, work_id, **kw):
+        """定论：五步全部完成或跳过才允许收口；少哪一步就报哪一步。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        result = work.conclude()
+        return {"result": result, "work": self._ser_work(work, with_steps=True)}
+
     @http.route(API + "/pending-batches", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def pending_batches(self, **kw):
@@ -1571,7 +1584,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.17.0",
+            "module_version": "20.0.1.18.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

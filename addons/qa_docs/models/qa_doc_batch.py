@@ -101,6 +101,26 @@ class QaDocBatch(models.Model):
             work._sync_state()
         return works
 
+    # ---- 定论 ------------------------------------------------------------ #
+    def conclude(self):
+        """定论：五步全部完成（或跳过）之后才允许收口。
+
+        用户的说法：「一整套流程走完，才能定论」——所以这里不是按钮装饰：
+        先查有没有没做完的步骤，有就报出哪几步，一步不替人跳过。
+        """
+        self.ensure_one()
+        todo = self.step_ids.filtered(lambda r: r.state not in ("done", "skip"))
+        if todo:
+            raise UserError(
+                "还有 %d 步没做完，不能定论：%s\n\n"
+                "把这几步做完（或明确「跳过」）再定论。"
+                % (len(todo), "、".join(dict(STEP_CODES).get(r.code, r.code)
+                                        for r in todo.sorted(lambda x: x.seq)))
+            )
+        self._sync_state()
+        return {"state": self.state, "steps": len(self.step_ids),
+                "artifacts": len(self.artifact_ids)}
+
     # ---- 还没开单的批次 -------------------------------------------------- #
     @api.model
     def pending_batches(self):

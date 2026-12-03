@@ -146,6 +146,9 @@
 - `artifacts[]`：全部产物 `id / step_code / market / market_label / file_name / file_size / kind / kind_label / path / file_sha256 / generated_at`
 不存在或无权访问 → 422 `{"error":{"code":"rejected","message":"批次作业单不存在或无权访问。"}}`。
 
+### POST /batches/&lt;id&gt;/conclude
+定论：**五步全部完成或跳过**才允许收口。少哪几步 → 422「还有 N 步没做完，不能定论：① …」；成功后作业单状态按步骤推导（全 done/skip → `done`）。返回 `{result:{state, steps, artifacts}, work:{…}}`。
+
 ### GET /pending-batches
 还没开作业单的**胶囊批次**（`qa.batch.batch_type = capsule` 且没有 `qa.doc.batch`）：产品 / 批号 / 生产日期都是批次上现成的，资料部认领即可，不再手打一遍。
 查询参数 `q`（批号 / 产品编号 / 品名，子串、不区分大小写）；返回 `{total, items:[{id, name, lot_no, production_date, qty, state, state_label, product:{id,name,code}}]}`（最多 100 条）。
@@ -338,6 +341,7 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.18.0 | 2026-12-04 | 新增全屏「作业流程」界面（`/qa/docs/batches/<id>/flow`：左五步、右当前步、上一步/下一步）与 `POST /batches/<id>/conclude` 定论（五步走完才允许收口）；新建/认领后直接进流程界面 |
 | 20.0.1.17.0 | 2026-12-04 | 新增 `GET /pending-batches`（还没开单的胶囊批次）与 `POST /batches` 的 `batch_id` 认领开单；前端「新建作业单」默认改成从批次列表点选，手工建批次收成次要页签 |
 | 20.0.1.16.0 | 2026-12-04 | 产品只填一串编号（如 `HU-72260-2B`）时，产品名与编号都用这串；**带 A/B/C… 后缀的按基础编号 `HU-72260-2` 认同一套成分**：成分表导入按基础编号配块，`_ensure_formulas()` 在本产品没配方时向兄弟产品借（借来的不回填作业单字段） |
 | 20.0.1.15.0 | 2026-12-04 | `POST /batches` 支持 `product_text`：操作人员手填「编号 品名」，库里没有就自动建产品（`resolve_product`，先编号再品名，不产生重复）；返回带 `product_created` |

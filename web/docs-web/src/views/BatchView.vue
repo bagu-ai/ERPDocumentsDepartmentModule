@@ -30,6 +30,40 @@ const pending = ref([])
 const pendingQuery = ref('')
 const pendingLoading = ref(false)
 const pickedBatch = ref(null)
+const isFlow = computed(() => route.name === 'batch-flow')
+const flowBusy = ref(false)
+
+const stepIndex = computed(() => {
+  const steps = (current.value && current.value.steps) || []
+  return steps.findIndex((s) => s.code === activeStep.value)
+})
+
+function goStep(delta) {
+  const steps = (current.value && current.value.steps) || []
+  const next = steps[stepIndex.value + delta]
+  if (next) activeStep.value = next.code
+}
+
+async function finishStepAndNext() {
+  if (!current.value) return
+  await setStep(activeStep.value, 'done')
+  goStep(1)
+}
+
+async function concludeNow() {
+  if (!current.value) return
+  flowBusy.value = true
+  try {
+    const got = await api.concludeBatch(current.value.id)
+    current.value = got.work
+    ElMessage.success('已定论：五步走完，作业单可以归档了')
+    router.push('/batches')
+  } catch (e) {
+    ElMessage.error(e.message || '还不能定论')
+  } finally {
+    flowBusy.value = false
+  }
+}
 const importDialog = reactive({ visible: false, busy: false, file: null, summary: null })
 const pcts = computed(() => (current.value && current.value.pcts) || [])
 
@@ -406,7 +440,8 @@ async function submitCreate() {
     ElMessage.success('已新建作业单 ' + created.name)
     activeStep.value = 'check'
     await loadList(created.id)
-    router.replace({ name: 'batch', params: { id: created.id } })
+    // 新单直接进「作业流程」整屏界面，按五步从头走
+    router.replace({ name: 'batch-flow', params: { id: created.id } })
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -431,6 +466,7 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 <template>
   <div class="page">
     <PageHeader
+      v-if="!isFlow"
       title="批次作业"
       desc="一个批次一张作业单，按 ①成分表与核对 → ②PCT → ③MSDS → ④CoA → ⑤TDS 五步推进；每一步留下结论与产物文件，缺哪一步一目了然。"
     >
@@ -438,7 +474,7 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
       <el-button type="primary" :icon="'Plus'" @click="openCreate">新建作业单</el-button>
     </PageHeader>
 
-    <div class="stat-grid">
+    <div class="stat-grid" v-if="!isFlow">
       <div class="stat accent">
         <div class="label">作业单</div>
         <div class="value">{{ stats.total }}</div>
@@ -461,8 +497,8 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
       </div>
     </div>
 
-    <div class="layout">
-      <div class="card lists" v-loading="loading">
+    <div class="layout" :class="{ 'flow-mode': isFlow }">
+      <div class="card lists" v-if="!isFlow" v-loading="loading">
         <div class="card-head">
           <h2>批次列表</h2>
           <span class="muted">{{ items.length }} / {{ stats.total }}</span>
@@ -502,6 +538,27 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 
       <div class="right" v-loading="loadingDetail">
         <template v-if="current">
+          <div class="flow-bar" v-if="isFlow">
+            <div class="flow-bar-left">
+              <el-button size="small" text @click="router.push('/batches')">← 返回列表</el-button>
+              <b class="mono">{{ current.name }}</b>
+              <span class="muted">{{ current.product ? current.product.name : '' }} · {{ current.lot_no || '' }}</span>
+            </div>
+            <div class="flow-bar-right">
+              <span class="muted">五步 {{ current.step_done_count }}/{{ current.step_total }}</span>
+              <el-tag :type="stateTag(current.state)" effect="plain" size="small">{{ current.state_label }}</el-tag>
+              <el-button
+                size="small"
+                type="primary"
+                :loading="flowBusy"
+                :disabled="current.step_done_count < current.step_total"
+                @click="concludeNow"
+              >
+                定论
+              </el-button>
+            </div>
+          </div>
+
           <div class="card sheet">
             <div class="sheet-head">
               <div>
@@ -766,6 +823,18 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
             <div class="card-head"><h2>备注</h2></div>
             <div class="card-body">{{ current.note }}</div>
           </div>
+
+              <div class="flow-nav" v-if="isFlow">
+                <el-button size="small" :disabled="stepIndex <= 0" @click="goStep(-1)">上一步</el-button>
+                <span class="muted">第 {{ stepIndex + 1 }} / {{ (current.steps || []).length }} 步</span>
+                <el-button
+                  size="small"
+                  type="primary"
+                  :disabled="busy"
+                  @click="finishStepAndNext"
+                >完成本步并继续</el-button>
+                <el-button size="small" :disabled="stepIndex >= (current.steps || []).length - 1" @click="goStep(1)">下一步</el-button>
+              </div>
               </section>
             </div>
           </div>
@@ -990,4 +1059,9 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 .step-panel .card { margin: 0; }
 .placeholder-box { padding: 14px 6px; font-size: 12.5px; line-height: 20px; }
 @media (max-width: 1100px) { .work-layout { grid-template-columns: 1fr; } .step-rail { position: static; } }
+.layout.flow-mode { grid-template-columns: minmax(0, 1fr); }
+.flow-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; margin-bottom: 4px; }
+.flow-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.flow-bar-right { display: flex; align-items: center; gap: 10px; }
+.flow-nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 0 4px; }
 </style>

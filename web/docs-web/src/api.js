@@ -150,6 +150,7 @@ export const api = {
   batch: (id) => request(`/batches/${id}`),
   createBatch: (body) => request('/batches', { method: 'POST', body }),
   pendingBatches: (query) => request('/pending-batches', { query }),
+  concludeBatch: (id) => request(`/batches/${id}/conclude`, { method: 'POST', body: {} }),
   batchStep: (id, code, body) => request(`/batches/${id}/steps/${code}`, { method: 'POST', body: body || {} }),
   batchArtifact: (id, body) => request(`/batches/${id}/artifacts`, { method: 'POST', body }),
   // ① 成分核对：跑一次、看细表、导出 xlsx

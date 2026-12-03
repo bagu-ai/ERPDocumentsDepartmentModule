@@ -10,3 +10,4 @@ from . import test_base_default
 from . import test_batch_product
 from . import test_suffix_code
 from . import test_pending_batch
+from . import test_conclude

@@ -27,20 +27,35 @@
 
 | 事件 | 处理入口 | 状态 |
 |---|---|---|
-| qa.batch.created | — | 未注册 |
-| qa.test.completed | — | 未注册 |
-| qa.judgement.approved | — | 未注册 |
-| qa_flavor.incoming.judged | — | 未注册 |
-| qa_flavor.sensory.evaluated | — | 未注册 |
+| qa.batch.created | — | 未注册（口径未定） |
+| qa.test.completed | — | 未注册（口径已定、映射未定，见 §3.2） |
+| qa.judgement.approved | — | 未注册（口径已定：只记日志） |
+| qa_flavor.incoming.judged | — | 未注册（口径已定：缺模块静默） |
+| qa_flavor.sensory.evaluated | — | 未注册（口径已定：缺模块静默） |
 
-未注册的原因不是漏写：**交接包只规定了"谁是订阅方"，没有规定收到事件后落到哪张表、什么粒度**。落库口径未定前不注册消费者，避免凭空发明业务规则。待定项：
+未注册的原因不是漏写：**交接包只规定了"谁是订阅方"，没有规定收到事件后落到哪张表、什么粒度**。落库口径未定前不注册消费者，避免凭空发明业务规则。
 
-1. `qa.test.completed` 进来的检验结论，是否要为该批次已存在的文档补 `qa.doc.check` 待核行？还是只写 `qa.doc.fact`？
-2. `qa.judgement.approved` 是否只用于更新 `qa.doc.check` 的确认状态？
-3. 香精两个事件在单库多模块下才会到达；资料部库（不装 qa_flavor）永远收不到，需不需要做缺省处理？
+### 3.1 已确认的落库口径（2026-12-03，资料部确认）
+
+1. **`qa.test.completed`**：只落 `qa.doc.fact`，**不**自动给已存在的文档补 `qa.doc.check` 待核行。理由：事件负载不带限值来源，凭空造 `pending` 行会直接卡死签发门禁（`qa_doc_document.py:103` 遇 `pending` 拒绝签发）。
+2. **`qa.judgement.approved`**：只写 `plat.event.log`（消费即完成），**不**回写 `qa.doc.check.approval_state`。签发权留在资料部主管（`qa_doc_document.py:95`），不接受外部模块代签。
+3. **`qa_flavor.incoming.judged` / `qa_flavor.sensory.evaluated`**：注册消费者，但 `qa_flavor` 未安装（单部门库）时处理函数静默返回；只有单库多模块时才真正执行。写法参考 `qa_capsule/models/qa_batch.py:97`：`if "qa.fla.production" not in self.env: return []`。
+
+### 3.2 仍未定、且阻塞实现的一项
+
+`qa.test.completed` 要写 `qa.doc.fact` 就必须给 `field_code`；但负载里只有测量项编码 `measures[]`（如 `cap.pressure`，见 `qa_base/models/qa_measure.py:11`），字段注册表用的却是 `F25` 这类编码（`data/qa_doc_field_data.xml`），**两套编码之间没有映射表，交接包也没规定**。可选方案：
+
+| 方案 | 做法 | 代价 |
+|---|---|---|
+| A | 发布方在负载里补 `field_code` | 改 `qa_base` 发布点 = 契约变更，需发布方同意 |
+| B | 资料部维护 `qa.measure` ↔ `qa.doc.field` 映射（配置数据） | 需业务逐项确认对应关系；新增配置表则超出 §5.5 的 14 张表 |
+| C | 暂不落 fact，只记消费日志 | 等于什么都不做，事件白订阅 |
+
+**未选定前不注册该事件的消费者**，避免写入错编码的事实污染文档。
 
 ## 4. 变更记录
 
 | 日期 | 变更 | 影响 |
 |---|---|---|
 | 2026-12-03 | 建文件：按设计书 §7.2 登记 6 条事件；标注 2 条已实现、4 条发布点缺失 | 修复 `check_events.py` 因缺文件退出 1 |
+| 2026-12-03 | §3 落定三条订阅口径（test.completed 只写 fact、judgement.approved 只记日志、香精事件缺模块静默）；记录阻塞项：measure 与 field_code 无映射 | 消费者仍未注册，需先定映射 |

@@ -1,4 +1,5 @@
-from odoo import fields, models
+from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class QaDocRule(models.Model):
@@ -116,3 +117,20 @@ class QaDocProjection(models.Model):
     _uniq = models.Constraint(
         "unique (template_id, anchor_part, anchor_field)", "同一模板同一锚点只能绑一个来源"
     )
+
+    @api.constrains("source_kind", "field_code")
+    def _check_field_code(self):
+        for rec in self:
+            if rec.source_kind != "fact" or not rec.field_code:
+                continue
+            exists = self.env["qa.doc.field"].search_count(
+                [
+                    ("code", "=", rec.field_code),
+                    ("state", "=", "active"),
+                    ("active", "=", True),
+                ]
+            )
+            if not exists:
+                raise ValidationError(
+                    "投影位字段编码 %s 未在资料字段注册表中登记。" % rec.field_code
+                )

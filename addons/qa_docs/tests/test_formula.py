@@ -31,6 +31,41 @@ class TestDocFormula(TransactionCase):
         self.assertAlmostEqual(formula.ingredient_ids.pct_finished, 15.552)
         self.assertAlmostEqual(formula.dosage_rate, 0.9)
 
+    def test_shell_formula(self):
+        product = self.env["product.product"].create({"name": "壁材测试"})
+        formula = self.env["qa.doc.formula"].create(
+            {
+                "name": "壁材配方",
+                "product_id": product.id,
+                "formula_type": "shell",
+                "flavor_code": "-",
+                "variant": "customer",
+                "version": "v1",
+                "state": "approved",
+            }
+        )
+        self.env["qa.doc.ingredient"].create(
+            {
+                "formula_id": formula.id,
+                "seq": 1,
+                "material_name_cn": "琼脂",
+                "pct_finished": 6.253,
+                "kind": "shell",
+            }
+        )
+        self.env["qa.doc.ingredient"].create(
+            {
+                "formula_id": formula.id,
+                "seq": 2,
+                "material_name_cn": "结冷胶",
+                "pct_finished": 3.681,
+                "kind": "shell",
+            }
+        )
+        self.assertEqual(formula.formula_type, "shell")
+        self.assertEqual(len(formula.ingredient_ids), 2)
+        self.assertTrue(all(line.kind == "shell" for line in formula.ingredient_ids))
+
     def test_ingredient_seq_unique(self):
         product = self.env["product.product"].create({"name": "P"})
         formula = self.env["qa.doc.formula"].create({"product_id": product.id, "variant": "customs"})

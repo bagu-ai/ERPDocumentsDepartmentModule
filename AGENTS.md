@@ -26,6 +26,8 @@
 - [services/AGENTS.md](./services/AGENTS.md)
 - 架构文档：[docs/系统技术架构-v1.md](docs/系统技术架构-v1.md)
 - 契约目录：[docs/contracts/](docs/contracts/)
+- 责任矩阵与协作规则：[docs/contracts/ownership.md](docs/contracts/ownership.md)
+- **项目交接（先读）**：[HANDOFF.md](HANDOFF.md)
 - 根目录说明：[AGENTS.md](AGENTS.md)
 
 ## 4. 修改规则

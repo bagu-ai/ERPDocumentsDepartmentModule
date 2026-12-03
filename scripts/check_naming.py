@@ -12,7 +12,7 @@ PREFIX = {
     "qa_flavor": "qa_fla",
     "qa_docs": "qa_doc",
     "agent_core": "agt",
-    "integration": "int",
+    "qa_integration": "qa_int",
 }
 RESERVED = {
     "user", "order", "group", "select", "table", "column", "check", "default",

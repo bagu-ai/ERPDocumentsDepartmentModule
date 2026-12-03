@@ -43,16 +43,6 @@ class QaFlaMaterial(models.Model):
         for rec in self:
             rec.name_key = normalize_key(rec.name)
 
-    def init(self):
-        """别名的唯一性按厂家区分：同一来源编码在 A 厂和 B 厂可以是不同物料。"""
-        self.env.cr.execute(
-            """
-            CREATE UNIQUE INDEX IF NOT EXISTS qa_fla_material_alias_key_uniq
-                ON qa_fla_material_alias
-                   (company_id, source_kind, source_code, COALESCE(supplier_id, 0))
-            """
-        )
-
 
 class QaFlaMaterialAlias(models.Model):
     """物料别名：每个来源/厂家的编号写法各一条，解决"月桂酸两份材料编号不一致"。"""
@@ -78,3 +68,13 @@ class QaFlaMaterialAlias(models.Model):
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
     active = fields.Boolean(default=True)
     note = fields.Char()
+
+    def init(self):
+        """别名的唯一性按厂家区分：同一来源编码在 A 厂和 B 厂可以是不同物料。"""
+        self.env.cr.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS qa_fla_material_alias_key_uniq
+                ON qa_fla_material_alias
+                   (company_id, source_kind, source_code, COALESCE(supplier_id, 0))
+            """
+        )

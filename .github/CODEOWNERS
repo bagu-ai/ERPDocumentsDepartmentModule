@@ -1,0 +1,15 @@
+# CODEOWNERS — 把下面的占位账号换成实际 GitHub 用户名后生效
+# 模块内改动：对应 owner 1 人批准即可
+# 共享层改动：至少 2 人批准（三名部门负责人中的任意两人）
+
+# 共享层
+/addons/platform_core/  @shared-owner @docs-owner @flavor-owner @capsule-owner
+/addons/qa_base/        @shared-owner @docs-owner @flavor-owner @capsule-owner
+/addons/agent_core/     @shared-owner @docs-owner @flavor-owner @capsule-owner
+/docs/contracts/        @shared-owner @docs-owner @flavor-owner @capsule-owner
+/.github/               @shared-owner @docs-owner @flavor-owner @capsule-owner
+
+# 部门模块
+/addons/qa_docs/     @docs-owner
+/addons/qa_flavor/   @flavor-owner
+/addons/qa_capsule/  @capsule-owner

@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <menuitem id="menu_docs_root" name="资料模块" parent="qa_base.menu_qa_root" sequence="20"/>
+    <menuitem id="menu_docs_field" name="字段注册" parent="menu_docs_root"
+              action="action_qa_doc_field" sequence="5"/>
+    <menuitem id="menu_docs_banlist" name="禁用清单" parent="menu_docs_root"
+              action="action_qa_doc_banlist" sequence="28"/>
     <menuitem id="menu_docs_document" name="文档" parent="menu_docs_root"
               action="action_qa_doc_document" sequence="10"/>
     <menuitem id="menu_docs_check" name="判定" parent="menu_docs_root"
               action="action_qa_doc_check" sequence="20"/>
+    <menuitem id="menu_docs_check_summary" name="待核汇总" parent="menu_docs_root"
+              action="action_qa_doc_check_summary" sequence="25"/>
     <menuitem id="menu_docs_fact" name="事实" parent="menu_docs_root"
               action="action_qa_doc_fact" sequence="30"/>
     <menuitem id="menu_docs_formula" name="配方与成分" parent="menu_docs_root"
@@ -15,4 +21,12 @@
               action="action_qa_doc_rule" sequence="60"/>
     <menuitem id="menu_docs_projection" name="投影位" parent="menu_docs_root"
               action="action_qa_doc_projection" sequence="70"/>
+    <menuitem id="menu_docs_banlist_line" name="清单条目" parent="menu_docs_root"
+              action="action_qa_doc_banlist_line" sequence="29"/>
+    <menuitem id="menu_docs_source_slice" name="图证切片" parent="menu_docs_root"
+              action="action_qa_doc_source_slice" sequence="51"/>
+    <menuitem id="menu_docs_rule_run" name="规则执行" parent="menu_docs_root"
+              action="action_qa_doc_rule_run" sequence="62"/>
+    <menuitem id="menu_docs_template" name="文档模板" parent="menu_docs_root"
+              action="action_qa_doc_template" sequence="65"/>
 </odoo>

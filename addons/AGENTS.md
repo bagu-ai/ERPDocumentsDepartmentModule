@@ -4,7 +4,7 @@
 
 ## 1. 本目录做什么
 
-Odoo 自定义模块集合：平台内核、质量内核、三个业务模块。
+Odoo 自定义模块集合：平台内核、质量内核、三个业务模块、三部门联调测试模块。
 
 ## 2. 文件清单
 
@@ -21,6 +21,7 @@ Odoo 自定义模块集合：平台内核、质量内核、三个业务模块。
 - [qa_capsule/AGENTS.md](./qa_capsule/AGENTS.md)
 - [qa_docs/AGENTS.md](./qa_docs/AGENTS.md)
 - [qa_flavor/AGENTS.md](./qa_flavor/AGENTS.md)
+- [qa_integration/AGENTS.md](./qa_integration/AGENTS.md)
 - 架构文档：[docs/系统技术架构-v1.md](../docs/系统技术架构-v1.md)
 - 契约目录：[docs/contracts/](../docs/contracts/)
 - 根目录说明：[AGENTS.md](../AGENTS.md)

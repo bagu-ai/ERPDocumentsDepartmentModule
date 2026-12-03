@@ -7,6 +7,8 @@ from ..services import formula_sheet
 from ..services.docx_writer import naming
 
 MARKET_LABEL_TDS = {"customer": "客户版", "customs": "海关版"}
+SCOPES_MSDS = [("customer", "客户版"), ("customs", "海关版")]
+LANGS_MSDS = [("ch", "中文"), ("en", "英文")]
 
 # 五步作业序：与资料部现用「成分合规工作台」①→⑤ 一一对应，顺序即作业顺序，不含流程变体。
 STEP_CODES = [
@@ -66,6 +68,14 @@ class QaDocBatch(models.Model):
     pct_ids = fields.One2many("qa.doc.pct", "work_id", string="产品成分分析表")
     tds_ids = fields.One2many("qa.doc.tds", "work_id", string="技术数据表")
     coa_ids = fields.One2many("qa.doc.coa", "work_id", string="分析证书")
+    msds_ids = fields.One2many("qa.doc.msds", "work_id", string="安全技术说明书")
+    # 第 9 部分「理化特性」那几个数：工作台是页面上手填的，这里跟着作业单存
+    msds_density = fields.Char(string="密度（g/cm3）")
+    msds_solubility = fields.Char(string="溶解度（g/100gH2O）")
+    msds_cap_mg = fields.Char(string="单粒胶囊重")
+    msds_appearance = fields.Char(string="外观")
+    msds_ph = fields.Char(string="pH值")
+    msds_maker = fields.Char(string="制表人")
     artifact_ids = fields.One2many("qa.doc.batch.artifact", "work_id", string="产物文件")
     step_done_count = fields.Integer(compute="_compute_progress")
     step_total = fields.Integer(compute="_compute_progress")
@@ -491,6 +501,25 @@ class QaDocBatch(models.Model):
             vals = {"conclusion": "；".join(parts)}
             if warns:
                 vals["note"] = "\n".join(warns)
+            step.write(vals)
+
+    def _apply_msds_conclusion(self):
+        """把四份 MSDS 的结果压成一行写进第③步。"""
+        self.ensure_one()
+        recs = self.env["qa.doc.msds"].search([("work_id", "=", self.id), ("state", "=", "done")])
+        if not recs:
+            return
+        parts = []
+        for rec in recs.sorted(lambda r: (r.scope, r.lang)):
+            parts.append("%s%s 组分 %d 行" % (dict(SCOPES_MSDS).get(rec.scope, rec.scope),
+                                             dict(LANGS_MSDS).get(rec.lang, rec.lang),
+                                             rec.row_count))
+        warns = [w for rec in recs for w in (rec.warn_text or "").splitlines() if w.strip()]
+        step = self.step_ids.filtered(lambda r: r.code == "msds")[:1]
+        if step:
+            vals = {"conclusion": "；".join(parts)}
+            if warns:
+                vals["note"] = "\n".join(warns[:20])
             step.write(vals)
 
     def _apply_coa_conclusion(self):

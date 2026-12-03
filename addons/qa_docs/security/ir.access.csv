@@ -78,3 +78,6 @@ access_qa_doc_tds_system,qa.doc.tds system,qa.doc.tds,base.group_system,crud,
 access_qa_doc_coa_user,qa.doc.coa user,qa.doc.coa,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
 access_qa_doc_coa_manager,qa.doc.coa manager,qa.doc.coa,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
 access_qa_doc_coa_system,qa.doc.coa system,qa.doc.coa,base.group_system,crud,
+access_qa_doc_msds_user,qa.doc.msds user,qa.doc.msds,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_msds_manager,qa.doc.msds manager,qa.doc.msds,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_msds_system,qa.doc.msds system,qa.doc.msds,base.group_system,crud,

@@ -167,6 +167,9 @@ export const api = {
     return requestForm(`/batches/${id}/coa`, fd)
   },
   coaExport: (id) => request(`/coa/${id}/export`),
+  // ③ MSDS：一次出四份（客户/海关 × 中/英），第 9 部分那几个数随请求带
+  runMsds: (id, fields) => request(`/batches/${id}/msds`, { method: 'POST', body: fields || {} }),
+  msdsExport: (id) => request(`/msds/${id}/export`),
   batchStep: (id, code, body) => request(`/batches/${id}/steps/${code}`, { method: 'POST', body: body || {} }),
   batchArtifact: (id, body) => request(`/batches/${id}/artifacts`, { method: 'POST', body }),
   // ① 成分核对：跑一次、看细表、导出 xlsx
@@ -264,6 +267,23 @@ export async function downloadCoaFile(coaId) {
   const a = document.createElement('a')
   a.href = url
   a.download = data.file_name || 'COA.docx'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+  return data
+}
+
+export async function downloadMsdsFile(msdsId) {
+  const data = await api.msdsExport(msdsId)
+  const bin = atob(data.content_base64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = data.file_name || 'MSDS.docx'
   document.body.appendChild(a)
   a.click()
   a.remove()

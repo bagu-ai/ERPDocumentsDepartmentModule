@@ -719,6 +719,66 @@ def toxicity(cas: str) -> dict:
         rec["note"] = "ECHA 卷宗里没读到这六项"
     return rec
 
+# ------------------------------------------------------------------ 文件缓存
+#
+# 生成一份 MSDS 要查十几个 CAS、每个 CAS 还要翻卷宗，现场查太慢（每份 2~5 秒）。
+# 查过的按 CAS 记在 data_dir/qa_docs/echa_cache.json 里，下次直接用；缓存里没有才联网。
+
+import os  # noqa: E402
+
+
+def _cache_path(name: str) -> str:
+    from odoo.tools import config as odoo_config
+
+    base = odoo_config["data_dir"] or "."
+    dirname = os.path.join(base, "qa_docs")
+    os.makedirs(dirname, exist_ok=True)
+    return os.path.join(dirname, name)
+
+
+def _load_cache(name: str) -> dict:
+    path = _cache_path(name)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            got = json.load(fh)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_cache(name: str, data: dict) -> None:
+    path = _cache_path(name)
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def lookup_cached(cas: str) -> dict:
+    """带缓存的分类查询（CAS → EC/分类/SCL/M 因子）。"""
+    cache = _load_cache("echa_classification_cache.json")
+    if cas in cache:
+        return cache[cas]
+    rec = lookup(cas)
+    cache[cas] = rec
+    _save_cache("echa_classification_cache.json", cache)
+    return rec
+
+
+def toxicity_cached(cas: str) -> dict:
+    """带缓存的卷宗毒性查询（第 11/12 部分）。"""
+    cache = _load_cache("echa_toxicity_cache.json")
+    if cas in cache:
+        return cache[cas]
+    rec = toxicity(cas)
+    cache[cas] = rec
+    _save_cache("echa_toxicity_cache.json", cache)
+    return rec
+
+
 def has_aquatic(hz) -> bool:
     """这套分类里有没有水生危类（M 因子只管 H400/H410 这几条）。"""
     items = ([str(c or "").strip() for c in hz]

@@ -5,7 +5,14 @@ import { ElMessage } from 'element-plus'
 import PageHeader from '../components/PageHeader.vue'
 import BaseMaterialDialog from '../components/BaseMaterialDialog.vue'
 import FileDropZone from '../components/FileDropZone.vue'
-import { api, downloadCoaFile, downloadPctFile, downloadScreenFile, downloadTdsFile } from '../api'
+import {
+  api,
+  downloadCoaFile,
+  downloadMsdsFile,
+  downloadPctFile,
+  downloadScreenFile,
+  downloadTdsFile,
+} from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,6 +32,9 @@ const pctDetails = ref({}) // PCT 版本 -> 明细（逐行成分）
 const baseDialog = ref(false) // 「色素成分填写」窗口
 const tdsRunning = ref(false)
 const coaRunning = ref(false)
+const msdsRunning = ref(false)
+const msds = computed(() => (current.value && current.value.msds) || [])
+const msdsForm = reactive({ density: '', solubility: '', cap_mg: '', appearance: '', ph: '', maker: '' })
 const coaLabFile = ref(null)
 const coaIdentFile = ref(null)
 const coaIssue = ref('')
@@ -335,6 +345,42 @@ async function confirmImport() {
   }
 }
 
+function fillMsdsForm() {
+  const w = current.value || {}
+  Object.assign(msdsForm, {
+    density: w.msds_density || '',
+    solubility: w.msds_solubility || '',
+    cap_mg: w.msds_cap_mg || '',
+    appearance: w.msds_appearance || '',
+    ph: w.msds_ph || '',
+    maker: w.msds_maker || '',
+  })
+}
+
+async function runMsds() {
+  if (!current.value) return
+  msdsRunning.value = true
+  try {
+    const got = await api.runMsds(current.value.id, { ...msdsForm })
+    current.value = got.work
+    const made = (got.msds || []).map((m) => m.scope_label + m.lang_label)
+    ElMessage.success('MSDS 四份填好了：' + made.join('、'))
+  } catch (e) {
+    ElMessage.error(hintOf(e) || 'MSDS 没填成')
+  } finally {
+    msdsRunning.value = false
+  }
+}
+
+async function saveMsds(rec) {
+  try {
+    const got = await downloadMsdsFile(rec.id)
+    ElMessage.success('已下载 ' + got.file_name)
+  } catch (e) {
+    ElMessage.error(e.message || '下载失败')
+  }
+}
+
 function onCoaLab(file) {
   coaLabFile.value = file || null
 }
@@ -526,6 +572,13 @@ watch(
   () => route.params.id,
   (id) => {
     if (id) select(Number(id))
+  }
+)
+
+watch(
+  () => activeStep.value === 'msds' && current.value && current.value.id,
+  (on) => {
+    if (on) fillMsdsForm()
   }
 )
 
@@ -831,15 +884,64 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 
           <div class="card" v-if="activeStep === 'msds'">
             <div class="card-head">
-              <h2>{{ stepMap[activeStep] ? stepMap[activeStep].label : activeStep }}</h2>
-              <span class="muted">这一步的生成能力还没接过来（MSDS 要 ECHA 的 EC/分类/SCL，CoA 要两张记录表识别，TDS 数据已齐；按 TDS → CoA → MSDS 的顺序补）</span>
+              <h2>③ MSDS（安全技术说明书）</h2>
+              <span class="muted">一次出四份：客户版 / 海关版 × 中文 / 英文。组分取②基础料 + 配方，分类与毒性查 ECHA（有缓存），第 2 部分按 CLP 加和</span>
             </div>
             <div class="card-body">
-              <div class="placeholder-box">
-                <div class="muted">当前状态：{{ stepMap[activeStep] ? stepMap[activeStep].state_label : '—' }}</div>
-                <div class="muted">结论：{{ stepMap[activeStep] && stepMap[activeStep].conclusion ? stepMap[activeStep].conclusion : '未填结论' }}</div>
-                <div class="muted">产物：{{ stepMap[activeStep] ? stepMap[activeStep].artifacts.length : 0 }} 个（在下方「产物」里看）</div>
-                <div class="muted" style="margin-top: 6px">这一步先用右下「完成本步 / 跳过」记状态，能力补齐后按钮会出现在这里。</div>
+              <div class="msds-grid">
+                <div class="msds-field">
+                  <span class="muted">密度（g/cm3）</span>
+                  <el-input v-model="msdsForm.density" size="small" placeholder="如 1.02" />
+                </div>
+                <div class="msds-field">
+                  <span class="muted">溶解度（g/100gH2O）</span>
+                  <el-input v-model="msdsForm.solubility" size="small" placeholder="如 4.10" />
+                </div>
+                <div class="msds-field">
+                  <span class="muted">单粒胶囊重</span>
+                  <el-input v-model="msdsForm.cap_mg" size="small" placeholder="如 21.63" />
+                </div>
+                <div class="msds-field">
+                  <span class="muted">外观</span>
+                  <el-input v-model="msdsForm.appearance" size="small" placeholder="如 青绿色" />
+                </div>
+                <div class="msds-field">
+                  <span class="muted">pH 值</span>
+                  <el-input v-model="msdsForm.ph" size="small" placeholder="如 7.1" />
+                </div>
+                <div class="msds-field">
+                  <span class="muted">制表人</span>
+                  <el-input v-model="msdsForm.maker" size="small" placeholder="如 李国澳" />
+                </div>
+              </div>
+              <div class="msds-actions">
+                <span class="muted" style="font-size: 11.5px">填了才改，没填的照模板；四份用同一套数</span>
+                <div class="spacer" />
+                <el-button size="small" type="primary" :loading="msdsRunning" @click="runMsds">填四份 MSDS</el-button>
+              </div>
+              <div v-if="msdsRunning" class="muted" style="margin-top: 8px">正在查 ECHA（分类 + 卷宗毒性，查过会走缓存）、填四份…</div>
+              <div v-if="!msds.length" class="screen-empty" style="margin-top: 8px">
+                <div>还没出过 MSDS。</div>
+                <div class="muted">上面几个数填好后点「填四份 MSDS」；ECHA 查不到的写「无分类 / 无数据」，不猜。</div>
+              </div>
+              <div v-else class="msds-list">
+                <div class="screen-block" v-for="rec in msds" :key="rec.id">
+                  <div class="screen-head">
+                    <div>
+                      <strong>{{ rec.scope_label }}{{ rec.lang_label }}</strong>
+                      <span class="muted mono">{{ rec.file ? rec.file.name : '' }}</span>
+                    </div>
+                    <div class="screen-btns">
+                      <el-button size="small" :disabled="!rec.file" @click="saveMsds(rec)">下载 docx</el-button>
+                    </div>
+                  </div>
+                  <div class="chips">
+                    <span class="chip ok">组分 {{ rec.row_count }} 行</span>
+                    <span class="chip">缺 EC/分类 {{ rec.missing }} 行</span>
+                    <span class="muted fname">{{ rec.hazard_text || '—' }}</span>
+                  </div>
+                  <div class="hint" v-for="w in rec.warnings" :key="w">{{ w }}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -1241,4 +1343,9 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 .coa-drop-col { min-width: 0; }
 .coa-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 @media (max-width: 1100px) { .coa-drop-row { grid-template-columns: 1fr; } }
+.msds-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
+.msds-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.msds-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.msds-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+@media (max-width: 1100px) { .msds-grid { grid-template-columns: 1fr 1fr; } }
 </style>

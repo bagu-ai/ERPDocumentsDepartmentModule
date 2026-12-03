@@ -835,6 +835,7 @@ class QaDocsApi(http.Controller):
             "pcts": [self._ser_pct(p) for p in work.pct_ids.sorted(lambda r: r.market)],
             "tds": [self._ser_tds(t) for t in work.tds_ids.sorted(lambda r: r.market)],
             "coa": self._ser_coa(work.coa_ids[:1]) if work.coa_ids else None,
+            "msds": [self._ser_msds(m) for m in work.msds_ids.sorted(lambda r: (r.scope, r.lang))],
             "steps": [
                 {
                     "id": st.id,
@@ -1259,6 +1260,96 @@ class QaDocsApi(http.Controller):
         apply = raw in (True, 1, "1", "true", "yes", "on")
         result = work.fill_missing_cas(apply=apply)
         return {"result": result, "work": self._ser_work(work, with_steps=True)}
+
+    # ---- ③ MSDS --------------------------------------------------------- #
+    @staticmethod
+    def _ser_msds(rec, with_rows=False):
+        payload = {
+            "id": rec.id,
+            "name": s(rec.name),
+            "scope": rec.scope,
+            "scope_label": selection(rec, "scope"),
+            "lang": rec.lang,
+            "lang_label": selection(rec, "lang"),
+            "state": rec.state,
+            "state_label": selection(rec, "state"),
+            "template_text": s(rec.template_text),
+            "product_code": s(rec.product_code),
+            "flavor": s(rec.flavor),
+            "row_count": rec.row_count,
+            "missing": rec.missing,
+            "hazard_text": s(rec.hazard_text),
+            "warnings": [w for w in (rec.warn_text or "").splitlines() if w.strip()],
+            "run_at": dt(rec.run_at),
+            "operator": m2o(rec.operator_id),
+            "file": {
+                "name": s(rec.file_name),
+                "size": rec.file_size,
+                "sha256": s(rec.file_sha256),
+                "path": s(rec.file_path),
+            }
+            if rec.file_name
+            else None,
+        }
+        if with_rows:
+            payload["rows"] = rec.rows or []
+            payload["tox"] = rec.tox or {}
+            payload["hazard"] = rec.hazard_json or {}
+        return payload
+
+    @http.route(API + "/batches/<int:work_id>/msds", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_msds_run(self, work_id, **kw):
+        """一次出四份 MSDS：客户版/海关版 × 中文/英文。
+
+        第 9 部分那几个数（密度/溶解度/单粒胶囊重/外观/pH/制表人）随请求带上来，
+        先存到作业单再填表——下次重出还用这套值。
+        """
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        data = body()
+        mapping = {
+            "density": "msds_density",
+            "solubility": "msds_solubility",
+            "cap_mg": "msds_cap_mg",
+            "appearance": "msds_appearance",
+            "ph": "msds_ph",
+            "maker": "msds_maker",
+        }
+        vals = {}
+        for key, fld in mapping.items():
+            if key in data:
+                vals[fld] = (str(data.get(key) or "").strip() or None)
+        if vals:
+            work.write(vals)
+        recs = request.env["qa.doc.msds"].run_for_work(work)
+        return {
+            "msds": [self._ser_msds(rec, with_rows=True) for rec in recs],
+            "work": self._ser_work(work, with_steps=True),
+        }
+
+    @http.route(API + "/msds/<int:msds_id>", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def msds_detail(self, msds_id, **kw):
+        rec = request.env["qa.doc.msds"].browse(msds_id).exists()
+        if not rec:
+            raise UserError("这份 MSDS 不存在或无权访问。")
+        return self._ser_msds(rec, with_rows=True)
+
+    @http.route(API + "/msds/<int:msds_id>/export", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def msds_export(self, msds_id, **kw):
+        rec = request.env["qa.doc.msds"].browse(msds_id).exists()
+        if not rec:
+            raise UserError("这份 MSDS 不存在或无权访问。")
+        file_name, data = rec.export_bytes()
+        return {
+            "file_name": file_name,
+            "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "content_base64": base64.b64encode(data).decode("ascii"),
+        }
 
     # ---- ④ CoA ---------------------------------------------------------- #
     @staticmethod
@@ -1774,7 +1865,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.25.0",
+            "module_version": "20.0.1.26.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

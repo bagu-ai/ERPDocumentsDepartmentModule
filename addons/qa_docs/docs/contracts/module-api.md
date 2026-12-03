@@ -361,6 +361,7 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.26.0 | 2026-12-04 | 第③步接通：`qa.doc.msds`（作业单×口径×语言四条）+ `POST /batches/<id>/msds`（一次出四份）+ `GET /msds/<id>/export`；作业单新增 `msds_density/solubility/cap_mg/appearance/ph/maker` 六列；ECHA 查询带文件缓存（`echa.lookup_cached/toxicity_cached`）；前端第③步六个输入框 + 填四份 + 下载 |
 | 20.0.1.25.0 | 2026-12-04 | MSDS 四份版式写入器 `services/docx_writer/msds.py` 移植（工作台 msds.py 69,038 B）：第 1/2/3/9/11/12/16 部分填表、象形图、签名；**与工作台同输入对照：段落 0 差异 / 表格行 0 差异**；`toxlib.merge_records()` 出 msds 要的原始形状（ECHA 优先、库补缺，中英各一套） |
 | 20.0.1.24.0 | 2026-12-04 | 第 2 部分判定引擎 `services/hazard.py` 移植（工作台原样搬入：CLP 加和、SCL 按危类卡、M 因子、象形图/信号词/P 码/H 码文字）；用 HU-72164-2 客户版配方对照工作台，verdicts/H 码/象形图/信号词/P 码/summary **逐项一致** |
 | 20.0.1.23.0 | 2026-12-04 | MSDS 数据源补齐：`services/echa.py` 增 `toxicity()`（注册卷宗第 11/12 部分：经口/经皮/吸入/鱼/甲壳/藻 + 生物降解，读卷宗 HTML），`services/toxlib.py` 定口径 **ECHA 优先、毒理库补缺、四份文件同一套**；与工作台自己的 ECHA 缓存逐项比对一致（分类 EC/clp/SCL 全同，毒性六项仅 1 处种属更全）；用例 91 个 |

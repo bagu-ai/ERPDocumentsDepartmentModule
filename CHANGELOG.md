@@ -19,6 +19,14 @@
 
 ## 1. 版本历史
 
+### [20.0.1.26.0] — 2026-12-04 — 第③步接通：一次出四份 MSDS
+
+- 新增 `qa.doc.msds`（作业单 × 客户/海关 × 中/英 四条）与 `POST /batches/<id>/msds`：组分取②基础料（未填退回模板）+ 这一版配方，分类/毒性查 ECHA（文件缓存），第 2 部分按 CLP 加和，第 9 部分六个值随请求写回作业单
+- 作业单新增六列：`msds_density / msds_solubility / msds_cap_mg / msds_appearance / msds_ph / msds_maker`
+- 文件落 `data/qa_docs/msds/MSDS-<编号>-<客户版|海关版>-<CH|EN>.docx`，进附件 + 登记产物（step_code=msds）+ 写第③步结论
+- 前端第③步：六个输入框 + 「填四份 MSDS」+ 四份下载（显示组分行数/缺项/第 2 部分结论）
+- 用例 99 个 0 failed / 0 error（新增 `tests/test_msds_model.py` 2 个：四份出齐与重导出、香型空着拦截）
+
 ### [20.0.1.25.0] — 2026-12-04 — MSDS 四份版式写入器（与工作台 0 差异）
 
 - 新增 `services/docx_writer/msds.py`：工作台 `msds.py`（69,038 B）原样搬入，只改三处——`import yaml` 去掉（版式改为扫 `static/docx/msds/`）、hazard 引用改 `from .. import hazard`、模板/象形图目录改到模块 `static`

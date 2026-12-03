@@ -21,4 +21,12 @@
               action="action_qa_doc_rule" sequence="60"/>
     <menuitem id="menu_docs_projection" name="投影位" parent="menu_docs_root"
               action="action_qa_doc_projection" sequence="70"/>
+    <menuitem id="menu_docs_banlist_line" name="清单条目" parent="menu_docs_root"
+              action="action_qa_doc_banlist_line" sequence="29"/>
+    <menuitem id="menu_docs_source_slice" name="图证切片" parent="menu_docs_root"
+              action="action_qa_doc_source_slice" sequence="51"/>
+    <menuitem id="menu_docs_rule_run" name="规则执行" parent="menu_docs_root"
+              action="action_qa_doc_rule_run" sequence="62"/>
+    <menuitem id="menu_docs_template" name="文档模板" parent="menu_docs_root"
+              action="action_qa_doc_template" sequence="65"/>
 </odoo>

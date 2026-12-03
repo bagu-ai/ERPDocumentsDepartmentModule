@@ -532,4 +532,433 @@
         <field name="res_model">qa.doc.projection</field>
         <field name="view_mode">list,form</field>
     </record>
+
+    <!-- ===== 补齐：模板 / 规则执行 / 清单条目 / 图证切片 的界面（2026-12-03） ===== -->
+    <record id="view_qa_doc_template_list" model="ir.ui.view">
+        <field name="name">qa.doc.template.list</field>
+        <field name="model">qa.doc.template</field>
+        <field name="arch" type="xml">
+            <list string="文档模板" sample="1">
+                <field name="name"/>
+                <field name="doc_type"/>
+                <field name="version"/>
+                <field name="state"/>
+                <field name="attachment_id" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_template_form" model="ir.ui.view">
+        <field name="name">qa.doc.template.form</field>
+        <field name="model">qa.doc.template</field>
+        <field name="arch" type="xml">
+            <form string="文档模板">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="doc_type"/>
+                            <field name="version"/>
+                        </group>
+                        <group>
+                            <field name="attachment_id"/>
+                            <field name="company_id"/>
+                        </group>
+                    </group>
+                    <field name="anchor_schema" placeholder="锚点结构（JSON）：表1 / 页眉 / 表2 成分区 …"/>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qa_doc_rule_form" model="ir.ui.view">
+        <field name="name">qa.doc.rule.form</field>
+        <field name="model">qa.doc.rule</field>
+        <field name="arch" type="xml">
+            <form string="规则">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="effective_version"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="inputs"/>
+                            <field name="algorithm"/>
+                            <field name="condition"/>
+                            <field name="code_location"/>
+                        </group>
+                    </group>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qa_doc_projection_form" model="ir.ui.view">
+        <field name="name">qa.doc.projection.form</field>
+        <field name="model">qa.doc.projection</field>
+        <field name="arch" type="xml">
+            <form string="投影位">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="template_id"/>
+                            <field name="doc_type"/>
+                            <field name="anchor_part"/>
+                            <field name="anchor_field"/>
+                            <field name="sequence"/>
+                        </group>
+                        <group>
+                            <field name="source_kind"/>
+                            <field name="field_code" invisible="source_kind != 'fact'"/>
+                            <field name="rule_code" invisible="source_kind != 'rule'"/>
+                            <field name="literal_text" invisible="source_kind != 'literal'"/>
+                            <field name="render_mode"/>
+                        </group>
+                    </group>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qa_doc_rule_run_list" model="ir.ui.view">
+        <field name="name">qa.doc.rule.run.list</field>
+        <field name="model">qa.doc.rule.run</field>
+        <field name="arch" type="xml">
+            <list string="规则执行记录" create="0" edit="0">
+                <field name="document_id"/>
+                <field name="rule_id"/>
+                <field name="rule_version"/>
+                <field name="output_text"/>
+                <field name="run_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_rule_run_form" model="ir.ui.view">
+        <field name="name">qa.doc.rule.run.form</field>
+        <field name="model">qa.doc.rule.run</field>
+        <field name="arch" type="xml">
+            <form string="规则执行记录" create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="document_id"/>
+                            <field name="rule_id"/>
+                            <field name="rule_version"/>
+                            <field name="run_at"/>
+                        </group>
+                        <group>
+                            <field name="output_text"/>
+                        </group>
+                    </group>
+                    <field name="inputs" placeholder="规则输入（JSON）"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qa_doc_banlist_line_list" model="ir.ui.view">
+        <field name="name">qa.doc.banlist.line.list</field>
+        <field name="model">qa.doc.banlist.line</field>
+        <field name="arch" type="xml">
+            <list string="清单条目" sample="1">
+                <field name="banlist_id"/>
+                <field name="seq"/>
+                <field name="cas_no"/>
+                <field name="cas_raw" optional="hide"/>
+                <field name="name_cn"/>
+                <field name="name_en" optional="hide"/>
+                <field name="match_type"/>
+                <field name="source_row" optional="hide"/>
+                <field name="active" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_qa_doc_source_slice_list" model="ir.ui.view">
+        <field name="name">qa.doc.source.slice.list</field>
+        <field name="model">qa.doc.source.slice</field>
+        <field name="arch" type="xml">
+            <list string="图证切片" sample="1">
+                <field name="source_id"/>
+                <field name="page_no"/>
+                <field name="field_code"/>
+                <field name="ocr_text"/>
+                <field name="confidence"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ===== 补齐：检索视图（原来全模块 0 个 search） ===== -->
+    <record id="view_qa_doc_document_search" model="ir.ui.view">
+        <field name="name">qa.doc.document.search</field>
+        <field name="model">qa.doc.document</field>
+        <field name="arch" type="xml">
+            <search string="文档">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="batch_id"/>
+                <filter name="f_draft" string="草稿" domain="[('state', '=', 'draft')]"/>
+                <filter name="f_issued" string="已签发" domain="[('state', '=', 'issued')]"/>
+                <filter name="f_void" string="已作废" domain="[('state', '=', 'void')]"/>
+                <separator/>
+                <filter name="f_customer" string="客户版" domain="[('variant', '=', 'customer')]"/>
+                <filter name="f_customs" string="海关版" domain="[('variant', '=', 'customs')]"/>
+                <group>
+                    <filter name="g_state" string="状态" context="{'group_by': 'state'}"/>
+                    <filter name="g_doc_type" string="文档类型" context="{'group_by': 'doc_type'}"/>
+                    <filter name="g_product" string="产品" context="{'group_by': 'product_id'}"/>
+                    <filter name="g_batch" string="批次" context="{'group_by': 'batch_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_check_search" model="ir.ui.view">
+        <field name="name">qa.doc.check.search</field>
+        <field name="model">qa.doc.check</field>
+        <field name="arch" type="xml">
+            <search string="判定">
+                <field name="document_id"/>
+                <field name="name"/>
+                <field name="measure_code"/>
+                <filter name="f_pending" string="待核" domain="[('result', '=', 'pending')]"/>
+                <filter name="f_fail" string="不合格" domain="[('result', '=', 'fail')]"/>
+                <filter name="f_na_unapproved" string="不判定未审批" domain="[('result', '=', 'na'), ('approval_state', '!=', 'approved')]"/>
+                <group>
+                    <filter name="g_result" string="结论" context="{'group_by': 'result'}"/>
+                    <filter name="g_approval" string="审批状态" context="{'group_by': 'approval_state'}"/>
+                    <filter name="g_doc" string="文档" context="{'group_by': 'document_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_field_search" model="ir.ui.view">
+        <field name="name">qa.doc.field.search</field>
+        <field name="model">qa.doc.field</field>
+        <field name="arch" type="xml">
+            <search string="字段注册">
+                <field name="code"/>
+                <field name="name"/>
+                <filter name="f_active" string="在用" domain="[('state', '=', 'active')]"/>
+                <group>
+                    <filter name="g_scope" string="归属实体" context="{'group_by': 'entity_scope'}"/>
+                    <filter name="g_type" string="数据类型" context="{'group_by': 'data_type'}"/>
+                    <filter name="g_owner" string="责任人" context="{'group_by': 'owner'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_fact_search" model="ir.ui.view">
+        <field name="name">qa.doc.fact.search</field>
+        <field name="model">qa.doc.fact</field>
+        <field name="arch" type="xml">
+            <search string="事实">
+                <field name="fact_no"/>
+                <field name="entity_key"/>
+                <field name="field_code"/>
+                <field name="product_id"/>
+                <field name="batch_id"/>
+                <filter name="f_customer" string="客户版" domain="[('variant', '=', 'customer')]"/>
+                <filter name="f_customs" string="海关版" domain="[('variant', '=', 'customs')]"/>
+                <filter name="f_pending" string="待确认" domain="[('state', '=', 'pending')]"/>
+                <group>
+                    <filter name="g_variant" string="版本" context="{'group_by': 'variant'}"/>
+                    <filter name="g_field" string="字段" context="{'group_by': 'field_code'}"/>
+                    <filter name="g_entity" string="实体类型" context="{'group_by': 'entity_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_banlist_search" model="ir.ui.view">
+        <field name="name">qa.doc.banlist.search</field>
+        <field name="model">qa.doc.banlist</field>
+        <field name="arch" type="xml">
+            <search string="禁用清单">
+                <field name="name"/>
+                <field name="list_code"/>
+                <field name="version_label"/>
+                <filter name="f_active" string="在用" domain="[('state', '=', 'active')]"/>
+                <group>
+                    <filter name="g_list" string="清单代码" context="{'group_by': 'list_code'}"/>
+                    <filter name="g_state" string="状态" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_banlist_line_search" model="ir.ui.view">
+        <field name="name">qa.doc.banlist.line.search</field>
+        <field name="model">qa.doc.banlist.line</field>
+        <field name="arch" type="xml">
+            <search string="清单条目">
+                <field name="cas_no"/>
+                <field name="name_cn"/>
+                <field name="name_en"/>
+                <field name="banlist_id"/>
+                <filter name="f_cas" string="按 CAS 匹配" domain="[('match_type', '=', 'cas')]"/>
+                <filter name="f_name" string="按名称匹配" domain="[('match_type', '=', 'name')]"/>
+                <group>
+                    <filter name="g_banlist" string="清单" context="{'group_by': 'banlist_id'}"/>
+                    <filter name="g_match" string="匹配方式" context="{'group_by': 'match_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_formula_search" model="ir.ui.view">
+        <field name="name">qa.doc.formula.search</field>
+        <field name="model">qa.doc.formula</field>
+        <field name="arch" type="xml">
+            <search string="配方组">
+                <field name="product_id"/>
+                <field name="flavor_code"/>
+                <filter name="f_customer" string="客户版" domain="[('variant', '=', 'customer')]"/>
+                <filter name="f_customs" string="海关版" domain="[('variant', '=', 'customs')]"/>
+                <group>
+                    <filter name="g_type" string="配方类型" context="{'group_by': 'formula_type'}"/>
+                    <filter name="g_variant" string="版本" context="{'group_by': 'variant'}"/>
+                    <filter name="g_state" string="状态" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_source_search" model="ir.ui.view">
+        <field name="name">qa.doc.source.search</field>
+        <field name="model">qa.doc.source</field>
+        <field name="arch" type="xml">
+            <search string="素材">
+                <field name="name"/>
+                <field name="file_name"/>
+                <field name="file_sha256"/>
+                <field name="version_label"/>
+                <filter name="f_active" string="在用" domain="[('state', '=', 'active')]"/>
+                <group>
+                    <filter name="g_kind" string="类型" context="{'group_by': 'kind'}"/>
+                    <filter name="g_provider" string="提供方" context="{'group_by': 'provider'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_source_slice_search" model="ir.ui.view">
+        <field name="name">qa.doc.source.slice.search</field>
+        <field name="model">qa.doc.source.slice</field>
+        <field name="arch" type="xml">
+            <search string="图证切片">
+                <field name="source_id"/>
+                <field name="field_code"/>
+                <field name="ocr_text"/>
+                <filter name="f_low" string="置信度低" domain="[('state', '=', 'low')]"/>
+                <group>
+                    <filter name="g_state" string="状态" context="{'group_by': 'state'}"/>
+                    <filter name="g_source" string="素材" context="{'group_by': 'source_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_rule_search" model="ir.ui.view">
+        <field name="name">qa.doc.rule.search</field>
+        <field name="model">qa.doc.rule</field>
+        <field name="arch" type="xml">
+            <search string="规则">
+                <field name="code"/>
+                <field name="name"/>
+                <filter name="f_active" string="在用" domain="[('active', '=', True)]"/>
+                <group>
+                    <filter name="g_code" string="规则号" context="{'group_by': 'code'}"/>
+                    <filter name="g_version" string="生效版本" context="{'group_by': 'effective_version'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_projection_search" model="ir.ui.view">
+        <field name="name">qa.doc.projection.search</field>
+        <field name="model">qa.doc.projection</field>
+        <field name="arch" type="xml">
+            <search string="投影位">
+                <field name="anchor_part"/>
+                <field name="anchor_field"/>
+                <field name="field_code"/>
+                <filter name="f_fact" string="取事实" domain="[('source_kind', '=', 'fact')]"/>
+                <filter name="f_rule" string="取规则" domain="[('source_kind', '=', 'rule')]"/>
+                <group>
+                    <filter name="g_doc_type" string="文档类型" context="{'group_by': 'doc_type'}"/>
+                    <filter name="g_template" string="模板" context="{'group_by': 'template_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_template_search" model="ir.ui.view">
+        <field name="name">qa.doc.template.search</field>
+        <field name="model">qa.doc.template</field>
+        <field name="arch" type="xml">
+            <search string="文档模板">
+                <field name="name"/>
+                <filter name="f_active" string="在用" domain="[('state', '=', 'active')]"/>
+                <group>
+                    <filter name="g_doc_type" string="文档类型" context="{'group_by': 'doc_type'}"/>
+                    <filter name="g_state" string="状态" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_rule_run_search" model="ir.ui.view">
+        <field name="name">qa.doc.rule.run.search</field>
+        <field name="model">qa.doc.rule.run</field>
+        <field name="arch" type="xml">
+            <search string="规则执行记录">
+                <field name="document_id"/>
+                <field name="rule_id"/>
+                <group>
+                    <filter name="g_rule" string="规则" context="{'group_by': 'rule_id'}"/>
+                    <filter name="g_doc" string="文档" context="{'group_by': 'document_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="view_qa_doc_check_summary_search" model="ir.ui.view">
+        <field name="name">qa.doc.check.summary.search</field>
+        <field name="model">qa.doc.check.summary</field>
+        <field name="arch" type="xml">
+            <search string="待核汇总">
+                <field name="document_name"/>
+                <field name="product_id"/>
+                <field name="batch_id"/>
+                <filter name="f_has_pending" string="有待核项" domain="[('pending_count', '&gt;', 0)]"/>
+                <filter name="f_has_fail" string="有不合格" domain="[('fail_count', '&gt;', 0)]"/>
+                <group>
+                    <filter name="g_state" string="文档状态" context="{'group_by': 'state'}"/>
+                    <filter name="g_product" string="产品" context="{'group_by': 'product_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ===== 补齐：新增窗口动作 ===== -->
+    <record id="action_qa_doc_template" model="ir.actions.act_window">
+        <field name="name">文档模板</field>
+        <field name="res_model">qa.doc.template</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_rule_run" model="ir.actions.act_window">
+        <field name="name">规则执行记录</field>
+        <field name="res_model">qa.doc.rule.run</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_banlist_line" model="ir.actions.act_window">
+        <field name="name">清单条目</field>
+        <field name="res_model">qa.doc.banlist.line</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_qa_doc_source_slice" model="ir.actions.act_window">
+        <field name="name">图证切片</field>
+        <field name="res_model">qa.doc.source.slice</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
 </odoo>

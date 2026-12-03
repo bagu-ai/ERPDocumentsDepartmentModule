@@ -65,6 +65,20 @@ function stateTag(state) {
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-head">
+        <h2>常用入口</h2>
+        <span class="muted">做资料去「批次作业」：一个批次一张单，① 核对 → ② PCT → ③ MSDS → ④ CoA → ⑤ TDS</span>
+      </div>
+      <div class="card-body quick">
+        <el-button type="primary" @click="router.push('/batches')">批次作业（含 ② PCT / 色素成分填写）</el-button>
+        <el-button @click="router.push('/formulas')">配方成分</el-button>
+        <el-button @click="router.push('/banlists')">禁用清单</el-button>
+        <el-button @click="router.push('/documents')">文档台账</el-button>
+        <el-button @click="router.push('/facts/new')">录入事实</el-button>
+      </div>
+    </div>
+
     <div class="card" v-if="data">
       <div class="card-head">
         <h2>待核汇总（未测完的文档）</h2>
@@ -128,5 +142,6 @@ function stateTag(state) {
   </div>
 </template>
 <style scoped>
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .reason-tag { margin: 1px 4px 1px 0; }
 </style>

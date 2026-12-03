@@ -454,6 +454,11 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
               <div class="sheet-state">
                 <el-tag :type="stateTag(current.state)" effect="dark" size="large">{{ current.state_label }}</el-tag>
                 <div class="muted">五步 {{ current.step_done_count }}/{{ current.step_total }} · 交付物 {{ current.artifact_count }}</div>
+                <div class="sheet-actions">
+                  <el-button size="small" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
+                  <el-button size="small" @click="baseDialog = true">色素成分填写</el-button>
+                  <el-button size="small" type="primary" :loading="pctRunning" @click="runPct([])">填 PCT</el-button>
+                </div>
               </div>
             </div>
 
@@ -793,6 +798,7 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 .flow-actions { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); background: #fbfcfe; font-size: 12px; }
 .fname { font-size: 12.5px; }
 .fpath { color: var(--ink-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .screen-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 16px; color: var(--ink-2); font-size: 12.5px; }
 .screen-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 14px; }
 .screen-block { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }

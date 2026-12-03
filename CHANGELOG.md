@@ -57,6 +57,7 @@
 | `fb0f856` | 2026-11-29 | 测试与试点数据隔离 |
 | `2b7a232` … `96675ba` | 2026-11-29 | 数据库快照/恢复脚本与 VS Code 任务（tag `db-backup-tools-20261129`） |
 | `5438f64` | 2026-12-03 | 契约补齐：`docs/contracts/module-api.md`（16 个服务方法逐条核对）、`permissions.md`（`ir.access` 权限矩阵）、`events.md` §3 订阅口径 |
+| `1e4a4d0` | 2026-12-03 | `events.md` §3.2 定论：`qa.test.completed` 不自动落事实（值由使用者测算后录入），对应前端待办 |
 
 ## 3. 数据库快照与版本的对应
 

@@ -28,7 +28,7 @@
 | 事件 | 处理入口 | 状态 |
 |---|---|---|
 | qa.batch.created | — | 未注册（口径未定） |
-| qa.test.completed | — | 未注册（口径已定、映射未定，见 §3.2） |
+| qa.test.completed | — | **不注册**（口径已定：事实值由使用者录入，事件不写库，见 §3.2） |
 | qa.judgement.approved | — | 未注册（口径已定：只记日志） |
 | qa_flavor.incoming.judged | — | 未注册（口径已定：缺模块静默） |
 | qa_flavor.sensory.evaluated | — | 未注册（口径已定：缺模块静默） |
@@ -37,21 +37,23 @@
 
 ### 3.1 已确认的落库口径（2026-12-03，资料部确认）
 
-1. **`qa.test.completed`**：只落 `qa.doc.fact`，**不**自动给已存在的文档补 `qa.doc.check` 待核行。理由：事件负载不带限值来源，凭空造 `pending` 行会直接卡死签发门禁（`qa_doc_document.py:103` 遇 `pending` 拒绝签发）。
+1. **`qa.test.completed`**：**不写任何业务表**（原先「只落 `qa.doc.fact`」的口径已被 §3.2 取代），也**不**给已存在的文档补 `qa.doc.check` 待核行。理由：事件负载不带限值来源，凭空造 `pending` 行会卡死签发门禁（`qa_doc_document.py:103` 遇 `pending` 拒绝签发）。
 2. **`qa.judgement.approved`**：只写 `plat.event.log`（消费即完成），**不**回写 `qa.doc.check.approval_state`。签发权留在资料部主管（`qa_doc_document.py:95`），不接受外部模块代签。
 3. **`qa_flavor.incoming.judged` / `qa_flavor.sensory.evaluated`**：注册消费者，但 `qa_flavor` 未安装（单部门库）时处理函数静默返回；只有单库多模块时才真正执行。写法参考 `qa_capsule/models/qa_batch.py:97`：`if "qa.fla.production" not in self.env: return []`。
 
-### 3.2 仍未定、且阻塞实现的一项
+### 3.2 `qa.test.completed` 不自动落事实（2026-12-03 使用者判定）
 
-`qa.test.completed` 要写 `qa.doc.fact` 就必须给 `field_code`；但负载里只有测量项编码 `measures[]`（如 `cap.pressure`，见 `qa_base/models/qa_measure.py:11`），字段注册表用的却是 `F25` 这类编码（`data/qa_doc_field_data.xml`），**两套编码之间没有映射表，交接包也没规定**。可选方案：
+使用者口径原话：**「粒径 / F07 单粒重 / F25 压破力都是真实测算出来才能填入，商品名是看使用者需要哪一个商品才能确定」**。即事实值由使用者决定，不由事件推断。据此定论：
 
-| 方案 | 做法 | 代价 |
-|---|---|---|
-| A | 发布方在负载里补 `field_code` | 改 `qa_base` 发布点 = 契约变更，需发布方同意 |
-| B | 资料部维护 `qa.measure` ↔ `qa.doc.field` 映射（配置数据） | 需业务逐项确认对应关系；新增配置表则超出 §5.5 的 14 张表 |
-| C | 暂不落 fact，只记消费日志 | 等于什么都不做，事件白订阅 |
+1. **不注册该事件的消费者，不自动写 `qa.doc.fact`**。负载 `measures[]` 只有测量项编码与测得值，没有"使用者选定的商品"和限值来源；自动落事实等于替使用者定值，会直接写错文档内容。
+2. **不需要新建映射表：字段注册表本身已经把"规格"和"实测"分开登记了**（`data/qa_doc_field_data.xml`）：
+   - 产品级 `entity_scope=product`：`F06` 粒径（mm）、`F07` 单粒重（mg，note 注明原文区间 21.00±1.50 时 `value_num` 取 21.00、`raw_text` 保留原文）；`F01` 商品名（`required`，text）——由使用者选定是哪一个商品。
+   - 检验级 `entity_scope=test`：`F22` 粒径实测 / `F23` 粒径规格 / `F24` 粒径通过率；`F25` 压破力实测 / `F26` 压破力规格 / `F27` 压破力通过率；`F28` 单粒重实测（`qa_doc_field_data.xml:140-209`）。
+   - 一个测量项不是对一条事实，而是对"实测 / 规格 / 通过率"三条；其中规格与通过率来自检验记录或客户要求，**事件推不出来**。
+3. 事件的正当用法是**提示而非写入**：`qa.test.completed` 落 `plat.event.log`，界面按批次/检验号显示"已有检验、待录入事实"，由使用者点开录入。不改 `qa_base` 发布点，不新增配置表（仍在 §5.5 的 14 张表内）。
+4. 原先列的 A/B/C 三案作废：A（发布方补 `field_code`）发布方也无法替使用者定商品；B（建映射表）"一对一"假设本身就错且超表数；C（只记日志）是本结论采用的部分，但不再是"什么都不做"——配合第 3 条做待录提示。
 
-**未选定前不注册该事件的消费者**，避免写入错编码的事实污染文档。
+**遗留待办**：第 3 条的"待录入事实"界面尚未实现，属前端范围。
 
 ## 4. 变更记录
 
@@ -59,3 +61,4 @@
 |---|---|---|
 | 2026-12-03 | 建文件：按设计书 §7.2 登记 6 条事件；标注 2 条已实现、4 条发布点缺失 | 修复 `check_events.py` 因缺文件退出 1 |
 | 2026-12-03 | §3 落定三条订阅口径（test.completed 只写 fact、judgement.approved 只记日志、香精事件缺模块静默）；记录阻塞项：measure 与 field_code 无映射 | 消费者仍未注册，需先定映射 |
+| 2026-12-03 | §3.2 依使用者判定改为「`qa.test.completed` 不自动落事实」：值必须真实测算后由使用者录入、商品名由使用者选定；注销 A/B/C 三案，改走待录入提示 | 该事件确定不注册消费者，阻塞解除；新增前端待办（待录入事实界面） |

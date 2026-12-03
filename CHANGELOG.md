@@ -128,6 +128,9 @@
 | 20.0.1.3.0 | `db-snapshot-20261129-pilot-r5` | `2f160dd` |
 | 20.0.1.4.0 | `db-snapshot-20261130-banlists-r6` | `e3a802b` |
 | 20.0.1.5.0 | `20261203_handoff_docs`（资料部单部门库）/ `20261203_handoff_all_depts`（三部门合并库） | 见本版本 tag |
+| 20.0.1.11.0 | `erp_qc_test ` 升级前转储`（scratch） | 见本版本 tag |
+| 20.0.1.12.0 | `D:\odoo20\wb_scratch\erp_qc_test_pre_20_0_1_12.dump`（3,331,880 B，sha256 `d22cc50d…27d5`） | 见本版本 tag |
+| 20.0.1.13.0 | `D:\odoo20\wb_scratch\erp_qc_test_pre_20_0_1_13.dump`（3,330,831 B，sha256 `a90bebad…3dbe`） | 见本版本 tag |
 
 dump 文件在 `backups/`（`.gitignore` 排除，只留标签与 SHA-256），恢复用 `scripts/db_restore.ps1`。
 

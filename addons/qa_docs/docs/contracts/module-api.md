@@ -239,6 +239,18 @@ HTTP 实测（2026-12-04 00:08，快照库临时实例 :8071，`admin` 会话）
 - 重填 PCT：客户版 41,397 B / 海关版 41,009 B，与工作台真产物**表 0 与成分表逐格 0 差异**（英文列 `Leaf Alcohol` / `Spearmint Oil` 等大小写由 `en_name` 统一，与工作台一致）。
 - 生产库（erp_qc_test，20.0.1.12.0）干跑同一份文件：200，客户版 10 行 / 海关版 7 行、成品 90.0% / 原料 100.0%、缺英文 0 缺 CAS 0、`created=false`（将替换配方 25/26）；干跑前后配方行数 25=10 / 26=7、有英文名的行数 0 —— 预览不写库。
 
+## 7.4.2 添加剂名录与「按名录补 CAS」
+
+> 两份中国烟草总公司企业标准的附录 A 落库：`YQ 52—2015`（许可使用，797 条）、`YQ 53—2015`（临时许可，184 条），共 981 条，存在 `qa.doc.additive.list` / `qa.doc.additive`。
+> 用途：配方行 / 基础料行的 CAS 空着时按名字查一个补上（PCT / MSDS / CoA 都要 CAS）。名录里本来就没有 CAS 的 89 条（天然提取物、混合物）留空；CAS 校验位对不上的 17 条原样存 `cas_raw` 且 `cas_ok=false`，**不参与自动填**。
+
+### POST /batches/&lt;id&gt;/formula/fill-cas
+请求体：`{"apply": true|false}`，缺省只预览。
+逻辑：`qa.doc.additive.cas_for()` 做**确定性匹配**——名录一格写多个别名时按「；、/」拆开逐个比，**不按 ASCII 逗号拆**（「D,L-薄荷醇」是另一个物质，拆开就会把 L-薄荷醇 填上 89-78-1）；查不到的把 `suggest()` 候选一起返回，绝不按相似度自动填。
+返回：`{"result": {"applied": false, "matched": [{"ingredient_id", "market", "name_cn", "cas_no", "basis", "additive"}], "missing": [{"name_cn", "name_en", "suggest": [...]}]}, "work": {…}}`
+
+实测（生产库 erp_qc_test，2026-12-04）：名录 981 条（有 CAS 892 / 无 CAS 89 / 校验位不对 17）；抽查 2-甲基丁酸乙酯 → 7452-79-1（A.1#180）、叶醇 → 928-96-1（A.1#246，名录写作「顺式-3-己烯-1-醇；叶醇」）、乙酸异戊酯 → 123-92-2、留兰香油 → 8008-79-5；L-薄荷醇 与 辛癸酸甘油酯**不自动填**（名录里只有 D,L-薄荷醇 / 辛癸酸甘油三酯，不是同一物质）。
+
 ## 7.5 基础料（色素）成分（第②步的前置输入）
 
 > 一份 PCT = 基础料（合计 10%，琼脂/洁冷胶/色素）+ 香精成分（合计 90%）。香精来自配方；基础料按产品和口径配，模板里那份只是上一批留下的。存 `qa.doc.base` / `qa.doc.base.line`，**没有记录 = 照模板**。
@@ -301,6 +313,7 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.13.0 | 2026-12-04 | 新增添加剂名录 `qa.doc.additive(.list)`（YQ 52/53—2015，981 条）与 `POST /batches/<id>/formula/fill-cas`（确定性匹配补 CAS，相似度只给候选） |
 | 20.0.1.12.0 | 2026-12-04 | 新增成分表导入 `POST /batches/<id>/formula/import`：真实成分表（最终/明细/汇总）→ 客户版+海关版配方行，干跑预览、整份替换、`kind` 沿用；实测作业单 1 导入后重填 PCT 与工作台产物 0 差异 |
 | 20.0.1.11.0 | 2026-12-04 | 新增基础料（色素）成分：`qa.doc.base` / `.line` + 5 个端点（`GET/POST /batches/<id>/base`、`DELETE /batches/<id>/base/<market>`、`POST /batches/<id>/base/ocr`、`POST /batches/<id>/base/excel`）；图片识别沿用工作台 PP-OCR（`services/base_ocr.py`，可进程内或外部解释器跑，解释器自动探测并写 `qa_docs.ocr_python`）；PCT 填表改为「有基础料用基础料、没有照模板」；批次页新增「② PCT」卡片与「色素成分填写」窗口（`web/docs-web/src/components/BaseMaterialDialog.vue`，构建产物已在 `static/docs-web`） |
 | 20.0.1.10.0 | 2026-12-04 | 新增第②步 PCT（`qa.doc.pct` / `.line`）与 3 个端点 `POST /batches/<id>/pct`、`GET /pct/<id>`、`GET /pct/<id>/export`；docx 在 Odoo 进程内生成（`external_dependencies: python-docx`）；实测作业单 1 两版合计 100%、页眉与文件名与桌面工作台同源 |

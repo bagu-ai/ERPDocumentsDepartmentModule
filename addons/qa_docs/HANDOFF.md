@@ -7,14 +7,14 @@
 品管资料：把来源文件变成**事实**，事实经**规则/模板/投影**生成**文档**，支持判定、签发、重发、作废与回查。
 负责人：资料部。只维护 `qa_doc_*` 表；依赖 `qa_base`、`platform_core`，**不得依赖** `qa_flavor` / `qa_capsule`。
 
-- 版本：20.0.1.12.0（`__manifest__.py`）
+- 版本：20.0.1.13.0（`__manifest__.py`）
 - 依赖：`qa_base`；Python 依赖 `python-docx`（`import docx`，缺了模块装不上）
 - 识别依赖：PP-OCR（`rapidocr_onnxruntime`）**不装在 Odoo 的 venv 里**——跑不起来时自动找一个装了它的解释器（本机 `D:\python\python3.13.12\python.exe`，与工作台打包内置同一套），选中的写进系统参数 `qa_docs.ocr_python`
 - 数据：`data/qa_doc_field_data.xml`（136 个字段注册）、`data/qa_doc_pct_data.xml`（PCT 两份版式登记）、`security/`（资料组权限）
 - 有 controllers：`controllers/api_v1.py`（`/api/v1/docs/*`，契约见 `docs/contracts/module-api.md`）+ 已构建前端 `static/docs-web/`
 - 无 migrations：从 20.0.1.5.0 起加列/改约束时新建，并写升级 + 回滚步骤
 
-## 2. 模型一览（24 个）
+## 2. 模型一览（26 个）
 
 | 模型 | 说明 |
 |---|---|
@@ -31,6 +31,7 @@
 | `qa.doc.screen` / `.line` | 第①步成分核对：逐行结论（禁用/疑似/不在名单）+ 核对 xlsx |
 | `qa.doc.pct` / `.line` | 第②步 PCT：客户版/海关版填好的 docx，合计与逐行成分留痕 |
 | `qa.doc.base` / `.line` | 基础料（色素）成分：一份表单一份，可手填/Excel 导入/截图识别；无记录=照模板 |
+| `qa.doc.additive.list` / `qa.doc.additive` | 许可添加剂名录（YQ 52/53—2015，981 条）：按名字查 CAS，给配方补缺 |
 
 ## 3. 已有能力
 
@@ -42,6 +43,7 @@
 - 禁用清单：按版本导入，CAS 优先/名称兜底；导入脚本 `scripts/import_banlists.py`（幂等，带校验和）。
 - 配方：客户版/海关版分别成行，成品% 与香精内% 都落库。
 - 第①步成分核对：库里的配方成分 × 启用禁用清单逐行判，出 xlsx 并登记产物；缺 CAS 的行会标出来（只按名字比对，不等于已排除风险）。
+- 添加剂名录：YQ 52/53—2015 附录 A 入 `qa.doc.additive`（981 条），`cas_for()` 按别名查 CAS、`suggest()` 给候选；接口 `POST /batches/<id>/formula/fill-cas` 补配方行缺的 CAS。解析 `scripts/parse_yq_additives.py`、导入 `scripts/import_additives.py`。
 - 成分表导入：把调香师的成分表（汇总/成分明细/最终）读成 `qa.doc.formula/ingredient`，客户版与海关版各一套；干跑预览、整份替换、`kind` 沿用，缺英文/CAS/口径会明说。代码在 `services/formula_sheet.py` + `qa.doc.batch.import_formula_sheet()`。
 - 前端批次页第①栏有「导入成分表」按钮（选文件 → 预览各版本行数/合计/缺项 → 确认导入），第②栏有「② PCT」卡片和「色素成分填写」窗口。
 - 基础料（色素）成分：按口径存 `qa.doc.base`，截图走 PP-OCR 认「名字 + 百分比」、Excel 按表头认列，填 PCT 时替掉模板里那几行；前端「色素成分填写」窗口在批次页第②步那一栏。
@@ -66,7 +68,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（54 个用例，最近一次 0 failed / 0 error，2026-12-04）
+# 只跑资料部测试（58 个用例，最近一次 0 failed / 0 error，2026-12-04）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init

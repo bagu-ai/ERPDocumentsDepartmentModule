@@ -764,17 +764,17 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 
     <el-dialog v-model="dialog.visible" title="新建批次作业单" width="620px">
       <el-form label-width="92px" label-position="right">
-        <el-form-item label="产品" required>
+        <el-form-item label="产品名" required>
           <el-autocomplete
             v-model="form.product_text"
             :fetch-suggestions="queryProducts"
-            placeholder="照实填：编号 + 品名，如 HU-72261-2 芳香胶囊（Apple）"
+            placeholder="如 HU-72260-2B"
             style="width: 100%"
             clearable
             :trigger-on-focus="false"
           />
           <div class="muted" style="font-size: 11.5px; width: 100%; margin-top: 2px">
-            直接填就行，不必先建产品：库里没有的会自动建；出现的是已有产品，点一下可复用。
+            直接填产品名（如 HU-72260-2B），库里没有会自动建；带 A、B、C… 的按前面那串（HU-72260-2）认同一套成分。
           </div>
         </el-form-item>
         <el-form-item label="批号">

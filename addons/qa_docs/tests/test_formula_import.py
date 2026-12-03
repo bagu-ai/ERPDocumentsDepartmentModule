@@ -198,6 +198,37 @@ class TestFormulaImport(TransactionCase):
             1,
         )
 
+    def test_suffixed_product_matches_base_block(self):
+        """作业单产品是 HU-99003-1B（同产品另一批），成分表里只有 HU-99003-1：按基础编号认。"""
+        other = self.env["product.product"].create(
+            {"name": "HU-99003-1B", "default_code": "HU-99003-1B"}
+        )
+        batch = self.env["qa.batch"].create(
+            {
+                "batch_type": "capsule",
+                "product_id": other.id,
+                "lot_no": "201026-099",
+                "production_date": "2026-10-20",
+                "state": "running",
+            }
+        )
+        work = self.env["qa.doc.batch"].create(
+            {"batch_id": batch.id, "flavor_code": "SS-99003-1", "particle_size": "3.50mm",
+             "unit_weight": "21.00±1.50mg"}
+        )
+        path = self._make_file()
+        try:
+            summary = work.import_formula_sheet(path, apply=True, file_name="成分表.xlsx")
+        finally:
+            os.remove(path)
+        self.assertEqual(len(summary["variants"]), 2)
+        variants = {v["market"]: v for v in summary["variants"]}
+        self.assertEqual(variants["customer"]["rows"], 2)
+        # 新产品的配方挂到新产品名下，不碰原产品那份
+        formula = self.env["qa.doc.formula"].browse(variants["customer"]["formula_id"])
+        self.assertEqual(formula.product_id, other)
+        self.assertEqual(self.formula.ingredient_ids.mapped("material_name_cn"), ["辛癸酸甘油酯"])
+
     def test_flavor_mismatch_is_reported(self):
         self.work.flavor_code = "SS-9999"
         path = self._make_file()

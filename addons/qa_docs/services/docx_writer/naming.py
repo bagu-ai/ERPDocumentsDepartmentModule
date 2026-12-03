@@ -64,6 +64,15 @@ def code_base(text) -> str:
     return re.sub(r"(?<=-\d)[A-Z]{1,3}\d{0,3}$", "", str(text or "").strip())
 
 
+def base_code(text) -> str:
+    """「HU-72260-2B」→「HU-72260-2」：去掉末尾 A/B/C/D 这类同产品不同批的后缀。
+
+    资料部口径（用户 2026-12-04 明确）：HU-72260-2B 是 HU-72260-2 的另一批生产，
+    成分一模一样；成分表里只见得到 HU-72260-2，所以对编号时要按前面那串比。
+    """
+    return code_base(code_of(text) or str(text or ""))
+
+
 def same_code(a, b) -> bool:
     """两个编号算不算同一批货（只放宽「同一串多了个后缀」）。"""
     x = re.sub(r"\s+", "", str(a or "")).upper()

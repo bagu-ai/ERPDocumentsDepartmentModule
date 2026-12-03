@@ -118,8 +118,10 @@ class QaDocBatch(models.Model):
         code, name = "", raw
         first, _, rest = raw.partition(" ")
         if first and rest and re.match(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$", first):
+            # 「HU-72164-2 芳香胶囊（Apple）」：编号 + 品名
             code, name = first, rest.strip()
         elif re.match(r"^[A-Za-z]{1,4}-\d", raw) and " " not in raw:
+            # 只填一串编号（如 HU-72260-2B）：资料部的口径里这串就是产品名
             code, name = raw, raw
         if code:
             hit = Product.search([("default_code", "=ilike", code)], limit=1)
@@ -162,10 +164,19 @@ class QaDocBatch(models.Model):
             b = (b or "").strip()
             return bool(a) and bool(b) and naming.same_code(a, b)
 
+        base_product = naming.base_code(product_code)
+
         def product_match(block_product):
-            """成分表那格是「编号+英文品名」整串（HU-72164-2Apple胶囊），按前缀认编号。"""
+            """成分表那格是「编号+英文品名」整串（HU-72164-2Apple胶囊）。
+
+            按**基础编号**认：HU-72260-2B 与 HU-72260-2 是同一产品不同批（成分一样），
+            成分表里只有 HU-72260-2 那一串，所以尾部 A/B/C/D 要削掉再比。
+            """
             if not product_code:
                 return False
+            block_code = naming.base_code(block_product or "")
+            if block_code and base_product:
+                return block_code == base_product
             return bool(re.match(re.escape(product_code) + r"(?![0-9])", block_product or ""))
 
         picked = [
@@ -363,6 +374,15 @@ class QaDocBatch(models.Model):
         self.ensure_one()
         Formula = self.env["qa.doc.formula"]
         out = {}
+        borrowed = {}
+        # 同一串基础编号的兄弟产品：HU-72260-2B 是 HU-72260-2 的另一批，成分完全一样，
+        # 成分表里只有 HU-72260-2 那一套，所以这边没配方时按基础编号去借
+        base = naming.base_code(self.product_id.default_code or "")
+        sibling_ids = []
+        if base:
+            for prod in self.env["product.product"].search([("default_code", "=ilike", base + "%")]):
+                if prod.id != self.product_id.id and naming.base_code(prod.default_code) == base:
+                    sibling_ids.append(prod.id)
         for variant, fld in (("customer", "formula_customer_id"), ("customs", "formula_customs_id")):
             formula = self[fld]
             if not formula:
@@ -373,7 +393,20 @@ class QaDocBatch(models.Model):
                     )
                 if not formula:
                     formula = Formula.search(domain, order="version desc, id desc", limit=1)
-                if formula:
+                if not formula and sibling_ids:
+                    # 借兄弟产品的配方，但**不**回填到作业单字段里：
+                    # 作业单自己的配方该由人确认（借来的只在结论里说明）
+                    sib = [("product_id", "in", sibling_ids), ("variant", "=", variant), ("active", "=", True)]
+                    if self.flavor_code:
+                        formula = Formula.search(
+                            sib + [("flavor_code", "ilike", naming.base_code(self.flavor_code) + "%")],
+                            order="version desc, id desc", limit=1,
+                        )
+                    if not formula:
+                        formula = Formula.search(sib, order="version desc, id desc", limit=1)
+                    if formula:
+                        borrowed[variant] = formula
+                if formula and variant not in borrowed:
                     self.write({fld: formula.id})
             if formula:
                 out[variant] = formula

@@ -481,38 +481,38 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
               </div>
             </div>
 
-            <div class="flow">
-              <div
-                v-for="st in current.steps"
-                :key="st.code"
-                class="flow-step"
-                :class="{ active: activeStep === st.code, done: st.state === 'done' }"
-                @click="activeStep = st.code"
-              >
-                <div class="flow-top">
-                  <span class="flow-seq">{{ st.seq }}</span>
-                  <span class="flow-label">{{ st.label }}</span>
-                  <el-tag size="small" :type="stepTag(st.state)" effect="plain">{{ st.state_label }}</el-tag>
+            <div class="work-layout">
+              <aside class="step-rail">
+                <div class="rail-title">五步作业</div>
+                <div
+                  v-for="st in current.steps"
+                  :key="st.code"
+                  class="rail-step"
+                  :class="{ active: activeStep === st.code, done: st.state === 'done' }"
+                  @click="activeStep = st.code"
+                >
+                  <div class="rail-top">
+                    <span class="rail-seq">{{ st.seq }}</span>
+                    <span class="rail-label">{{ st.label }}</span>
+                    <el-tag size="small" :type="stepTag(st.state)" effect="plain">{{ st.state_label }}</el-tag>
+                  </div>
+                  <div class="rail-concl">{{ st.conclusion || '未填结论' }}</div>
+                  <div class="rail-foot">
+                    <span>{{ st.artifacts.length }} 个产物</span>
+                    <span class="muted">{{ st.updated_at || '未更新' }}</span>
+                  </div>
                 </div>
-                <div class="flow-concl">{{ st.conclusion || '未填结论' }}</div>
-                <div class="flow-foot">
-                  <span>{{ st.artifacts.length }} 个产物</span>
-                  <span class="muted">{{ st.updated_at || '未更新' }}</span>
+                <div class="rail-actions">
+                  <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'running')">标记进行中</el-button>
+                  <el-button size="small" type="primary" :disabled="busy" @click="setStep(activeStep, 'done')">完成本步</el-button>
+                  <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'skip')">跳过</el-button>
+                  <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'todo')">重置</el-button>
                 </div>
-              </div>
-            </div>
+              </aside>
 
-            <div class="flow-actions">
-              <span class="muted">当前步骤：{{ stepMap[activeStep] ? stepMap[activeStep].label : '—' }}</span>
-              <div class="spacer" />
-              <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'running')">标记进行中</el-button>
-              <el-button size="small" type="primary" :disabled="busy" @click="setStep(activeStep, 'done')">完成本步</el-button>
-              <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'skip')">跳过</el-button>
-              <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'todo')">重置</el-button>
-            </div>
-          </div>
+              <section class="step-panel">
 
-          <div class="card">
+          <div class="card" v-if="activeStep === 'check'">
             <div class="card-head">
               <h2>① 成分表与核对</h2>
               <span class="muted">数据库里的配方成分 × 启用中的禁用清单，按 CAS 号 → 中文名 → 英文名 → 名称包含 → 高相似度 逐条比</span>
@@ -588,7 +588,7 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" v-if="activeStep === 'pct'">
             <div class="card-head">
               <h2>② PCT（产品成分分析表）</h2>
               <span class="muted">
@@ -657,6 +657,20 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
             </div>
           </div>
 
+          <div class="card" v-if="['msds', 'coa', 'tds'].includes(activeStep)">
+            <div class="card-head">
+              <h2>{{ stepMap[activeStep] ? stepMap[activeStep].label : activeStep }}</h2>
+              <span class="muted">这一步的生成能力还没接过来（MSDS 要 ECHA 的 EC/分类/SCL，CoA 要两张记录表识别，TDS 数据已齐；按 TDS → CoA → MSDS 的顺序补）</span>
+            </div>
+            <div class="card-body">
+              <div class="placeholder-box">
+                <div class="muted">当前状态：{{ stepMap[activeStep] ? stepMap[activeStep].state_label : '—' }}</div>
+                <div class="muted">结论：{{ stepMap[activeStep] && stepMap[activeStep].conclusion ? stepMap[activeStep].conclusion : '未填结论' }}</div>
+                <div class="muted">产物：{{ stepMap[activeStep] ? stepMap[activeStep].artifacts.length : 0 }} 个（在下方「产物」里看）</div>
+                <div class="muted" style="margin-top: 6px">这一步先用右下「完成本步 / 跳过」记状态，能力补齐后按钮会出现在这里。</div>
+              </div>
+            </div>
+          </div>
           <div class="card">
             <div class="filter-bar">
               <span class="muted">产物</span>
@@ -705,6 +719,9 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
           <div class="card" v-if="current.note">
             <div class="card-head"><h2>备注</h2></div>
             <div class="card-body">{{ current.note }}</div>
+          </div>
+              </section>
+            </div>
           </div>
         </template>
         <el-empty v-else-if="!loadingDetail" description="左侧选一张作业单，或新建" :image-size="80" />
@@ -857,4 +874,23 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 .chip.warn { background: #eef2ff; color: #3346b8; }
 .hint { padding: 0 10px 8px; font-size: 11.5px; color: #8a5a00; line-height: 16px; }
 .screen-foot { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--line); background: #fbfcfe; font-size: 11.5px; }
+.work-layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 14px; padding: 12px 14px 4px; align-items: start; }
+.step-rail { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 8px; }
+.rail-title { font-size: 12px; color: var(--ink-3); letter-spacing: .02em; padding: 2px 2px 4px; }
+.rail-step { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
+.rail-step:hover { border-color: #b9cdf0; background: #fafcff; }
+.rail-step.active { border-color: #2f6fd0; background: #f2f7ff; box-shadow: inset 3px 0 0 #2f6fd0; }
+.rail-step.done { background: #f7fbf8; }
+.rail-top { display: flex; align-items: center; gap: 6px; }
+.rail-seq { width: 18px; height: 18px; border-radius: 50%; background: #eef2f8; color: #3d4a5c; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.rail-step.active .rail-seq { background: #2f6fd0; color: #fff; }
+.rail-label { flex: 1; font-size: 13px; font-weight: 600; color: #24303f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-concl { font-size: 11.5px; color: var(--ink-3); margin-top: 4px; line-height: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rail-foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); margin-top: 4px; }
+.rail-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--line); margin-top: 4px; }
+.rail-actions .el-button { margin-left: 0; }
+.step-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.step-panel .card { margin: 0; }
+.placeholder-box { padding: 14px 6px; font-size: 12.5px; line-height: 20px; }
+@media (max-width: 1100px) { .work-layout { grid-template-columns: 1fr; } .step-rail { position: static; } }
 </style>

@@ -44,6 +44,7 @@ const formulaDialog = reactive({ visible: false }) // 拖/粘 成分表的入口
 // 新建作业单：默认从「还没开单的批次」认领，手工建批次收成次要入口
 const createMode = ref('pick')
 const pending = ref([])
+const pendingCount = ref(0)
 const pendingQuery = ref('')
 const pendingLoading = ref(false)
 const pickedBatch = ref(null)
@@ -463,11 +464,21 @@ async function setStep(code, state) {
   }
 }
 
+async function refreshPendingCount() {
+  try {
+    const got = await api.pendingBatches({})
+    pendingCount.value = got.total || 0
+  } catch (e) {
+    pendingCount.value = 0
+  }
+}
+
 async function loadPending() {
   pendingLoading.value = true
   try {
     const got = await api.pendingBatches({ q: pendingQuery.value })
     pending.value = got.items || []
+    pendingCount.value = got.total || 0
     if (pickedBatch.value && !pending.value.some((b) => b.id === pickedBatch.value.id)) {
       pickedBatch.value = null
     }
@@ -502,6 +513,8 @@ async function openCreate() {
   pickedBatch.value = null
   pendingQuery.value = ''
   await loadPending()
+  // 没有待开单批次 → 直接落到「手工建批次」那一页，不让人对着空表发呆
+  if (!pending.value.length) createMode.value = 'manual'
   try {
     const meta = await api.meta()
     products.value = meta.products || []
@@ -554,6 +567,7 @@ async function submitCreate() {
     })
     ElMessage.success('已新建作业单 ' + created.name)
     activeStep.value = 'check'
+    refreshPendingCount()
     await loadList(created.id)
     // 新单直接进「作业流程」整屏界面，按五步从头走
     router.replace({ name: 'batch-flow', params: { id: created.id } })
@@ -582,7 +596,10 @@ watch(
   }
 )
 
-onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
+onMounted(() => {
+  loadList(route.params.id ? Number(route.params.id) : null)
+  refreshPendingCount()
+})
 </script>
 
 <template>
@@ -593,7 +610,9 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
       desc="一个批次一张作业单，按 ①成分表与核对 → ②PCT → ③MSDS → ④CoA → ⑤TDS 五步推进；每一步留下结论与产物文件，缺哪一步一目了然。"
     >
       <el-button :icon="'Refresh'" @click="loadList()">刷新</el-button>
-      <el-button type="primary" :icon="'Plus'" @click="openCreate">新建作业单</el-button>
+      <el-button type="primary" :icon="'Plus'" @click="openCreate">
+            {{ pendingCount ? '从批次开单（' + pendingCount + '）' : '新建作业单' }}
+          </el-button>
     </PageHeader>
 
     <div class="stat-grid" v-if="!isFlow">

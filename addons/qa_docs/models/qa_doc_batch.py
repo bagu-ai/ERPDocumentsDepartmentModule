@@ -65,6 +65,7 @@ class QaDocBatch(models.Model):
     screen_ids = fields.One2many("qa.doc.screen", "work_id", string="成分核对记录")
     pct_ids = fields.One2many("qa.doc.pct", "work_id", string="产品成分分析表")
     tds_ids = fields.One2many("qa.doc.tds", "work_id", string="技术数据表")
+    coa_ids = fields.One2many("qa.doc.coa", "work_id", string="分析证书")
     artifact_ids = fields.One2many("qa.doc.batch.artifact", "work_id", string="产物文件")
     step_done_count = fields.Integer(compute="_compute_progress")
     step_total = fields.Integer(compute="_compute_progress")
@@ -490,6 +491,26 @@ class QaDocBatch(models.Model):
             vals = {"conclusion": "；".join(parts)}
             if warns:
                 vals["note"] = "\n".join(warns)
+            step.write(vals)
+
+    def _apply_coa_conclusion(self):
+        """把 CoA 的结果压成一行写进第④步。"""
+        self.ensure_one()
+        rec = self.env["qa.doc.coa"].search([("work_id", "=", self.id), ("state", "=", "done")], limit=1)
+        if not rec:
+            return
+        parts = ["PRODUCT CODE %s / LOT %s / Issue %s"
+                 % (rec.product_code or "—", rec.lot or "—", rec.issue or "—")]
+        filled = len(rec.values or {})
+        if rec.missing_text:
+            parts.append("填了 %d 格，缺 %s" % (filled, rec.missing_text))
+        else:
+            parts.append("填了 %d 格，没缺项" % filled)
+        step = self.step_ids.filtered(lambda r: r.code == "coa")[:1]
+        if step:
+            vals = {"conclusion": "；".join(parts)}
+            if rec.warn_text:
+                vals["note"] = rec.warn_text
             step.write(vals)
 
     def _apply_tds_conclusion(self):

@@ -1,0 +1,224 @@
+# -*- coding: utf-8 -*-
+"""第④步 CoA：两张记录表（胶囊检测记录表 + 标识管理记录表）→ 一份英文 CoA。
+
+照工作台（src/coa.py + src/coa_ocr.py）：
+   · 图二管身份/包装/日期（产品编号、生产批次、生产日期、小包装规格、保质期）；
+   · 图一管指标（压力值、粒径、10 粒平均值、压陷量、粒形、颜色、检测员、检测日期）；
+   · 模板 static/docx/coa.docx 是客户给的 HU-72164-2 那份版式，只换 25 处，别的一字不动；
+   · 香型与粒径取作业单（「产品标识」同一套写法），编号按基础编号与作业单核对。
+
+识别只用本地 PP-OCR（services/base_ocr.py，Odoo venv 里没装时走外部解释器），不联网。
+"""
+
+import hashlib
+import io
+import os
+import re
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+from odoo.tools import config as odoo_config
+
+from ..services import base_ocr, coa_ocr
+from ..services.docx_writer import coa, naming
+
+MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+_MODULE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMPLATE = os.path.join(_MODULE_DIR, "static", "docx", "coa.docx")
+
+
+class QaDocCoa(models.Model):
+    """一份填好的 CoA：一张作业单一份（客户版式的英文单子）。"""
+
+    _name = "qa.doc.coa"
+    _description = "分析证书（CoA）"
+    _order = "work_id desc, id desc"
+
+    work_id = fields.Many2one(
+        "qa.doc.batch", string="作业单", required=True, ondelete="cascade", index=True
+    )
+    name = fields.Char(compute="_compute_name", store=True)
+    lab_name = fields.Char(string="图一（胶囊检测记录表）")
+    ident_name = fields.Char(string="图二（标识管理记录表）")
+    flavor = fields.Char(string="香型")
+    product_code = fields.Char(string="PRODUCT CODE")
+    lot = fields.Char(string="LOT NUMBER")
+    issue = fields.Char(string="签发日期")
+    values = fields.Json(string="填进去的值")
+    parts = fields.Json(string="两图识别结果")
+    trace = fields.Json(string="每个值从哪来")
+    missing_text = fields.Char(string="没认到的字段")
+    warn_text = fields.Text(string="提醒")
+    file_name = fields.Char(string="文件名")
+    file_size = fields.Integer(string="字节数")
+    file_sha256 = fields.Char(string="SHA256")
+    file_path = fields.Char(string="服务器路径")
+    attachment_id = fields.Many2one("ir.attachment", string="附件", ondelete="set null")
+    state = fields.Selection([("done", "已完成"), ("void", "已作废")], default="done", required=True)
+    run_at = fields.Datetime(string="填表时间", default=fields.Datetime.now)
+    operator_id = fields.Many2one("res.users", default=lambda self: self.env.user)
+    company_id = fields.Many2one(related="work_id.company_id", store=True, index=True)
+    note = fields.Text()
+
+    _uniq = models.Constraint("unique (work_id)", "一张作业单只留最近一份 CoA")
+
+    @api.depends("work_id.name")
+    def _compute_name(self):
+        for rec in self:
+            rec.name = "CoA / %s" % (rec.work_id.name or "?")
+
+    @staticmethod
+    def _safe(text):
+        return re.sub(r"[^\w.\-]+", "-", str(text or "")).strip("-") or "doc"
+
+    # ---- 填 -------------------------------------------------------------- #
+    @api.model
+    def run_for_work(self, work, lab_path, ident_path, interpreter=None,
+                     issue=None, lister=None, audit=None,
+                     lab_name=None, ident_name=None):
+        """两张记录表图 → 一份 CoA（落库 + 附件 + 产物登记）。"""
+        work.ensure_one()
+        for label, path in (("图一", lab_path), ("图二", ident_path)):
+            if not path or not os.path.exists(str(path)):
+                raise UserError("%s没收到：请把两张记录表的图片都放上来。" % label)
+        lab_tokens = base_ocr.read_tokens_any(lab_path, interpreter)
+        ident_tokens = base_ocr.read_tokens_any(ident_path, interpreter)
+        lab_sheet = coa_ocr.read_tokens(lab_tokens)
+        ident_sheet = coa_ocr.read_tokens(ident_tokens)
+        # 两张放反了就自己换回来（页面上两个格子长得差不多，人会拖错）
+        if lab_sheet.get("sheet") == "ident" and ident_sheet.get("sheet") == "lab":
+            lab_sheet, ident_sheet = ident_sheet, lab_sheet
+        labels = {"lab": "胶囊检测记录表", "ident": "标识管理记录表", "": "没认出来"}
+        if lab_sheet.get("sheet") != "lab":
+            raise UserError(
+                "图一（%s）认出来的是「%s」，不是「胶囊检测记录表」。\n\n"
+                "标题要能看到这几个字；把两张图放正（图一检测记录表、图二标识管理记录表）再试。"
+                % (os.path.basename(str(lab_name or lab_path)),
+                   labels.get(lab_sheet.get("sheet") or "", "没认出来"))
+            )
+        if ident_sheet.get("sheet") != "ident":
+            raise UserError(
+                "图二认出来的是「%s」，不是「标识管理记录表」。\n\n"
+                "标题要能看到这几个字；把两张图放正（图一检测记录表、图二标识管理记录表）再试。"
+                % labels.get(ident_sheet.get("sheet") or "", "没认出来")
+            )
+        flavor = str(work.flavor_name or "").strip()
+        if not flavor:
+            raise UserError(
+                "作业单上的香型还空着——CoA 的 DESCRIPTION 与 Odor 印的就是它。"
+                "把作业单香型填上（如 Apple 香 → Apple）再出 CoA。"
+            )
+        trace = {}
+        data = coa_ocr.build(lab_sheet, ident_sheet, flavor=flavor,
+                             diameter=work.particle_size or "", trace=trace)
+        if issue:
+            data["issue"] = issue
+        if lister:
+            data["lister"] = lister
+        if audit:
+            data["audit"] = audit
+        # 编号核对：作业单的编号（基础编号）与图上认到的编号必须同一串
+        product = work.product_id
+        expected = (naming.code_of(product.default_code) or product.default_code
+                    or naming.code_of(work.flavor_code) or "")
+        got_code = str(data.get("product_code") or "")
+        if expected and got_code and not naming.same_code(expected, got_code):
+            raise UserError(
+                "作业单上的编号是「%s」，两张记录表上认到的是「%s」——不是同一批货。\n\n"
+                "批号和指标印在同一张 CoA 上，混了没人看得出来。" % (expected, got_code)
+            )
+        try:
+            doc, vals, missing = coa.fill(TEMPLATE, data)
+        except ValueError as exc:
+            raise UserError("CoA 填不了：%s" % exc) from exc
+        buf = io.BytesIO()
+        doc.save(buf)
+        payload = buf.getvalue()
+        sha = hashlib.sha256(payload).hexdigest()
+
+        file_name = "COA-%s-%s.docx" % (self._safe(vals.get("product_code")),
+                                        self._safe(vals.get("lot")))
+        dirname = os.path.join(odoo_config["data_dir"], "qa_docs", "coa")
+        os.makedirs(dirname, exist_ok=True)
+        path = os.path.join(dirname, file_name)
+        with open(path, "wb") as fh:
+            fh.write(payload)
+
+        rec = self.search([("work_id", "=", work.id)], limit=1) or self
+        vals_rec = {
+            "work_id": work.id,
+            "lab_name": os.path.basename(str(lab_name or lab_path)),
+            "ident_name": os.path.basename(str(ident_name or ident_path)),
+            "flavor": str(vals.get("description") or "").replace(" Capsule", "") or flavor,
+            "product_code": vals.get("product_code"), "lot": vals.get("lot"),
+            "issue": vals.get("issue"),
+            "values": vals, "parts": {"lab": lab_sheet, "ident": ident_sheet},
+            "trace": trace,
+            "missing_text": "、".join(missing) or False,
+            "warn_text": "\n".join(lab_sheet.get("notes") or [] + ident_sheet.get("notes") or []) or False,
+            "file_name": file_name, "file_size": len(payload), "file_sha256": sha,
+            "file_path": path, "state": "done", "run_at": fields.Datetime.now(),
+        }
+        if rec.id:
+            rec.write(vals_rec)
+        else:
+            rec = self.create(vals_rec)
+        rec._store_attachment(payload, file_name)
+        rec._store_artifact(sha)
+        work._apply_coa_conclusion()
+        return {
+            "coa": self._as_result(rec, vals, missing, lab_sheet, ident_sheet, trace, file_name),
+            "work": work,
+        }
+
+    def _as_result(self, rec, vals, missing, lab_sheet, ident_sheet, trace, file_name):
+        return {
+            "id": rec.id, "name": rec.name,
+            "file_name": file_name, "file_size": rec.file_size, "sha256": rec.file_sha256,
+            "product_code": vals.get("product_code"), "lot": vals.get("lot"),
+            "issue": vals.get("issue"), "description": vals.get("description"),
+            "values": vals, "missing": missing,
+            "lab": {"sheet": lab_sheet.get("sheet"), "raw": lab_sheet.get("raw"),
+                    "notes": lab_sheet.get("notes")},
+            "ident": {"sheet": ident_sheet.get("sheet"), "raw": ident_sheet.get("raw"),
+                      "notes": ident_sheet.get("notes")},
+            "trace": trace,
+        }
+
+    def _store_attachment(self, data, file_name):
+        Attachment = self.env["ir.attachment"]
+        att = self.attachment_id or Attachment.search(
+            [("res_model", "=", self._name), ("res_id", "=", self.id)], limit=1
+        )
+        vals = {"name": file_name, "raw": data, "mimetype": MIME_DOCX,
+                "res_model": self._name, "res_id": self.id}
+        if att:
+            att.write(vals)
+        else:
+            att = Attachment.create(vals)
+        self.attachment_id = att.id
+
+    def _store_artifact(self, sha):
+        Artifact = self.env["qa.doc.batch.artifact"]
+        art = Artifact.search(
+            [("work_id", "=", self.work_id.id), ("step_code", "=", "coa"),
+             ("market", "=", "customer")], limit=1,
+        )
+        vals = {"work_id": self.work_id.id, "step_code": "coa", "market": "customer",
+                "file_name": self.file_name, "file_size": self.file_size, "kind": "docx",
+                "path": self.file_path, "file_sha256": sha,
+                "generated_at": fields.Datetime.now()}
+        if art:
+            art.write(vals)
+        else:
+            Artifact.create(vals)
+
+    def export_bytes(self):
+        """按库里存的值重填一份（不依赖磁盘上那份还在不在）。"""
+        self.ensure_one()
+        if not self.values:
+            raise UserError("这份 CoA 库里没存填进去的值，重新跑一次第④步再来下载。")
+        doc, _vals, _missing = coa.fill(TEMPLATE, dict(self.values))
+        buf = io.BytesIO()
+        doc.save(buf)
+        return self.file_name or "COA.docx", buf.getvalue()

@@ -19,6 +19,22 @@
 
 ## 1. 版本历史
 
+### [20.0.1.21.0] — 2026-12-04 — CoA 两处修正（上传覆盖 / 图放反）
+
+- 修：`_save_upload` 的临时文件名用 `Datetime.now()` 拼毫秒，而 Odoo 的 `Datetime.now()` 微秒恒为 0 —— 同一秒里连传两张（CoA 正好一次两张）会落到同一个文件名上，后一张把前一张顶掉，表现为「图一认出来的是标识管理记录表」
+- 改：文件名改用 `uuid4().hex`；上传时记一条日志（字段名 / 原始文件名 / 大小 / sha 前 12 位），以后同类问题一眼能看出来
+- 加：两张记录表放反时自动换回来；真认错时错误信息带上文件名与「这张认出来的是哪张表」
+
+### [20.0.1.20.0] — 2026-12-04 — 第④步 CoA（两张记录表 → 一份英文 CoA）
+
+- 新增 `services/coa_ocr.py`：移植工作台 `coa_ocr.py`（两张记录表按标签找值、模糊对标签、生产日期左右两行找、颜色中英对照、压陷量规格随粒径）
+- 新增 `services/docx_writer/coa.py`：移植工作台 `coa.py`（模板 25 处替换、日期/有效期、规格列一格两用、署名英文名）
+- `base_ocr.py` 增加 `--tokens` CLI 与 `read_tokens_external/read_tokens_any`（CoA 要字块坐标，不是成分表那套行）
+- 新增 `qa.doc.coa` 与 `POST /batches/<id>/coa`（multipart：lab / ident / issue）；前端第④步两个拖图区 + 填 CoA + 下载 + 缺项显示
+- 校验：两图放反、编号与作业单不是同一串（按基础编号）、香型空着，都直接拦
+- 用工作台样例两张记录表跑：与 `HU-72164-2 Certificate of Analyse.docx` **段落 0 差异 / 表格行 0 差异 / 缺字段 []**
+- 用例 85 个 0 failed / 0 error（新增 `tests/test_coa.py` 4 个：字块识别、两图合并与数值换算、填模板逐格、缺项上报）
+
 ### [20.0.1.19.0] — 2026-12-04 — 第⑤步 TDS（客户版 / 海关版）搬进 ERP
 
 - 新增 `services/docx_writer/tds.py`：移植工作台 `tds.py`（读 CoA 的编号/批号/描述/质检/签发日；填标题、LOT NUMBER、表头 Name/PRODUCT number、质检行按项目名对、六段说明里的香型、Product ingredients 组分、页眉 Date）

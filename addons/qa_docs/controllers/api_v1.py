@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import sys
+import uuid
 
 from odoo import fields, http
 from odoo.tools import config as odoo_config
@@ -833,6 +834,7 @@ class QaDocsApi(http.Controller):
             "screens": [self._ser_screen(sc) for sc in work.screen_ids.sorted(lambda r: r.market)],
             "pcts": [self._ser_pct(p) for p in work.pct_ids.sorted(lambda r: r.market)],
             "tds": [self._ser_tds(t) for t in work.tds_ids.sorted(lambda r: r.market)],
+            "coa": self._ser_coa(work.coa_ids[:1]) if work.coa_ids else None,
             "steps": [
                 {
                     "id": st.id,
@@ -1258,6 +1260,100 @@ class QaDocsApi(http.Controller):
         result = work.fill_missing_cas(apply=apply)
         return {"result": result, "work": self._ser_work(work, with_steps=True)}
 
+    # ---- ④ CoA ---------------------------------------------------------- #
+    @staticmethod
+    def _ser_coa(rec, with_values=False):
+        if not rec:
+            return None
+        payload = {
+            "id": rec.id,
+            "name": s(rec.name),
+            "state": rec.state,
+            "state_label": selection(rec, "state"),
+            "lab_name": s(rec.lab_name),
+            "ident_name": s(rec.ident_name),
+            "flavor": s(rec.flavor),
+            "product_code": s(rec.product_code),
+            "lot": s(rec.lot),
+            "issue": s(rec.issue),
+            "missing": [w for w in (rec.missing_text or "").split("、") if w],
+            "warnings": [w for w in (rec.warn_text or "").splitlines() if w.strip()],
+            "run_at": dt(rec.run_at),
+            "operator": m2o(rec.operator_id),
+            "file": {
+                "name": s(rec.file_name),
+                "size": rec.file_size,
+                "sha256": s(rec.file_sha256),
+                "path": s(rec.file_path),
+            }
+            if rec.file_name
+            else None,
+        }
+        if with_values:
+            payload["values"] = rec.values or {}
+            payload["parts"] = rec.parts or {}
+            payload["trace"] = rec.trace or {}
+        return payload
+
+    @http.route(API + "/batches/<int:work_id>/coa", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_coa_run(self, work_id, **kw):
+        """两张记录表（图一/图二）→ 一份英文 CoA。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        lab_path, lab_name = self._save_upload(field_name="lab")
+        try:
+            ident_path, ident_name = self._save_upload(field_name="ident")
+        except Exception:
+            try:
+                os.remove(lab_path)
+            except OSError:
+                pass
+            raise
+        issue = (request.httprequest.form.get("issue") or "").strip() or None
+        try:
+            result = request.env["qa.doc.coa"].run_for_work(
+                work, lab_path, ident_path, interpreter=self._ocr_python(),
+                issue=issue, lab_name=lab_name, ident_name=ident_name,
+            )
+        except ValueError as exc:
+            raise UserError(str(exc)) from exc
+        finally:
+            for path in (lab_path, ident_path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+        rec = work.coa_ids[:1]
+        return {
+            "coa": self._ser_coa(rec, with_values=True),
+            "result": result["coa"],
+            "work": self._ser_work(work, with_steps=True),
+        }
+
+    @http.route(API + "/coa/<int:coa_id>", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def coa_detail(self, coa_id, **kw):
+        rec = request.env["qa.doc.coa"].browse(coa_id).exists()
+        if not rec:
+            raise UserError("这份 CoA 不存在或无权访问。")
+        return self._ser_coa(rec, with_values=True)
+
+    @http.route(API + "/coa/<int:coa_id>/export", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def coa_export(self, coa_id, **kw):
+        rec = request.env["qa.doc.coa"].browse(coa_id).exists()
+        if not rec:
+            raise UserError("这份 CoA 不存在或无权访问。")
+        file_name, data = rec.export_bytes()
+        return {
+            "file_name": file_name,
+            "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "content_base64": base64.b64encode(data).decode("ascii"),
+        }
+
     # ---- ⑤ TDS ---------------------------------------------------------- #
     @staticmethod
     def _ser_tds(rec, with_lines=False):
@@ -1488,11 +1584,14 @@ class QaDocsApi(http.Controller):
         ext = os.path.splitext(name)[1] or (exts[0] if exts else "")
         dirname = os.path.join(odoo_config["data_dir"], "qa_docs", "base_uploads")
         os.makedirs(dirname, exist_ok=True)
-        path = os.path.join(
-            dirname, "%s%s" % (fields.Datetime.now().strftime("%Y%m%d%H%M%S%f"), ext)
-        )
+        # 文件名必须唯一：Odoo 的 Datetime.now() 微秒是 0，同一秒里连传两张会互相覆盖
+        # （CoA 一次要传两张记录表，正好踩中这个坑）
+        path = os.path.join(dirname, "%s%s" % (uuid.uuid4().hex, ext))
         with open(path, "wb") as fh:
             fh.write(data)
+        digest = hashlib.sha256(data).hexdigest()[:12]
+        _logger.info("upload %s: %s -> %s (%d B, sha %s)", field_name,
+                     upload.filename, os.path.basename(path), len(data), digest)
         return path, (upload.filename or os.path.basename(path))
 
     def _ocr_python(self):
@@ -1675,7 +1774,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.19.0",
+            "module_version": "20.0.1.21.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import PageHeader from '../components/PageHeader.vue'
 import BaseMaterialDialog from '../components/BaseMaterialDialog.vue'
 import FileDropZone from '../components/FileDropZone.vue'
-import { api, downloadPctFile, downloadScreenFile, downloadTdsFile } from '../api'
+import { api, downloadCoaFile, downloadPctFile, downloadScreenFile, downloadTdsFile } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,6 +24,11 @@ const pctRunning = ref(false) // ② PCT 正在填
 const pctDetails = ref({}) // PCT 版本 -> 明细（逐行成分）
 const baseDialog = ref(false) // 「色素成分填写」窗口
 const tdsRunning = ref(false)
+const coaRunning = ref(false)
+const coaLabFile = ref(null)
+const coaIdentFile = ref(null)
+const coaIssue = ref('')
+const coa = computed(() => (current.value && current.value.coa) || null)
 const tds = computed(() => (current.value && current.value.tds) || [])
 const formulaDialog = reactive({ visible: false }) // 拖/粘 成分表的入口
 // 新建作业单：默认从「还没开单的批次」认领，手工建批次收成次要入口
@@ -327,6 +332,44 @@ async function confirmImport() {
     ElMessage.error(hintOf(e) || '导入失败')
   } finally {
     importDialog.busy = false
+  }
+}
+
+function onCoaLab(file) {
+  coaLabFile.value = file || null
+}
+
+function onCoaIdent(file) {
+  coaIdentFile.value = file || null
+}
+
+async function runCoa() {
+  if (!current.value) return
+  if (!coaLabFile.value || !coaIdentFile.value) {
+    ElMessage.warning('两张记录表的图都要放上来：图一检测记录表、图二标识管理记录表')
+    return
+  }
+  coaRunning.value = true
+  try {
+    const got = await api.runCoa(current.value.id, coaLabFile.value, coaIdentFile.value, coaIssue.value)
+    current.value = got.work
+    ElMessage.success('CoA 填好了：' + (got.coa && got.coa.file ? got.coa.file.name : ''))
+    coaLabFile.value = null
+    coaIdentFile.value = null
+  } catch (e) {
+    ElMessage.error(hintOf(e) || '这份 CoA 没填成')
+  } finally {
+    coaRunning.value = false
+  }
+}
+
+async function saveCoa() {
+  if (!coa.value) return
+  try {
+    const got = await downloadCoaFile(coa.value.id)
+    ElMessage.success('已下载 ' + got.file_name)
+  } catch (e) {
+    ElMessage.error(e.message || '下载失败')
   }
 }
 
@@ -786,7 +829,7 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
             </div>
           </div>
 
-          <div class="card" v-if="['msds', 'coa'].includes(activeStep)">
+          <div class="card" v-if="activeStep === 'msds'">
             <div class="card-head">
               <h2>{{ stepMap[activeStep] ? stepMap[activeStep].label : activeStep }}</h2>
               <span class="muted">这一步的生成能力还没接过来（MSDS 要 ECHA 的 EC/分类/SCL，CoA 要两张记录表识别，TDS 数据已齐；按 TDS → CoA → MSDS 的顺序补）</span>
@@ -797,6 +840,70 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
                 <div class="muted">结论：{{ stepMap[activeStep] && stepMap[activeStep].conclusion ? stepMap[activeStep].conclusion : '未填结论' }}</div>
                 <div class="muted">产物：{{ stepMap[activeStep] ? stepMap[activeStep].artifacts.length : 0 }} 个（在下方「产物」里看）</div>
                 <div class="muted" style="margin-top: 6px">这一步先用右下「完成本步 / 跳过」记状态，能力补齐后按钮会出现在这里。</div>
+              </div>
+            </div>
+          </div>
+          <div class="card" v-if="activeStep === 'coa'">
+            <div class="card-head">
+              <h2>④ CoA（分析证书）</h2>
+              <span class="muted">两张记录表 → 一份英文 CoA；图二管身份/包装/日期，图一管压力值、粒径、粒重等指标</span>
+            </div>
+            <div class="card-body">
+              <div class="coa-drop-row">
+                <div class="coa-drop-col">
+                  <div class="muted" style="font-size: 12px; margin-bottom: 4px">图一 · 胶囊检测记录表</div>
+                  <FileDropZone
+                    accept=".png,.jpg,.jpeg,.bmp,.webp"
+                    :disabled="coaRunning"
+                    hint="把检测记录表的照片拖到这里"
+                    sub="压力值 / 粒径 / 10粒平均 / 压陷量 / 粒形 / 颜色"
+                    @file="onCoaLab"
+                    @invalid="() => ElMessage.error('图一要图片（png / jpg / bmp / webp）')"
+                  />
+                  <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaLabFile">{{ coaLabFile.name }}</div>
+                </div>
+                <div class="coa-drop-col">
+                  <div class="muted" style="font-size: 12px; margin-bottom: 4px">图二 · 标识管理记录表</div>
+                  <FileDropZone
+                    accept=".png,.jpg,.jpeg,.bmp,.webp"
+                    :disabled="coaRunning"
+                    hint="把标识管理记录表的照片拖到这里"
+                    sub="产品编号 / 生产批次 / 生产日期 / 包装规格 / 保质期"
+                    @file="onCoaIdent"
+                    @invalid="() => ElMessage.error('图二要图片（png / jpg / bmp / webp）')"
+                  />
+                  <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaIdentFile">{{ coaIdentFile.name }}</div>
+                </div>
+              </div>
+              <div class="coa-actions">
+                <span class="muted" style="font-size: 12px">签发日期（选填，不填就印今天）</span>
+                <el-date-picker v-model="coaIssue" type="date" value-format="YYYY-MM-DD" placeholder="选日期" size="small" style="width: 150px" />
+                <div class="spacer" />
+                <el-button size="small" type="primary" :loading="coaRunning" @click="runCoa">填这份 CoA</el-button>
+              </div>
+              <div v-if="coaRunning" class="muted" style="margin-top: 8px">正在认两张记录表（PP-OCR）、填 CoA…</div>
+              <div v-if="!coa" class="screen-empty" style="margin-top: 8px">
+                <div>还没出过 CoA。</div>
+                <div class="muted">两张记录表都拖进来，点「填这份 CoA」；编号会跟作业单核对，对不上会拦下。</div>
+              </div>
+              <div v-else class="screen-block" style="margin-top: 10px">
+                <div class="screen-head">
+                  <div>
+                    <strong>{{ coa.file ? coa.file.name : 'CoA' }}</strong>
+                    <span class="muted mono">{{ coa.product_code }} · {{ coa.lot }}</span>
+                  </div>
+                  <div class="screen-btns">
+                    <el-button size="small" :disabled="!coa.file" @click="saveCoa">下载 docx</el-button>
+                  </div>
+                </div>
+                <div class="chips">
+                  <span class="chip ok">填了 {{ Object.keys(coa.values || {}).length || 0 }} 格</span>
+                  <span class="chip">Issue {{ coa.issue || '—' }}</span>
+                  <span class="muted fname">{{ coa.lab_name || '' }} / {{ coa.ident_name || '' }}</span>
+                </div>
+                <div class="hint" v-if="coa.missing && coa.missing.length">没认到：{{ coa.missing.join('、') }}</div>
+                <div class="hint" v-for="w in coa.warnings" :key="w">{{ w }}</div>
+                <div class="screen-foot"><div class="spacer" /><span class="muted">{{ coa.run_at || '' }}</span></div>
               </div>
             </div>
           </div>
@@ -1130,4 +1237,8 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 .flow-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .flow-bar-right { display: flex; align-items: center; gap: 10px; }
 .flow-nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 0 4px; }
+.coa-drop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.coa-drop-col { min-width: 0; }
+.coa-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+@media (max-width: 1100px) { .coa-drop-row { grid-template-columns: 1fr; } }
 </style>

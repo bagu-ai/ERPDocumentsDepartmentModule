@@ -146,6 +146,16 @@
 - `artifacts[]`：全部产物 `id / step_code / market / market_label / file_name / file_size / kind / kind_label / path / file_sha256 / generated_at`
 不存在或无权访问 → 422 `{"error":{"code":"rejected","message":"批次作业单不存在或无权访问。"}}`。
 
+### POST /batches/&lt;id&gt;/coa（multipart/form-data）
+表单字段：`lab` = 图一「胶囊检测记录表」图片、`ident` = 图二「标识管理记录表」图片；可选 `issue`（签发日期，不填印今天）。
+识别：PP-OCR 取字块（`base_ocr.read_tokens_any`，Odoo venv 没装 rapidocr 时走 `qa_docs.ocr_python` 指定的外部解释器）→ `coa_ocr.read_tokens` 按标签找值 → `coa_ocr.build` 合并（香型/粒径取作业单）→ `coa.fill` 填 `static/docx/coa.docx`。
+校验：两张图放反（标题认不出）→ 422；作业单编号与图上编号不同一串（按基础编号）→ 422「不是同一批货」；香型空着 → 422。
+产出：`data/qa_docs/coa/COA-<编号>-<批号>.docx`（客户版式英文单，一张作业单只留最近一份），进附件 + 登记产物（`step_code=coa, market=customer`）。
+返回：`{"coa": {…, values, parts, trace, missing}, "result": {…}, "work": {…}}`。
+
+### GET /coa/&lt;id&gt;、GET /coa/&lt;id&gt;/export
+详情（含填进去的 `values`、两图识别结果 `parts`、每个值来源 `trace`）与重新生成下载。
+
 ### POST /batches/&lt;id&gt;/tds（multipart/form-data）
 表单字段 `file` = 一份 CoA 的 `.docx`（④出的那份或客户给的那份都行）。
 读 CoA：PRODUCT CODE / LOT NUMBER / DESCRIPTION、质检表（项目/规格/实测 三列都有字的行）、Issue Date；编号与作业单对不上 → 422「不是同一批货」，香型空着 → 422。
@@ -351,6 +361,8 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.21.0 | 2026-12-04 | CoA 修两处：`_save_upload` 文件名改用 uuid（Odoo 的 `Datetime.now()` 微秒恒为 0，同一秒连传两张会互相覆盖——图一被图二顶掉）；两张记录表放反时自动换回来，认错时错误信息带上文件名与「认出来的是哪张」 |
+| 20.0.1.20.0 | 2026-12-04 | 第④步 CoA 落地：`services/coa_ocr.py`（记录表按标签找值）+ `services/docx_writer/coa.py`（填 25 处）+ `qa.doc.coa` + 3 个端点；用样例两张记录表跑出与工作台 `HU-72164-2 Certificate of Analyse.docx` 逐格 0 差异 |
 | 20.0.1.19.0 | 2026-12-04 | 第⑤步 TDS 落地：`services/docx_writer/tds.py`（移植工作台 tds.py：标题/批号/表头/12 行质检/香型段/组分/页眉日期）+ `qa.doc.tds` + 3 个端点；与工作台真产物逐行比对 0 差异（只多页眉 `Code：…` 那行） |
 | 20.0.1.18.0 | 2026-12-04 | 新增全屏「作业流程」界面（`/qa/docs/batches/<id>/flow`：左五步、右当前步、上一步/下一步）与 `POST /batches/<id>/conclude` 定论（五步走完才允许收口）；新建/认领后直接进流程界面 |
 | 20.0.1.17.0 | 2026-12-04 | 新增 `GET /pending-batches`（还没开单的胶囊批次）与 `POST /batches` 的 `batch_id` 认领开单；前端「新建作业单」默认改成从批次列表点选，手工建批次收成次要页签 |

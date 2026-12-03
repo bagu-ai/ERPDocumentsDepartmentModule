@@ -230,6 +230,41 @@ def engine_available() -> bool:
         return False
 
 
+def read_tokens_external(path, interpreter):
+    """用外部解释器只拿「一块块字」（坐标+文本），给 CoA 记录表识别用。"""
+    import subprocess
+
+    import os
+
+    cmd = [str(interpreter), str(__file__), "--tokens", str(path)]
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    proc = subprocess.run(cmd, capture_output=True, timeout=180, env=env)
+    raw = (proc.stdout or b"").decode("utf-8", "replace").strip()
+    if not raw:
+        err = (proc.stderr or b"").decode("utf-8", "replace").strip()
+        raise ValueError("识别进程没输出（退出码 %s）：%s" % (proc.returncode, err[-400:] or "无"))
+    try:
+        got = json.loads(raw.splitlines()[-1])
+    except ValueError as exc:
+        raise ValueError("识别进程输出不是 JSON：%s" % raw[:300]) from exc
+    if not got.get("ok"):
+        raise ValueError(got.get("error") or "识别失败")
+    return got["data"]
+
+
+def read_tokens_any(path, interpreter=None):
+    """拿一张图的所有字块：能就地跑就就地跑，不行换装了 rapidocr 的解释器。"""
+    if engine_available():
+        return tokens_of(path)
+    if not interpreter:
+        raise ValueError(
+            "这台 Odoo 的 Python 里没装 rapidocr_onnxruntime，也没配置外部识别解释器。"
+            "在「系统参数」里把 qa_docs.ocr_python 指到一个装了 rapidocr 的 python.exe。"
+        )
+    return read_tokens_external(path, interpreter)
+
+
 def read_base_external(path, interpreter):
     """用外部解释器跑本文件（CLI）拿结果——Odoo 的 venv 里没装 rapidocr 时走这条。"""
     import subprocess
@@ -413,8 +448,14 @@ def main(argv=None):
 
     if not argv:
         return emit({"ok": False, "error": "缺少图片路径"}, 2)
+    tokens_only = False
+    if argv[0] == "--tokens":
+        tokens_only = True
+        argv = argv[1:]
+        if not argv:
+            return emit({"ok": False, "error": "缺少图片路径"}, 2)
     try:
-        got = read_base(argv[0])
+        got = tokens_of(argv[0]) if tokens_only else read_base(argv[0])
     except Exception as exc:                                     # noqa: BLE001
         return emit({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)}, 1)
     return emit({"ok": True, "data": got}, 0)

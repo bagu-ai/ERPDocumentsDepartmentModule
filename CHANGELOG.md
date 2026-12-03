@@ -21,7 +21,7 @@
 
 ### [20.0.1.5.0] — 2026-12-03 — 前端补全：资料部页面全量可用
 
-- **视图 39 个**（14 list / 12 form / 14 search）：新增 `qa.doc.template`、`qa.doc.rule`、`qa.doc.projection`、`qa.doc.rule.run`、`qa.doc.banlist.line`、`qa.doc.source.slice` 的表单；14 个模型全部具备列表 + 搜索（分组/过滤）
+- **视图 39 个**（14 list / 11 form / 14 search）：新增 `qa.doc.template`、`qa.doc.rule`、`qa.doc.projection`、`qa.doc.rule.run` 的表单；14 个模型全部具备列表 + 搜索（分组/过滤）。`qa.doc.banlist.line`、`qa.doc.source.slice` 目前只有列表（在父表单内联维护），未做独立表单
 - **菜单 14 项**：新增 禁用清单行、来源切片、规则执行、模板版本
 - **动作 14 个** `act_window`
 - **契约**：新增 `docs/contracts/events.md`（6 个事件的 payload 目录、投递与幂等机制、资料部订阅口径）与 `docs/contracts/ownership.md`（责任矩阵、前端口径 = Odoo 原生视图、不用 SPA）

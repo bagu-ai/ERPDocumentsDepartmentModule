@@ -14,3 +14,4 @@ from . import test_conclude
 from . import test_tds
 from . import test_coa
 from . import test_toxlib
+from . import test_hazard

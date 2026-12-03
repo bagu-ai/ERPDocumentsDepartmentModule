@@ -7,7 +7,7 @@
 品管资料：把来源文件变成**事实**，事实经**规则/模板/投影**生成**文档**，支持判定、签发、重发、作废与回查。
 负责人：资料部。只维护 `qa_doc_*` 表；依赖 `qa_base`、`platform_core`，**不得依赖** `qa_flavor` / `qa_capsule`。
 
-- 版本：20.0.1.23.0（`__manifest__.py`）
+- 版本：20.0.1.24.0（`__manifest__.py`）
 - 依赖：`qa_base`；Python 依赖 `python-docx`（`import docx`，缺了模块装不上）
 - 识别依赖：PP-OCR（`rapidocr_onnxruntime`）**不装在 Odoo 的 venv 里**——跑不起来时自动找一个装了它的解释器（本机 `D:\python\python3.13.12\python.exe`，与工作台打包内置同一套），选中的写进系统参数 `qa_docs.ocr_python`
 - 数据：`data/qa_doc_field_data.xml`（136 个字段注册）、`data/qa_doc_pct_data.xml`（PCT 两份版式登记）、`security/`（资料组权限）
@@ -45,6 +45,7 @@
 - 配方：客户版/海关版分别成行，成品% 与香精内% 都落库。
 - 第①步成分核对：库里的配方成分 × 启用禁用清单逐行判，出 xlsx 并登记产物；缺 CAS 的行会标出来（只按名字比对，不等于已排除风险）。
 - 添加剂名录：YQ 52/53—2015 附录 A 入 `qa.doc.additive`（981 条），`cas_for()` 按别名查 CAS、`suggest()` 给候选；接口 `POST /batches/<id>/formula/fill-cas` 补配方行缺的 CAS。解析 `scripts/parse_yq_additives.py`、导入 `scripts/import_additives.py`。
+- ③ MSDS 判定：`services/hazard.py`（工作台 hazard.py 原样搬入，37,007 B）——`classify(comps)` 出第 2 部分（verdicts / H 码 / 象形图 / 信号词 / P 码 / notes）。
 - ③ MSDS 数据口径（用户 2026-12-04）：**先查 ECHA 卷宗，缺的用毒理库补，四份（客户/海关 × 中/英）同一套规则**；`services/echa.py` 的 `toxicity()` 已移植卷宗第 11/12 部分，`services/toxlib.py` 是合并规则。
 - ③ MSDS（**数据源已备、生成尚未接**）：`services/echa.py` 查 ECHA（EC 号/分类/SCL/M 因子）、`data-samples/组分毒性库.csv`（62 条 CAS 的经口/经皮/吸入/鱼/甲壳/藻）、`static/docx/msds/` 四份版式（客户/海关 × 中/英）+ GHS 象形图；`scripts/check_echa.py` 可自检连通性。
 - 第④步 CoA：`services/coa_ocr.py` + `services/docx_writer/coa.py` + `qa.doc.coa` + `POST /batches/<id>/coa`（两张记录表图 → 一份英文 CoA）；④ 那一栏是两个拖图区 + 签发日期 + 下载。
@@ -78,7 +79,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（91 个用例，最近一次 0 failed / 0 error，2026-12-04）
+# 只跑资料部测试（95 个用例，最近一次 0 failed / 0 error，2026-12-04）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init

@@ -12,3 +12,4 @@ from . import qa_doc_screen
 from . import qa_doc_pct
 from . import qa_doc_base
 from . import qa_doc_additive
+from . import qa_doc_tds

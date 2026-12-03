@@ -146,6 +146,16 @@
 - `artifacts[]`：全部产物 `id / step_code / market / market_label / file_name / file_size / kind / kind_label / path / file_sha256 / generated_at`
 不存在或无权访问 → 422 `{"error":{"code":"rejected","message":"批次作业单不存在或无权访问。"}}`。
 
+### POST /batches/&lt;id&gt;/tds（multipart/form-data）
+表单字段 `file` = 一份 CoA 的 `.docx`（④出的那份或客户给的那份都行）。
+读 CoA：PRODUCT CODE / LOT NUMBER / DESCRIPTION、质检表（项目/规格/实测 三列都有字的行）、Issue Date；编号与作业单对不上 → 422「不是同一批货」，香型空着 → 422。
+组分 = 第②步基础料（没填就用模板那几行）+ 这一版配方，写「approx.xxx%」，合计必须接近 100%。
+产出：`data/qa_docs/tds/TDS-<编号>-<生产日期>-<批次>-KH|HG[-报关资料].docx`，页眉 `Code：…` 由 `naming.stamp(doc, "TDS", …)` 加在页眉表下面一行；进附件 + 登记产物（`step_code=tds`）。
+返回：`{"tds": […], "result": {coa, flavor, product_code, lot, issue, variants[]}, "work": {…}}`。
+
+### GET /tds/&lt;id&gt;、GET /tds/&lt;id&gt;/export
+详情（含 `components` 与 `qc`）与重新生成下载（`{file_name,size,sha256,content_base64}`）。
+
 ### POST /batches/&lt;id&gt;/conclude
 定论：**五步全部完成或跳过**才允许收口。少哪几步 → 422「还有 N 步没做完，不能定论：① …」；成功后作业单状态按步骤推导（全 done/skip → `done`）。返回 `{result:{state, steps, artifacts}, work:{…}}`。
 
@@ -341,6 +351,7 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.19.0 | 2026-12-04 | 第⑤步 TDS 落地：`services/docx_writer/tds.py`（移植工作台 tds.py：标题/批号/表头/12 行质检/香型段/组分/页眉日期）+ `qa.doc.tds` + 3 个端点；与工作台真产物逐行比对 0 差异（只多页眉 `Code：…` 那行） |
 | 20.0.1.18.0 | 2026-12-04 | 新增全屏「作业流程」界面（`/qa/docs/batches/<id>/flow`：左五步、右当前步、上一步/下一步）与 `POST /batches/<id>/conclude` 定论（五步走完才允许收口）；新建/认领后直接进流程界面 |
 | 20.0.1.17.0 | 2026-12-04 | 新增 `GET /pending-batches`（还没开单的胶囊批次）与 `POST /batches` 的 `batch_id` 认领开单；前端「新建作业单」默认改成从批次列表点选，手工建批次收成次要页签 |
 | 20.0.1.16.0 | 2026-12-04 | 产品只填一串编号（如 `HU-72260-2B`）时，产品名与编号都用这串；**带 A/B/C… 后缀的按基础编号 `HU-72260-2` 认同一套成分**：成分表导入按基础编号配块，`_ensure_formulas()` 在本产品没配方时向兄弟产品借（借来的不回填作业单字段） |

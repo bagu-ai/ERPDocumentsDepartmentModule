@@ -832,6 +832,7 @@ class QaDocsApi(http.Controller):
             "artifact_count": work.artifact_count,
             "screens": [self._ser_screen(sc) for sc in work.screen_ids.sorted(lambda r: r.market)],
             "pcts": [self._ser_pct(p) for p in work.pct_ids.sorted(lambda r: r.market)],
+            "tds": [self._ser_tds(t) for t in work.tds_ids.sorted(lambda r: r.market)],
             "steps": [
                 {
                     "id": st.id,
@@ -1257,6 +1258,96 @@ class QaDocsApi(http.Controller):
         result = work.fill_missing_cas(apply=apply)
         return {"result": result, "work": self._ser_work(work, with_steps=True)}
 
+    # ---- ⑤ TDS ---------------------------------------------------------- #
+    @staticmethod
+    def _ser_tds(rec, with_lines=False):
+        payload = {
+            "id": rec.id,
+            "name": s(rec.name),
+            "market": rec.market,
+            "market_label": selection(rec, "market"),
+            "state": rec.state,
+            "state_label": selection(rec, "state"),
+            "template": {
+                "id": rec.template_id.id if rec.template_id else None,
+                "name": s(rec.template_id.name),
+                "version": s(rec.template_id.version),
+                "text": s(rec.template_text),
+            },
+            "coa_name": s(rec.coa_name),
+            "flavor": s(rec.flavor),
+            "product_code": s(rec.product_code),
+            "lot": s(rec.lot),
+            "issue": s(rec.issue),
+            "header_date": s(rec.header_date),
+            "qc_rows": rec.qc_rows,
+            "ing_rows": rec.ing_rows,
+            "ing_total": rec.ing_total,
+            "warnings": [w for w in (rec.warn_text or "").splitlines() if w.strip()],
+            "run_at": dt(rec.run_at),
+            "operator": m2o(rec.operator_id),
+            "file": {
+                "name": s(rec.file_name),
+                "size": rec.file_size,
+                "sha256": s(rec.file_sha256),
+                "path": s(rec.file_path),
+            }
+            if rec.file_name
+            else None,
+        }
+        if with_lines:
+            payload["components"] = rec.components or []
+            payload["qc"] = rec.qc or []
+        return payload
+
+    @http.route(API + "/batches/<int:work_id>/tds", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_tds_run(self, work_id, **kw):
+        """上传一份 CoA（docx）→ 客户版 + 海关版两份 TDS。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        path, file_name = self._save_upload(exts=(".docx",))
+        try:
+            if not file_name.lower().endswith(".docx"):
+                raise UserError("TDS 要的是一份 CoA 的 .docx（.doc 请先另存为 .docx）。")
+            result = request.env["qa.doc.tds"].run_for_work(work, path, coa_name=file_name)
+        except ValueError as exc:
+            raise UserError(str(exc)) from exc
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        recs = request.env["qa.doc.tds"].search([("work_id", "=", work.id)], order="market")
+        return {
+            "tds": [self._ser_tds(t, with_lines=True) for t in recs],
+            "result": result,
+            "work": self._ser_work(work, with_steps=True),
+        }
+
+    @http.route(API + "/tds/<int:tds_id>", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def tds_detail(self, tds_id, **kw):
+        rec = request.env["qa.doc.tds"].browse(tds_id).exists()
+        if not rec:
+            raise UserError("这份 TDS 不存在或无权访问。")
+        return self._ser_tds(rec, with_lines=True)
+
+    @http.route(API + "/tds/<int:tds_id>/export", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def tds_export(self, tds_id, **kw):
+        rec = request.env["qa.doc.tds"].browse(tds_id).exists()
+        if not rec:
+            raise UserError("这份 TDS 不存在或无权访问。")
+        file_name, data = rec.export_bytes()
+        return {
+            "file_name": file_name,
+            "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "content_base64": base64.b64encode(data).decode("ascii"),
+        }
+
     # ---- ② 前置：基础料（色素）成分 ------------------------------------ #
     def _base_template_rows(self, market):
         """模板里那几行基础料 + 合计（页面「照模板」那一栏要显示的东西）。"""
@@ -1584,7 +1675,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.18.0",
+            "module_version": "20.0.1.19.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

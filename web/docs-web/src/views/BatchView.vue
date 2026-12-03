@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import PageHeader from '../components/PageHeader.vue'
 import BaseMaterialDialog from '../components/BaseMaterialDialog.vue'
 import FileDropZone from '../components/FileDropZone.vue'
-import { api, downloadPctFile, downloadScreenFile } from '../api'
+import { api, downloadPctFile, downloadScreenFile, downloadTdsFile } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,6 +23,8 @@ const screening = ref(false)
 const pctRunning = ref(false) // ② PCT 正在填
 const pctDetails = ref({}) // PCT 版本 -> 明细（逐行成分）
 const baseDialog = ref(false) // 「色素成分填写」窗口
+const tdsRunning = ref(false)
+const tds = computed(() => (current.value && current.value.tds) || [])
 const formulaDialog = reactive({ visible: false }) // 拖/粘 成分表的入口
 // 新建作业单：默认从「还没开单的批次」认领，手工建批次收成次要入口
 const createMode = ref('pick')
@@ -325,6 +327,30 @@ async function confirmImport() {
     ElMessage.error(hintOf(e) || '导入失败')
   } finally {
     importDialog.busy = false
+  }
+}
+
+async function onCoaFile(file) {
+  if (!file || !current.value) return
+  tdsRunning.value = true
+  try {
+    const got = await api.runTds(current.value.id, file)
+    current.value = got.work
+    const made = (got.tds || []).map((t) => t.market_label + ' ' + t.file.name)
+    ElMessage.success('TDS 填好了：' + made.join('；'))
+  } catch (e) {
+    ElMessage.error(hintOf(e) || '这份 CoA 没填成 TDS')
+  } finally {
+    tdsRunning.value = false
+  }
+}
+
+async function saveTds(rec) {
+  try {
+    const got = await downloadTdsFile(rec.id)
+    ElMessage.success('已下载 ' + got.file_name)
+  } catch (e) {
+    ElMessage.error(e.message || '下载失败')
   }
 }
 
@@ -760,7 +786,7 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
             </div>
           </div>
 
-          <div class="card" v-if="['msds', 'coa', 'tds'].includes(activeStep)">
+          <div class="card" v-if="['msds', 'coa'].includes(activeStep)">
             <div class="card-head">
               <h2>{{ stepMap[activeStep] ? stepMap[activeStep].label : activeStep }}</h2>
               <span class="muted">这一步的生成能力还没接过来（MSDS 要 ECHA 的 EC/分类/SCL，CoA 要两张记录表识别，TDS 数据已齐；按 TDS → CoA → MSDS 的顺序补）</span>
@@ -771,6 +797,46 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
                 <div class="muted">结论：{{ stepMap[activeStep] && stepMap[activeStep].conclusion ? stepMap[activeStep].conclusion : '未填结论' }}</div>
                 <div class="muted">产物：{{ stepMap[activeStep] ? stepMap[activeStep].artifacts.length : 0 }} 个（在下方「产物」里看）</div>
                 <div class="muted" style="margin-top: 6px">这一步先用右下「完成本步 / 跳过」记状态，能力补齐后按钮会出现在这里。</div>
+              </div>
+            </div>
+          </div>
+          <div class="card" v-if="activeStep === 'tds'">
+            <div class="card-head">
+              <h2>⑤ TDS（技术数据表）</h2>
+              <span class="muted">上传一份 CoA（docx）→ 客户版 / 海关版两份；批号与质检取 CoA，组分取基础料 + 配方</span>
+            </div>
+            <div class="card-body">
+              <FileDropZone
+                accept=".docx"
+                :disabled="tdsRunning"
+                hint="把 CoA（.docx）拖到这里，或点这里选文件"
+                sub="就是④出的那份，或客户给的那份；填好后两份 TDS 直接出现在下面"
+                @file="onCoaFile"
+                @invalid="() => ElMessage.error('TDS 要的是 CoA 的 .docx 文件')"
+              />
+              <div v-if="tdsRunning" class="muted" style="margin-top: 8px">正在填 TDS（读 CoA、写质检、换组分）…</div>
+              <div v-if="!tds.length" class="screen-empty" style="margin-top: 8px">
+                <div>还没出过 TDS。</div>
+                <div class="muted">需要一份 CoA：拖进来就行；填的时候会核对编号（CoA 上的编号跟作业单对不上会拦下）。</div>
+              </div>
+              <div v-else class="screen-grid" style="padding: 8px 0 0">
+                <div class="screen-block" v-for="rec in tds" :key="rec.id">
+                  <div class="screen-head">
+                    <div><strong>{{ rec.market_label }}</strong><span class="muted mono">{{ rec.product_code }}</span></div>
+                    <div class="screen-btns">
+                      <el-button size="small" :disabled="!rec.file" @click="saveTds(rec)">下载 docx</el-button>
+                    </div>
+                  </div>
+                  <div class="screen-list">{{ rec.file ? rec.file.name : '还没出文件' }}</div>
+                  <div class="chips">
+                    <span class="chip ok">组分合计 {{ rec.ing_total }}%</span>
+                    <span class="chip">质检 {{ rec.qc_rows }} 行</span>
+                    <span class="chip">组分 {{ rec.ing_rows }} 行</span>
+                    <span class="muted fname">批号 {{ rec.lot || '—' }} · 页眉日期 {{ rec.header_date || '—' }}</span>
+                  </div>
+                  <div class="hint" v-for="w in rec.warnings" :key="w">{{ w }}</div>
+                  <div class="screen-foot"><div class="spacer" /><span class="muted">CoA：{{ rec.coa_name || '—' }} · {{ rec.run_at || '' }}</span></div>
+                </div>
               </div>
             </div>
           </div>

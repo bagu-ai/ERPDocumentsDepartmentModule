@@ -151,6 +151,13 @@ export const api = {
   createBatch: (body) => request('/batches', { method: 'POST', body }),
   pendingBatches: (query) => request('/pending-batches', { query }),
   concludeBatch: (id) => request(`/batches/${id}/conclude`, { method: 'POST', body: {} }),
+  // ⑤ TDS：上传 CoA（docx）→ 两份 TDS
+  runTds: (id, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requestForm(`/batches/${id}/tds`, fd)
+  },
+  tdsExport: (id) => request(`/tds/${id}/export`),
   batchStep: (id, code, body) => request(`/batches/${id}/steps/${code}`, { method: 'POST', body: body || {} }),
   batchArtifact: (id, body) => request(`/batches/${id}/artifacts`, { method: 'POST', body }),
   // ① 成分核对：跑一次、看细表、导出 xlsx
@@ -214,6 +221,23 @@ export async function downloadPctFile(pctId) {
   const a = document.createElement('a')
   a.href = url
   a.download = data.file_name || 'PCT.docx'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+  return data
+}
+
+export async function downloadTdsFile(tdsId) {
+  const data = await api.tdsExport(tdsId)
+  const bin = atob(data.content_base64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = data.file_name || 'TDS.docx'
   document.body.appendChild(a)
   a.click()
   a.remove()

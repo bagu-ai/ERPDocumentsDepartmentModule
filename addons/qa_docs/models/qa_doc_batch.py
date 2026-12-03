@@ -6,6 +6,8 @@ from odoo.exceptions import UserError
 from ..services import formula_sheet
 from ..services.docx_writer import naming
 
+MARKET_LABEL_TDS = {"customer": "客户版", "customs": "海关版"}
+
 # 五步作业序：与资料部现用「成分合规工作台」①→⑤ 一一对应，顺序即作业顺序，不含流程变体。
 STEP_CODES = [
     ("check", "① 成分表与核对"),
@@ -62,6 +64,7 @@ class QaDocBatch(models.Model):
     step_ids = fields.One2many("qa.doc.batch.step", "work_id", string="作业步骤")
     screen_ids = fields.One2many("qa.doc.screen", "work_id", string="成分核对记录")
     pct_ids = fields.One2many("qa.doc.pct", "work_id", string="产品成分分析表")
+    tds_ids = fields.One2many("qa.doc.tds", "work_id", string="技术数据表")
     artifact_ids = fields.One2many("qa.doc.batch.artifact", "work_id", string="产物文件")
     step_done_count = fields.Integer(compute="_compute_progress")
     step_total = fields.Integer(compute="_compute_progress")
@@ -483,6 +486,25 @@ class QaDocBatch(models.Model):
             )
         warns = [w for rec in pcts for w in (rec.warning_text or "").splitlines() if w.strip()]
         step = self.step_ids.filtered(lambda r: r.code == "pct")[:1]
+        if step:
+            vals = {"conclusion": "；".join(parts)}
+            if warns:
+                vals["note"] = "\n".join(warns)
+            step.write(vals)
+
+    def _apply_tds_conclusion(self):
+        """把两版 TDS 的结果压成一行写进第⑤步。"""
+        self.ensure_one()
+        recs = self.env["qa.doc.tds"].search([("work_id", "=", self.id), ("state", "=", "done")])
+        if not recs:
+            return
+        parts = []
+        for rec in recs.sorted(lambda r: r.market):
+            parts.append("%s 质检 %d 行 / 组分 %d 行 / 合计 %g%%"
+                         % (MARKET_LABEL_TDS.get(rec.market, rec.market), rec.qc_rows,
+                            rec.ing_rows, rec.ing_total))
+        warns = [w for rec in recs for w in (rec.warn_text or "").splitlines() if w.strip()]
+        step = self.step_ids.filtered(lambda r: r.code == "tds")[:1]
         if step:
             vals = {"conclusion": "；".join(parts)}
             if warns:

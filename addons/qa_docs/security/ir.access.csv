@@ -33,3 +33,36 @@ access_qa_doc_check_system,qa.doc.check system,qa.doc.check,base.group_system,cr
 access_qa_doc_check_summary_user,qa.doc.check.summary user,qa.doc.check.summary,qa_docs.group_docs_user,read,
 access_qa_doc_check_summary_manager,qa.doc.check.summary manager,qa.doc.check.summary,qa_docs.group_docs_manager,read,
 access_qa_doc_check_summary_system,qa.doc.check.summary system,qa.doc.check.summary,base.group_system,read,
+access_qa_doc_batch_user,qa.doc.batch user,qa.doc.batch,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_batch_manager,qa.doc.batch manager,qa.doc.batch,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_batch_system,qa.doc.batch system,qa.doc.batch,base.group_system,crud,
+access_qa_doc_batch_step_user,qa.doc.batch.step user,qa.doc.batch.step,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_batch_step_manager,qa.doc.batch.step manager,qa.doc.batch.step,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_batch_step_system,qa.doc.batch.step system,qa.doc.batch.step,base.group_system,crud,
+access_qa_doc_batch_artifact_user,qa.doc.batch.artifact user,qa.doc.batch.artifact,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_batch_artifact_manager,qa.doc.batch.artifact manager,qa.doc.batch.artifact,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_batch_artifact_system,qa.doc.batch.artifact system,qa.doc.batch.artifact,base.group_system,crud,
+access_qa_doc_screen_user,qa.doc.screen user,qa.doc.screen,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_screen_manager,qa.doc.screen manager,qa.doc.screen,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_screen_system,qa.doc.screen system,qa.doc.screen,base.group_system,crud,
+access_qa_doc_screen_line_user,qa.doc.screen.line user,qa.doc.screen.line,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_screen_line_manager,qa.doc.screen.line manager,qa.doc.screen.line,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_screen_line_system,qa.doc.screen.line system,qa.doc.screen.line,base.group_system,crud,
+access_qa_doc_pct_user,qa.doc.pct user,qa.doc.pct,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_pct_manager,qa.doc.pct manager,qa.doc.pct,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_pct_system,qa.doc.pct system,qa.doc.pct,base.group_system,crud,
+access_qa_doc_pct_line_user,qa.doc.pct.line user,qa.doc.pct.line,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_pct_line_manager,qa.doc.pct.line manager,qa.doc.pct.line,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_pct_line_system,qa.doc.pct.line system,qa.doc.pct.line,base.group_system,crud,
+access_qa_doc_base_user,qa.doc.base user,qa.doc.base,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_base_manager,qa.doc.base manager,qa.doc.base,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_base_system,qa.doc.base system,qa.doc.base,base.group_system,crud,
+access_qa_doc_base_line_user,qa.doc.base.line user,qa.doc.base.line,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_base_line_manager,qa.doc.base.line manager,qa.doc.base.line,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
+access_qa_doc_base_line_system,qa.doc.base.line system,qa.doc.base.line,base.group_system,crud,
+access_qa_doc_additive_list_user,qa.doc.additive.list user,qa.doc.additive.list,qa_docs.group_docs_user,read,
+access_qa_doc_additive_list_manager,qa.doc.additive.list manager,qa.doc.additive.list,qa_docs.group_docs_manager,crud,
+access_qa_doc_additive_list_system,qa.doc.additive.list system,qa.doc.additive.list,base.group_system,crud,
+access_qa_doc_additive_user,qa.doc.additive user,qa.doc.additive,qa_docs.group_docs_user,read,
+access_qa_doc_additive_manager,qa.doc.additive manager,qa.doc.additive,qa_docs.group_docs_manager,crud,
+access_qa_doc_additive_system,qa.doc.additive system,qa.doc.additive,base.group_system,crud,

@@ -1,0 +1,1483 @@
+# -*- coding: utf-8 -*-
+"""资料部前端接口层：/api/v1/docs/*
+
+约定
+----
+1. 一律 JSON：成功 {"ok": true, "data": ...}；失败 {"ok": false, "error": {"code", "message"}}。
+2. 认证走 Odoo 原生会话：前端先 POST /web/session/authenticate（{db, login, password}）
+   拿 session_id cookie，之后同源带 cookie 调本接口。未登录时 Odoo 自身会 303 到
+   /web/login，前端遇到 303/401 就回登录页。
+3. 权限完全走 ORM（ACL + 记录规则），本层不放行任何越权读取；写操作同样以当前用户身份执行。
+4. 契约文档：docs/contracts/module-api.md。改接口先改契约。
+"""
+import base64
+import functools
+import hashlib
+import json
+import logging
+import os
+import sys
+
+from odoo import fields, http
+from odoo.tools import config as odoo_config
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.http import request
+
+from ..services import base_ocr as ocr_service
+from ..services.docx_writer import pct as pct_service
+
+_logger = logging.getLogger(__name__)
+
+API = "/api/v1/docs"
+PAGE_SIZE_MAX = 200
+
+
+# --------------------------------------------------------------------------- #
+# 基础设施
+# --------------------------------------------------------------------------- #
+def _response(payload, status=200):
+    return request.make_response(
+        json.dumps(payload, ensure_ascii=False, default=str),
+        headers=[("Content-Type", "application/json; charset=utf-8")],
+        status=status,
+    )
+
+
+def ok(data=None, status=200):
+    return _response({"ok": True, "data": data}, status)
+
+
+def err(message, code="bad_request", status=400):
+    return _response({"ok": False, "error": {"code": code, "message": message}}, status)
+
+
+def api(func):
+    """统一异常 → JSON；避免把 Odoo 的 HTML 错误页丢给前端。"""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return ok(func(*args, **kwargs))
+        except AccessError as exc:
+            return err(str(exc) or "无权访问该数据", "access_denied", 403)
+        except ValidationError as exc:
+            return err(str(exc), "validation_error", 422)
+        except UserError as exc:
+            return err(str(exc), "rejected", 422)
+        except ValueError as exc:
+            return err(str(exc), "invalid_argument", 400)
+
+    return wrapper
+
+
+def body():
+    raw = request.httprequest.get_data(cache=False, as_text=True) or ""
+    if not raw.strip():
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        raise UserError("请求体不是合法 JSON。")
+    if not isinstance(data, dict):
+        raise UserError("请求体必须是 JSON 对象。")
+    return data
+
+
+def arg_int(name, default=None, source=None):
+    raw = (source or request.httprequest.args).get(name)
+    if raw in (None, ""):
+        return default
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise UserError("参数 %s 必须是整数。" % name)
+
+
+def paging(size):
+    page = max(1, arg_int("page", 1) or 1)
+    limit = arg_int("page_size", size) or size
+    limit = max(1, min(limit, PAGE_SIZE_MAX))
+    return page, limit, (page - 1) * limit
+
+
+def m2o(rec):
+    if not rec:
+        return None
+    r = rec.sudo()
+    return {"id": r.id, "name": r.display_name}
+
+
+def dt(value):
+    return fields.Datetime.to_string(value) if value else None
+
+
+def d(value):
+    return fields.Date.to_string(value) if value else None
+
+
+def selection(record, field_name):
+    """取 Selection 的中文标签。"""
+    field = record._fields.get(field_name)
+    if not field or not isinstance(field, fields.Selection):
+        return None
+    value = record[field_name]
+    return dict(field.selection).get(value, value) if value else None
+
+
+def s(value):
+    """Char 字段为空时 ORM 返回 False；统一成 None，前端才能显示占位符。"""
+    if value is False or value is None:
+        return None
+    return value
+
+
+def null_reason_pair(record):
+    """缺失原因：'none' 等于有值，按空返回，避免前端把 none 当文案显示。"""
+    value = record.null_reason if "null_reason" in record._fields else None
+    if not value or value == "none":
+        return None, None
+    return value, selection(record, "null_reason")
+
+
+def _user_payload():
+    user = request.env.user
+    can_issue = user.has_group("qa_docs.group_docs_manager") or user.has_group("base.group_system")
+    return {
+        "uid": user.id,
+        "name": user.name,
+        "login": user.login,
+        "is_docs_user": user.has_group("qa_docs.group_docs_user"),
+        "can_issue": can_issue,
+        "is_admin": user.has_group("base.group_system"),
+        "company": m2o(user.company_id),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# 序列化
+# --------------------------------------------------------------------------- #
+def ser_check(check):
+    reason_code, reason_label = null_reason_pair(check)
+    return {
+        "id": check.id,
+        "name": check.name,
+        "object_kind": check.object_kind,
+        "fact": m2o(check.fact_id),
+        "measure_code": s(check.measure_code),
+        "limit_min": check.limit_min,
+        "limit_max": check.limit_max,
+        "limit_text": s(check.limit_text),
+        "measured_num": check.measured_num,
+        "measured_text": s(check.measured_text),
+        "unit": s(check.unit),
+        "result": check.result,
+        "result_label": selection(check, "result"),
+        "null_reason": reason_code,
+        "null_reason_label": reason_label,
+        "reason": s(check.reason),
+        "source_version": s(check.source_version),
+        "limit_checksum": s(check.limit_checksum),
+        "approval_state": check.approval_state,
+        "approval_state_label": selection(check, "approval_state"),
+        "checked_at": dt(check.checked_at),
+    }
+
+
+def ser_document(doc, with_checks=False):
+    checks = doc.check_ids
+    data = {
+        "id": doc.id,
+        "name": s(doc.name),
+        "doc_type": doc.doc_type,
+        "doc_type_label": selection(doc, "doc_type"),
+        "variant": doc.variant,
+        "variant_label": selection(doc, "variant"),
+        "state": doc.state,
+        "state_label": selection(doc, "state"),
+        "revision": doc.revision,
+        "product": m2o(doc.product_id),
+        "batch": m2o(doc.batch_id),
+        "entity_key": s(doc.entity_key),
+        "template": m2o(doc.template_id),
+        "issue_count": doc.issue_count,
+        "first_issued_on": d(doc.first_issued_on),
+        "issued_on": d(doc.issued_on),
+        "expiry": d(doc.expiry),
+        "signer_name": s(doc.signer_name),
+        "signed_at": dt(doc.signed_at),
+        "sign_note": s(doc.sign_note),
+        "verify_state": doc.verify_state,
+        "verify_state_label": selection(doc, "verify_state"),
+        "supersedes": m2o(doc.supersedes_id),
+        "check_total": len(checks),
+        "check_fail": len(checks.filtered(lambda c: c.result == "fail")),
+        "check_pending": len(checks.filtered(lambda c: c.result == "pending")),
+        "note": s(doc.note),
+        "updated": dt(doc.write_date),
+    }
+    if with_checks:
+        data["checks"] = [ser_check(c) for c in checks]
+    return data
+
+
+def ser_summary(row):
+    return {
+        "document_id": row.document_id.id if row.document_id else None,
+        "document_name": row.document_name,
+        "product": m2o(row.product_id),
+        "batch": m2o(row.batch_id),
+        "variant": row.variant,
+        "state": row.state,
+        "total_count": row.total_count,
+        "tested_count": row.tested_count,
+        "pass_count": row.pass_count,
+        "fail_count": row.fail_count,
+        "pending_count": row.pending_count,
+        "na_count": row.na_count,
+        "pending_items": s(row.pending_items),
+        "pending_reasons": s(row.pending_reasons),
+        "summary_text": s(row.summary_text),
+    }
+
+
+def ser_fact(fact):
+    reason_code, reason_label = null_reason_pair(fact)
+    return {
+        "id": fact.id,
+        "fact_no": s(fact.fact_no),
+        "source_fact_no": s(fact.source_fact_no),
+        "entity_type": fact.entity_type,
+        "entity_type_label": selection(fact, "entity_type"),
+        "entity_key": s(fact.entity_key),
+        "field_code": s(fact.field_code),
+        "value_text": s(fact.value_text),
+        "value_num": fact.value_num,
+        "unit": s(fact.unit),
+        "raw_text": s(fact.raw_text),
+        "variant": fact.variant,
+        "variant_label": selection(fact, "variant"),
+        "null_reason": reason_code,
+        "null_reason_label": reason_label,
+        "state": fact.state,
+        "state_label": selection(fact, "state"),
+        "product": m2o(fact.product_id),
+        "batch": m2o(fact.batch_id),
+        "formula": m2o(fact.formula_id),
+        "source": m2o(fact.source_id),
+        "confirmed_by": m2o(fact.confirmed_by),
+        "confirmed_at": dt(fact.confirmed_at),
+        "note": s(fact.note),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# 接口
+# --------------------------------------------------------------------------- #
+class QaDocsApi(http.Controller):
+    # ---- 用户与元数据 ---------------------------------------------------- #
+    @http.route(API + "/me", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def me(self, **kw):
+        return _user_payload()
+
+    @http.route(API + "/meta", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def meta(self, **kw):
+        Doc = request.env["qa.doc.document"]
+        Check = request.env["qa.doc.check"]
+        Fact = request.env["qa.doc.fact"]
+        Field = request.env["qa.doc.field"]
+        return {
+            "doc_type": [{"value": k, "label": v} for k, v in Doc._fields["doc_type"].selection],
+            "variant": [{"value": k, "label": v} for k, v in Doc._fields["variant"].selection],
+            "state": [{"value": k, "label": v} for k, v in Doc._fields["state"].selection],
+            "check_result": [{"value": k, "label": v} for k, v in Check._fields["result"].selection],
+            "fact_state": [{"value": k, "label": v} for k, v in Fact._fields["state"].selection],
+            "entity_type": [{"value": k, "label": v} for k, v in Fact._fields["entity_type"].selection],
+            "null_reason": [{"value": k, "label": v} for k, v in Fact._fields["null_reason"].selection],
+            "data_type": [{"value": k, "label": v} for k, v in Field._fields["data_type"].selection],
+            "products": request.env["product.product"].sudo().search_read([], ["id", "name", "default_code"], limit=500),
+            "batches": request.env["qa.batch"].sudo().search_read([], ["id", "name"], limit=500),
+        }
+
+    # ---- 工作台 ---------------------------------------------------------- #
+    @http.route(API + "/dashboard", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def dashboard(self, **kw):
+        Doc = request.env["qa.doc.document"]
+        Check = request.env["qa.doc.check"]
+        Fact = request.env["qa.doc.fact"]
+        Summary = request.env["qa.doc.check.summary"]
+        Banlist = request.env["qa.doc.banlist"]
+        Line = request.env["qa.doc.banlist.line"]
+        pending_rows = Summary.search([("pending_count", ">", 0)], order="pending_count desc", limit=5)
+        return {
+            "documents": {
+                "total": Doc.search_count([]),
+                "draft": Doc.search_count([("state", "=", "draft")]),
+                "issued": Doc.search_count([("state", "=", "issued")]),
+                "void": Doc.search_count([("state", "=", "void")]),
+            },
+            "checks": {
+                "total": Check.search_count([]),
+                "pending": Check.search_count([("result", "=", "pending")]),
+                "fail": Check.search_count([("result", "=", "fail")]),
+            },
+            "facts": {
+                "total": Fact.search_count([]),
+                "pending": Fact.search_count([("state", "=", "pending")]),
+                "confirmed": Fact.search_count([("state", "=", "confirmed")]),
+            },
+            "banlists": {
+                "versions": Banlist.search_count([("active", "=", True)]),
+                "lines": Line.search_count([("active", "=", True)]),
+            },
+            "pending_documents": [ser_summary(r) for r in pending_rows],
+            "recent_documents": [ser_document(r) for r in Doc.search([], order="id desc", limit=5)],
+        }
+
+    # ---- 文档 ------------------------------------------------------------ #
+    @http.route(API + "/documents", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def documents(self, **kw):
+        Doc = request.env["qa.doc.document"]
+        args = request.httprequest.args
+        domain = []
+        for key in ("state", "doc_type", "variant"):
+            value = args.get(key)
+            if value:
+                domain.append((key, "=", value))
+        for key in ("product_id", "batch_id"):
+            value = arg_int(key, source=args)
+            if value:
+                domain.append((key, "=", value))
+        q = (args.get("q") or "").strip()
+        if q:
+            domain += ["|", "|", ("name", "ilike", q), ("entity_key", "ilike", q), ("signer_name", "ilike", q)]
+        page, limit, offset = paging(20)
+        total = Doc.search_count(domain)
+        records = Doc.search(domain, order="id desc", limit=limit, offset=offset)
+        return {"total": total, "page": page, "page_size": limit, "items": [ser_document(r) for r in records]}
+
+    @http.route(API + "/documents/<int:doc_id>", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def document_detail(self, doc_id, **kw):
+        Doc = request.env["qa.doc.document"]
+        doc = Doc.browse(doc_id).exists()
+        if not doc:
+            raise UserError("文档不存在或已删除。")
+        chain = Doc.search(
+            [
+                ("product_id", "=", doc.product_id.id),
+                ("batch_id", "=", doc.batch_id.id),
+                ("doc_type", "=", doc.doc_type),
+                ("variant", "=", doc.variant),
+            ],
+            order="revision desc",
+        )
+        summary = request.env["qa.doc.check.summary"].search([("document_id", "=", doc.id)], limit=1)
+        data = ser_document(doc, with_checks=True)
+        data["summary"] = ser_summary(summary) if summary else None
+        data["chain"] = [
+            {"id": r.id, "name": r.name, "revision": r.revision, "state": r.state, "signed_at": dt(r.signed_at)}
+            for r in chain
+        ]
+        data["runs"] = [
+            {
+                "id": run.id,
+                "rule_version": run.rule_version,
+                "run_at": dt(run.run_at),
+                "output_text": run.output_text,
+                "inputs": run.inputs,
+            }
+            for run in doc.run_ids
+        ]
+        return data
+
+    @http.route(API + "/documents/<int:doc_id>/issue", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def document_issue(self, doc_id, **kw):
+        doc = request.env["qa.doc.document"].browse(doc_id).exists()
+        if not doc:
+            raise UserError("文档不存在或已删除。")
+        payload = body()
+        vals = {}
+        if payload.get("signer_id"):
+            vals["signer_id"] = int(payload["signer_id"])
+        if payload.get("signer_name"):
+            vals["signer_name"] = payload["signer_name"]
+        if payload.get("sign_note"):
+            vals["sign_note"] = payload["sign_note"]
+        if payload.get("issued_on"):
+            vals["issued_on"] = fields.Date.to_date(payload["issued_on"])
+        if vals:
+            doc.write(vals)
+        doc.action_issue()
+        return ser_document(doc)
+
+    @http.route(API + "/documents/<int:doc_id>/reissue", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def document_reissue(self, doc_id, **kw):
+        doc = request.env["qa.doc.document"].browse(doc_id).exists()
+        if not doc:
+            raise UserError("文档不存在或已删除。")
+        action = doc.action_reissue()
+        new = request.env["qa.doc.document"].browse(action["res_id"])
+        return {"new_document": ser_document(new), "source_document": ser_document(doc)}
+
+    @http.route(API + "/documents/<int:doc_id>/void", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def document_void(self, doc_id, **kw):
+        doc = request.env["qa.doc.document"].browse(doc_id).exists()
+        if not doc:
+            raise UserError("文档不存在或已删除。")
+        doc.action_void(body().get("reason"))
+        return ser_document(doc)
+
+    # ---- 待核汇总 -------------------------------------------------------- #
+    @http.route(API + "/check-summary", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def check_summary(self, **kw):
+        Summary = request.env["qa.doc.check.summary"]
+        domain = []
+        if request.httprequest.args.get("only_pending") in ("1", "true", "yes"):
+            domain.append(("pending_count", ">", 0))
+        page, limit, offset = paging(50)
+        total = Summary.search_count(domain)
+        rows = Summary.search(domain, order="pending_count desc, document_id desc", limit=limit, offset=offset)
+        return {"total": total, "page": page, "page_size": limit, "items": [ser_summary(r) for r in rows]}
+
+    # ---- 字段注册 -------------------------------------------------------- #
+    @http.route(API + "/fields", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def fields_registry(self, **kw):
+        Field = request.env["qa.doc.field"]
+        args = request.httprequest.args
+        domain = [("active", "=", True)]
+        if args.get("entity_scope"):
+            domain.append(("entity_scope", "=", args["entity_scope"]))
+        if args.get("state"):
+            domain.append(("state", "=", args["state"]))
+        q = (args.get("q") or "").strip()
+        if q:
+            domain += ["|", "|", ("code", "ilike", q), ("name", "ilike", q), ("owner", "ilike", q)]
+        page, limit, offset = paging(200)
+        total = Field.search_count(domain)
+        rows = Field.search(domain, order="sequence, code", limit=limit, offset=offset)
+        return {
+            "total": total,
+            "page": page,
+            "page_size": limit,
+            "items": [
+                {
+                    "id": r.id,
+                    "code": s(r.code),
+                    "name": s(r.name),
+                    "data_type": r.data_type,
+                    "data_type_label": selection(r, "data_type"),
+                    "unit": s(r.unit),
+                    "enum_values": s(r.enum_values),
+                    "entity_scope": r.entity_scope,
+                    "required": r.required,
+                    "owner": s(r.owner),
+                    "state": r.state,
+                    "effective_version": s(r.effective_version),
+                    "source_ref": s(r.source_ref),
+                    "note": s(r.note),
+                }
+                for r in rows
+            ],
+        }
+
+    # ---- 事实 ------------------------------------------------------------ #
+    @http.route(API + "/facts", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def facts(self, **kw):
+        Fact = request.env["qa.doc.fact"]
+        args = request.httprequest.args
+        domain = []
+        for key in ("entity_type", "entity_key", "field_code", "state", "variant", "null_reason"):
+            value = args.get(key)
+            if value:
+                domain.append((key, "=", value))
+        for key in ("product_id", "batch_id", "formula_id", "source_id"):
+            value = arg_int(key, source=args)
+            if value:
+                domain.append((key, "=", value))
+        q = (args.get("q") or "").strip()
+        if q:
+            domain += ["|", "|", "|", ("fact_no", "ilike", q), ("field_code", "ilike", q), ("raw_text", "ilike", q), ("entity_key", "ilike", q)]
+        page, limit, offset = paging(50)
+        total = Fact.search_count(domain)
+        rows = Fact.search(domain, order="id desc", limit=limit, offset=offset)
+        return {"total": total, "page": page, "page_size": limit, "items": [ser_fact(r) for r in rows]}
+
+    @http.route(API + "/facts", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def fact_create(self, **kw):
+        payload = body()
+        missing = [k for k in ("entity_type", "entity_key", "field_code") if not payload.get(k)]
+        if missing:
+            raise UserError("缺少必填项：%s" % ", ".join(missing))
+        Field = request.env["qa.doc.field"]
+        field = Field.search([("code", "=", payload["field_code"]), ("active", "=", True)], limit=1)
+        if not field:
+            raise UserError("字段编码 %s 未在字段注册表中登记。" % payload["field_code"])
+        vals = {
+            "entity_type": payload["entity_type"],
+            "entity_key": payload["entity_key"],
+            "field_code": payload["field_code"],
+            "variant": payload.get("variant") or "none",
+            "unit": payload.get("unit") or field.unit or False,
+            "raw_text": payload.get("raw_text") or False,
+            "note": payload.get("note") or False,
+            "null_reason": payload.get("null_reason") or "none",
+            "state": payload.get("state") or "pending",
+            "source_fact_no": payload.get("source_fact_no") or False,
+        }
+        if vals["state"] == "confirmed":
+            vals["confirmed_by"] = request.env.uid
+            vals["confirmed_at"] = fields.Datetime.now()
+        if field.data_type in ("number", "integer"):
+            if payload.get("value_num") in (None, ""):
+                if vals["null_reason"] == "none":
+                    raise UserError("数值型字段必须填数值，或选择缺失原因。")
+            else:
+                vals["value_num"] = float(payload["value_num"])
+        else:
+            vals["value_text"] = payload.get("value_text") or ""
+        for key in ("product_id", "batch_id", "formula_id", "source_id"):
+            if payload.get(key):
+                vals[key] = int(payload[key])
+        fact = request.env["qa.doc.fact"].create(vals)
+        return ser_fact(fact)
+
+    @http.route(API + "/facts/<int:fact_id>/void", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def fact_void(self, fact_id, **kw):
+        fact = request.env["qa.doc.fact"].browse(fact_id).exists()
+        if not fact:
+            raise UserError("事实不存在或已删除。")
+        fact.write({"state": "void", "note": body().get("reason") or fact.note})
+        return ser_fact(fact)
+
+    # ---- 禁用清单 -------------------------------------------------------- #
+    @http.route(API + "/banlists", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def banlists(self, **kw):
+        Line = request.env["qa.doc.banlist.line"]
+        rows = request.env["qa.doc.banlist"].search([("active", "=", True)], order="list_code, version_label desc")
+        return {
+            "total": len(rows),
+            "items": [
+                {
+                    "id": r.id,
+                    "name": s(r.name),
+                    "list_code": s(r.list_code),
+                    "version_label": s(r.version_label),
+                    "effective_from": d(r.effective_from),
+                    "file_sha256": s(r.file_sha256),
+                    "state": r.state,
+                    "state_label": selection(r, "state"),
+                    "line_count": r.line_count,
+                    "name_count": Line.search_count([("banlist_id", "=", r.id), ("name_cn", "!=", False)]),
+                    "cas_count": Line.search_count([("banlist_id", "=", r.id), ("cas_no", "!=", False)]),
+                    "source": m2o(r.source_id),
+                    "note": s(r.note),
+                }
+                for r in rows
+            ],
+        }
+
+    @http.route(API + "/banlists/<int:banlist_id>/lines", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def banlist_lines(self, banlist_id, **kw):
+        Line = request.env["qa.doc.banlist.line"]
+        args = request.httprequest.args
+        domain = [("banlist_id", "=", banlist_id)]
+        q = (args.get("q") or "").strip()
+        if q:
+            domain += ["|", "|", ("cas_no", "ilike", q), ("name_cn", "ilike", q), ("name_en", "ilike", q)]
+        if args.get("match_type"):
+            domain.append(("match_type", "=", args["match_type"]))
+        if args.get("has_name") in ("1", "true", "True"):
+            domain.append(("name_cn", "!=", False))
+        page, limit, offset = paging(50)
+        total = Line.search_count(domain)
+        rows = Line.search(domain, order="seq", limit=limit, offset=offset)
+        return {
+            "total": total,
+            "page": page,
+            "page_size": limit,
+            "items": [
+                {
+                    "id": r.id,
+                    "seq": r.seq,
+                    "cas_no": s(r.cas_no),
+                    "cas_raw": s(r.cas_raw),
+                    "name_cn": s(r.name_cn),
+                    "name_en": s(r.name_en),
+                    "reason": s(r.reason),
+                    "match_type": s(r.match_type),
+                    "source_row": s(r.source_row),
+                }
+                for r in rows
+            ],
+        }
+
+    # ---- 配方成分与合规核对 ---------------------------------------------- #
+    def _banlist_index(self):
+        """把启用清单的全部条目建成 CAS / 中文名 / 英文名 三个索引，供成分逐个比对。"""
+        Line = request.env["qa.doc.banlist.line"]
+        rows = Line.search([("active", "=", True), ("banlist_id.state", "=", "active")])
+        cas_index, cn_index, en_index, versions = {}, {}, {}, {}
+        for r in rows:
+            list_code = s(r.banlist_id.list_code)
+            item = {
+                "line_id": r.id,
+                "list_code": list_code,
+                "version_label": s(r.banlist_id.version_label),
+                "seq": r.seq,
+                "cas_no": s(r.cas_no),
+                "cas_raw": s(r.cas_raw),
+                "name_cn": s(r.name_cn),
+                "name_en": s(r.name_en),
+                "reason": s(r.reason),
+            }
+            if list_code and list_code not in versions:
+                versions[list_code] = {
+                    "list_code": list_code,
+                    "version_label": item["version_label"],
+                    "line_count": r.banlist_id.line_count,
+                }
+            if item["cas_no"]:
+                cas_index.setdefault(item["cas_no"].strip(), []).append(item)
+            if item["name_cn"]:
+                cn_index.setdefault(item["name_cn"].strip(), []).append(item)
+            if item["name_en"]:
+                en_index.setdefault(item["name_en"].strip().lower(), []).append(item)
+        return {"cas": cas_index, "cn": cn_index, "en": en_index, "versions": versions}
+
+    @staticmethod
+    def _match_ingredient(ing, index):
+        """按 CAS → 中文名 → 英文名 精确比对，返回按清单行去重后的命中条目。"""
+        found = {}
+        cas = (ing.cas_no or "").strip()
+        if cas:
+            for item in index["cas"].get(cas, []):
+                found[item["line_id"]] = dict(item, match_by="cas")
+        name_cn = (ing.material_name_cn or "").strip()
+        if name_cn:
+            for item in index["cn"].get(name_cn, []):
+                found.setdefault(item["line_id"], dict(item, match_by="name_cn"))
+        name_en = (ing.material_name_en or "").strip().lower()
+        if name_en:
+            for item in index["en"].get(name_en, []):
+                found.setdefault(item["line_id"], dict(item, match_by="name_en"))
+        return list(found.values())
+
+    @staticmethod
+    def _verdict(hit_count, total_count):
+        if not total_count:
+            return "empty", "无成分"
+        if hit_count:
+            return "fail", "命中禁用物质"
+        return "pass", "未见命中"
+
+    @http.route(API + "/formulas", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def formulas(self, **kw):
+        index = self._banlist_index()
+        rows = request.env["qa.doc.formula"].search(
+            [("active", "=", True)], order="product_id, variant, version desc"
+        )
+        items = []
+        for f in rows:
+            ings = f.ingredient_ids
+            hit = sum(1 for i in ings if self._match_ingredient(i, index))
+            total = len(ings)
+            verdict, verdict_label = self._verdict(hit, total)
+            items.append(
+                {
+                    "id": f.id,
+                    "name": s(f.name),
+                    "formula_type": f.formula_type,
+                    "formula_type_label": selection(f, "formula_type"),
+                    "product": m2o(f.product_id),
+                    "flavor_code": s(f.flavor_code),
+                    "variant": f.variant,
+                    "variant_label": selection(f, "variant"),
+                    "version": s(f.version),
+                    "dosage_rate": f.dosage_rate,
+                    "state": f.state,
+                    "state_label": selection(f, "state"),
+                    "effective_from": d(f.effective_from),
+                    "line_count": total,
+                    "cas_count": sum(1 for i in ings if (i.cas_no or "").strip()),
+                    "hit_count": hit,
+                    "verdict": verdict,
+                    "verdict_label": verdict_label,
+                }
+            )
+        return {
+            "total": len(items),
+            "items": items,
+            "banlists": list(index["versions"].values()),
+        }
+
+    @http.route(API + "/formulas/<int:formula_id>", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def formula_detail(self, formula_id, **kw):
+        formula = request.env["qa.doc.formula"].browse(formula_id)
+        if not formula.exists():
+            return err("配方不存在或无权访问。", "not_found", 404)
+        index = self._banlist_index()
+        ingredients, hit, cas_missing = [], 0, 0
+        for ing in formula.ingredient_ids.sorted(lambda r: (r.seq, r.id)):
+            matches = self._match_ingredient(ing, index)
+            if matches:
+                hit += 1
+            if not (ing.cas_no or "").strip():
+                cas_missing += 1
+            ingredients.append(
+                {
+                    "id": ing.id,
+                    "seq": ing.seq,
+                    "material_name_cn": s(ing.material_name_cn),
+                    "material_name_en": s(ing.material_name_en),
+                    "cas_no": s(ing.cas_no),
+                    "cas_raw": s(ing.cas_raw),
+                    "pct_flavor": ing.pct_flavor,
+                    "pct_finished": ing.pct_finished,
+                    "kind": ing.kind,
+                    "kind_label": selection(ing, "kind"),
+                    "status": "hit" if matches else "clear",
+                    "status_label": "命中" if matches else "未见命中",
+                    "matches": matches,
+                }
+            )
+        total = len(ingredients)
+        verdict, verdict_label = self._verdict(hit, total)
+        return {
+            "id": formula.id,
+            "name": s(formula.name),
+            "formula_type": formula.formula_type,
+            "formula_type_label": selection(formula, "formula_type"),
+            "product": m2o(formula.product_id),
+            "flavor_code": s(formula.flavor_code),
+            "variant": formula.variant,
+            "variant_label": selection(formula, "variant"),
+            "version": s(formula.version),
+            "dosage_rate": formula.dosage_rate,
+            "state": formula.state,
+            "state_label": selection(formula, "state"),
+            "effective_from": d(formula.effective_from),
+            "source": m2o(formula.source_id),
+            "note": s(formula.note),
+            "ingredients": ingredients,
+            "summary": {
+                "total_count": total,
+                "hit_count": hit,
+                "clear_count": total - hit,
+                "cas_missing": cas_missing,
+                "verdict": verdict,
+                "verdict_label": verdict_label,
+                "compare_mode": "按 CAS 号 / 中文名 / 英文名与启用清单精确比对",
+            },
+            "banlists": list(index["versions"].values()),
+        }
+
+    # ---- 批次作业 -------------------------------------------------------- #
+    @staticmethod
+    def _ser_artifact(art):
+        return {
+            "id": art.id,
+            "step_code": art.step_code,
+            "market": art.market,
+            "market_label": selection(art, "market"),
+            "file_name": s(art.file_name),
+            "file_size": art.file_size,
+            "kind": art.kind,
+            "kind_label": selection(art, "kind"),
+            "path": s(art.path),
+            "file_sha256": s(art.file_sha256),
+            "generated_at": dt(art.generated_at),
+        }
+
+    def _ser_work(self, work, with_steps=False):
+        steps = work.step_ids.sorted(lambda r: (r.seq, r.id))
+        arts = work.artifact_ids
+        by_step = {}
+        for art in arts:
+            by_step.setdefault(art.step_code, []).append(self._ser_artifact(art))
+        payload = {
+            "id": work.id,
+            "name": s(work.name),
+            "state": work.state,
+            "state_label": selection(work, "state"),
+            "batch": m2o(work.batch_id),
+            "product": m2o(work.product_id),
+            "lot_no": s(work.lot_no),
+            "prod_date": d(work.prod_date),
+            "flavor_name": s(work.flavor_name),
+            "flavor_code": s(work.flavor_code),
+            "particle_size": s(work.particle_size),
+            "unit_weight": s(work.unit_weight),
+            "formula_customer": m2o(work.formula_customer_id),
+            "formula_customs": m2o(work.formula_customs_id),
+            "operator": m2o(work.operator_id),
+            "note": s(work.note),
+            "step_done_count": work.step_done_count,
+            "step_total": work.step_total,
+            "artifact_count": work.artifact_count,
+            "screens": [self._ser_screen(sc) for sc in work.screen_ids.sorted(lambda r: r.market)],
+            "pcts": [self._ser_pct(p) for p in work.pct_ids.sorted(lambda r: r.market)],
+            "steps": [
+                {
+                    "id": st.id,
+                    "seq": st.seq,
+                    "code": st.code,
+                    "label": selection(st, "code"),
+                    "state": st.state,
+                    "state_label": selection(st, "state"),
+                    "conclusion": s(st.conclusion),
+                    "note": s(st.note),
+                    "updated_at": dt(st.updated_at),
+                    "artifacts": by_step.get(st.code, []),
+                }
+                for st in steps
+            ],
+        }
+        if with_steps:
+            payload["artifacts"] = [self._ser_artifact(a) for a in arts]
+        else:
+            payload.pop("steps")
+        return payload
+
+    @http.route(API + "/batches", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def batches(self, **kw):
+        Work = request.env["qa.doc.batch"]
+        args = request.httprequest.args
+        domain = [("active", "=", True)]
+        state = (args.get("state") or "").strip()
+        if state:
+            domain.append(("state", "=", state))
+        q = (args.get("q") or "").strip()
+        if q:
+            domain += [
+                "|", "|", "|",
+                ("name", "ilike", q),
+                ("lot_no", "ilike", q),
+                ("flavor_name", "ilike", q),
+                ("flavor_code", "ilike", q),
+            ]
+        page, limit, offset = paging(20)
+        total = Work.search_count(domain)
+        rows = Work.search(domain, order="id desc", limit=limit, offset=offset)
+        all_works = Work.search([("active", "=", True)])
+        return {
+            "total": total,
+            "page": page,
+            "page_size": limit,
+            "items": [self._ser_work(w) for w in rows],
+            "steps_catalog": [
+                {"code": c, "label": l}
+                for c, l in request.env["qa.doc.batch.step"]._fields["code"].selection
+            ],
+            "stats": {
+                "total": len(all_works),
+                "running": len(all_works.filtered(lambda w: w.state == "running")),
+                "done": len(all_works.filtered(lambda w: w.state == "done")),
+                "draft": len(all_works.filtered(lambda w: w.state == "draft")),
+                "artifacts": request.env["qa.doc.batch.artifact"].search_count(
+                    [("work_id", "in", all_works.ids or [0])]
+                ),
+            },
+        }
+
+    @http.route(API + "/batches/<int:work_id>", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def batch_detail(self, work_id, **kw):
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        return self._ser_work(work, with_steps=True)
+
+    @http.route(API + "/batches", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_create(self, **kw):
+        data = body()
+        raw_product = data.get("product_id")
+        if not raw_product:
+            raise UserError("请先选产品。")
+        product = request.env["product.product"].browse(int(raw_product)).exists()
+        if not product:
+            raise UserError("产品不存在。")
+        lot_no = (data.get("lot_no") or "").strip() or None
+        prod_date = (data.get("production_date") or "").strip() or None
+        Batch = request.env["qa.batch"]
+        batch = Batch.find_batch("capsule", product.id, lot_no, prod_date)
+        if not batch:
+            batch = Batch.create(
+                {
+                    "batch_type": "capsule",
+                    "product_id": product.id,
+                    "lot_no": lot_no or "-",
+                    "production_date": prod_date,
+                    "state": "running",
+                }
+            )
+        if request.env["qa.doc.batch"].search_count([("batch_id", "=", batch.id)]):
+            raise UserError("该批次已有作业单，请直接在列表里打开。")
+        work = request.env["qa.doc.batch"].create(
+            {
+                "batch_id": batch.id,
+                "flavor_name": (data.get("flavor_name") or "").strip() or None,
+                "flavor_code": (data.get("flavor_code") or "").strip() or None,
+                "particle_size": (data.get("particle_size") or "").strip() or None,
+                "unit_weight": (data.get("unit_weight") or "").strip() or None,
+                "note": (data.get("note") or "").strip() or None,
+            }
+        )
+        return self._ser_work(work, with_steps=True)
+
+    @http.route(
+        API + "/batches/<int:work_id>/steps/<string:code>",
+        type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_step_update(self, work_id, code, **kw):
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        step = work.step_ids.filtered(lambda r: r.code == code)
+        if not step:
+            raise UserError("没有这一步：%s" % code)
+        data = body()
+        vals = {}
+        if data.get("state"):
+            if data["state"] not in dict(
+                request.env["qa.doc.batch.step"]._fields["state"].selection
+            ):
+                raise UserError("步骤状态不合法：%s" % data["state"])
+            vals["state"] = data["state"]
+        if "conclusion" in data:
+            vals["conclusion"] = (data.get("conclusion") or "").strip() or None
+        if "note" in data:
+            vals["note"] = (data.get("note") or "").strip() or None
+        if vals:
+            step.write(vals)
+        work._sync_state()
+        return self._ser_work(work, with_steps=True)
+
+    @http.route(
+        API + "/batches/<int:work_id>/artifacts",
+        type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_artifact_add(self, work_id, **kw):
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        data = body()
+        step_code = (data.get("step_code") or "").strip()
+        if step_code not in dict(request.env["qa.doc.batch.step"]._fields["code"].selection):
+            raise UserError("请指定产物属于哪一步。")
+        file_name = (data.get("file_name") or "").strip()
+        if not file_name:
+            raise UserError("请填文件名。")
+        request.env["qa.doc.batch.artifact"].create(
+            {
+                "work_id": work.id,
+                "step_code": step_code,
+                "market": data.get("market") or "none",
+                "file_name": file_name,
+                "file_size": int(data.get("file_size") or 0),
+                "kind": data.get("kind") or "docx",
+                "path": (data.get("path") or "").strip() or None,
+                "file_sha256": (data.get("file_sha256") or "").strip() or None,
+            }
+        )
+        return self._ser_work(work, with_steps=True)
+
+    # ---- ① 成分核对 ------------------------------------------------------ #
+    @staticmethod
+    def _ser_screen_line(r):
+        return {
+            "id": r.id,
+            "seq": r.seq,
+            "variant": r.variant,
+            "variant_label": selection(r, "variant"),
+            "flavor_code_label": s(r.flavor_code_label),
+            "product_text": s(r.product_text),
+            "name_cn": s(r.name_cn),
+            "name_en": s(r.name_en),
+            "cas_no": s(r.cas_no),
+            "cas_missing": bool(r.cas_missing),
+            "pct": r.pct,
+            "verdict": r.verdict,
+            "verdict_label": selection(r, "verdict"),
+            "entry": s(r.entry_display),
+            "list_code": s(r.list_code),
+            "basis": s(r.basis),
+            "score": r.score,
+            "score_pct": int(round((r.score or 0) * 100)) if r.verdict == "suspect" else None,
+            "reason": s(r.reason),
+            "severity": r.severity,
+            "severity_label": selection(r, "severity"),
+        }
+
+    def _ser_screen(self, screen, with_lines=False):
+        payload = {
+            "id": screen.id,
+            "name": s(screen.name),
+            "market": screen.market,
+            "market_label": selection(screen, "market"),
+            "list_codes": s(screen.list_codes),
+            "list_text": s(screen.list_text),
+            "verdict_label": s(screen.verdict_label),
+            "counts": {
+                "total": screen.total_count,
+                "hit": screen.hit_count,
+                "suspect": screen.suspect_count,
+                "clear": screen.clear_count,
+                "cas_missing": screen.cas_missing_count,
+            },
+            "run_at": dt(screen.run_at),
+            "operator": m2o(screen.operator_id),
+            "formulas": [m2o(f) for f in screen.formula_ids],
+            "file": {
+                "name": s(screen.file_name),
+                "size": screen.file_size,
+                "sha256": s(screen.file_sha256),
+                "path": s(screen.file_path),
+            }
+            if screen.file_name
+            else None,
+        }
+        if with_lines:
+            lines = screen.line_ids.sorted(lambda r: (r.seq, r.id))
+            payload["lines"] = [self._ser_screen_line(r) for r in lines]
+            suspects, order = {}, []
+            for r in lines:
+                if r.verdict != "suspect":
+                    continue
+                key = (r.canonical_name or r.name_cn, r.entry_display)
+                got = suspects.get(key)
+                if got is None:
+                    got = suspects[key] = {
+                        "name_cn": s(r.name_cn),
+                        "cas_no": s(r.cas_no),
+                        "pct": r.pct,
+                        "entry": s(r.entry_display),
+                        "score": r.score,
+                        "score_pct": int(round((r.score or 0) * 100)),
+                        "severity": r.severity,
+                        "severity_label": selection(r, "severity"),
+                        "reason": s(r.reason),
+                        "rows": 0,
+                        "flavors": [],
+                    }
+                    order.append(key)
+                got["rows"] += 1
+                if r.flavor_code_label not in got["flavors"]:
+                    got["flavors"].append(r.flavor_code_label)
+            payload["suspects"] = [suspects[k] for k in order]
+        return payload
+
+    @http.route(API + "/batches/<int:work_id>/screen", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_screen_run(self, work_id, **kw):
+        """按口径跑核对：数据库配方成分 × 启用清单，落库并出表。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        data = body()
+        markets = data.get("markets") or [m for m, _l in request.env["qa.doc.screen"]._fields["market"].selection]
+        if not isinstance(markets, list) or not markets:
+            raise UserError("请指定核对口径。")
+        Screen = request.env["qa.doc.screen"]
+        screens = []
+        for market in markets:
+            if market not in dict(Screen._fields["market"].selection):
+                raise UserError("核对口径不合法：%s" % market)
+            screens.append(Screen.run_for_work(work, market))
+        return {
+            "screens": [self._ser_screen(sc, with_lines=True) for sc in screens],
+            "work": self._ser_work(work, with_steps=True),
+        }
+
+    @http.route(API + "/screens/<int:screen_id>", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def screen_detail(self, screen_id, **kw):
+        screen = request.env["qa.doc.screen"].browse(screen_id).exists()
+        if not screen:
+            raise UserError("核对记录不存在或无权访问。")
+        return self._ser_screen(screen, with_lines=True)
+
+    @http.route(API + "/screens/<int:screen_id>/export", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def screen_export(self, screen_id, **kw):
+        """按库里现存的结论重新出表，前端解 base64 直接下载。"""
+        screen = request.env["qa.doc.screen"].browse(screen_id).exists()
+        if not screen:
+            raise UserError("核对记录不存在或无权访问。")
+        file_name, data = screen.export_bytes()
+        return {
+            "file_name": file_name,
+            "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "content_base64": base64.b64encode(data).decode("ascii"),
+        }
+
+    # ---- ① 前置：成分表导入（配方行） ----------------------------------- #
+    @http.route(
+        API + "/batches/<int:work_id>/formula/import",
+        type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_formula_import(self, work_id, **kw):
+        """上传调香师的成分表 → 读成客户版/海关版配方行。
+
+        默认只预览（dry run），表单字段 apply=1 才真落库。落库是整份替换：
+        同一产品+香精编号+版本的旧行会被新的替代，kind（载体）沿用。
+        """
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        path, file_name = self._save_upload(exts=(".xlsx", ".xlsm"))
+        raw = (request.httprequest.form.get("apply") or "").strip().lower()
+        apply = raw in ("1", "true", "yes", "on")
+        try:
+            summary = work.import_formula_sheet(path, apply=apply, file_name=file_name)
+        except ValueError as exc:
+            raise UserError(str(exc)) from exc
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        return {
+            "summary": summary,
+            "work": self._ser_work(work, with_steps=True),
+        }
+
+    @http.route(
+        API + "/batches/<int:work_id>/formula/fill-cas",
+        type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_fill_cas(self, work_id, **kw):
+        """配方行缺 CAS 的，按许可添加剂名录（YQ 52/53）按名字补；默认只预览。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        data = body()
+        raw = data.get("apply")
+        apply = raw in (True, 1, "1", "true", "yes", "on")
+        result = work.fill_missing_cas(apply=apply)
+        return {"result": result, "work": self._ser_work(work, with_steps=True)}
+
+    # ---- ② 前置：基础料（色素）成分 ------------------------------------ #
+    def _base_template_rows(self, market):
+        """模板里那几行基础料 + 合计（页面「照模板」那一栏要显示的东西）。"""
+        Pct = request.env["qa.doc.pct"]
+        src, _label, _tpl = Pct._template_for(market)
+        rows = pct_service.template_base_rows(src)
+        return rows, round(sum(float(r["pct"] or 0) for r in rows), 3)
+
+    def _ser_base_market(self, work, market):
+        Base = request.env["qa.doc.base"]
+        rec = Base.find_for(work, market)
+        template_rows, template_total = self._base_template_rows(market)
+        payload = {
+            "market": market,
+            "market_label": dict(Base._fields["market"].selection).get(market, market),
+            "saved": bool(rec),
+            "source": rec.source if rec else None,
+            "source_label": selection(rec, "source") if rec else None,
+            "note": s(rec.note) if rec else None,
+            "line_count": rec.line_count if rec else 0,
+            "total_ratio": rec.total_ratio if rec else 0.0,
+            "total_ok": bool(rec.total_ok) if rec else False,
+            "rows": [
+                {"seq": line.seq, "cn": s(line.name_cn), "en": s(line.name_en),
+                 "pct": "%.3f" % (line.ratio or 0.0), "cas": s(line.cas_no)}
+                for line in (rec.line_ids.sorted(lambda r: (r.seq, r.id)) if rec else [])
+            ],
+            "template_rows": template_rows,
+            "template_total": template_total,
+        }
+        return payload
+
+    def _base_payload(self, work):
+        markets = [code for code, _label in request.env["qa.doc.base"]._fields["market"].selection]
+        return {
+            "markets": [self._ser_base_market(work, code) for code in markets],
+            "work": self._ser_work(work, with_steps=True),
+        }
+
+    @http.route(API + "/batches/<int:work_id>/base", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def batch_base(self, work_id, **kw):
+        """基础料（色素）成分：客户版/海关版各一份，另附模板里那几行。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        return self._base_payload(work)
+
+    @http.route(API + "/batches/<int:work_id>/base", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_base_save(self, work_id, **kw):
+        """整份替换某一口径的基础料；rows 传空 = 删掉，回到照模板。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        data = body()
+        market = (data.get("market") or "").strip()
+        if market not in dict(request.env["qa.doc.base"]._fields["market"].selection):
+            raise UserError("适用版本不合法：%s" % market)
+        request.env["qa.doc.base"].save_rows(
+            work, market, data.get("rows") or [],
+            source=(data.get("source") or "manual"),
+            note=(data.get("note") or "").strip() or None,
+        )
+        return self._base_payload(work)
+
+    @http.route(
+        API + "/batches/<int:work_id>/base/<string:market>",
+        type="http", auth="user", methods=["DELETE"], csrf=False,
+    )
+    @api
+    def batch_base_clear(self, work_id, market, **kw):
+        """删掉这一口径的基础料 → 那一份回到照模板。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        request.env["qa.doc.base"].save_rows(work, market, [], source="manual")
+        return self._base_payload(work)
+
+    def _save_upload(self, field_name="file", exts=(".png", ".jpg", ".jpeg", ".bmp", ".webp")):
+        """把上传的文件落到临时目录，返回路径（调用方负责删）。"""
+        upload = request.httprequest.files.get(field_name)
+        if not upload:
+            raise UserError("请先选一个文件再上传。")
+        data = upload.read()
+        if not data:
+            raise UserError("这个文件是空的。")
+        if len(data) > 12 * 1024 * 1024:
+            raise UserError("文件太大（%d MB），上限 12 MB。" % (len(data) // (1024 * 1024)))
+        name = (upload.filename or "").lower()
+        ext = os.path.splitext(name)[1] or (exts[0] if exts else "")
+        dirname = os.path.join(odoo_config["data_dir"], "qa_docs", "base_uploads")
+        os.makedirs(dirname, exist_ok=True)
+        path = os.path.join(
+            dirname, "%s%s" % (fields.Datetime.now().strftime("%Y%m%d%H%M%S%f"), ext)
+        )
+        with open(path, "wb") as fh:
+            fh.write(data)
+        return path, (upload.filename or os.path.basename(path))
+
+    def _ocr_python(self):
+        """外部识别解释器：先看系统参数 qa_docs.ocr_python；没配就自己找一个能用的，
+        找到后写回系统参数（看得见、也改得动）。"""
+        ICP = request.env["ir.config_parameter"].sudo()
+        # Odoo 20 的取值接口是按类型分的（get_str/set_str），没有 get_param
+        param = (ICP.get_str("qa_docs.ocr_python") or "").strip()
+        if param:
+            return param
+        candidates = [sys.executable]
+        # 本机上装了 PP-OCR 的解释器（工作台那套也在 py313 里），按常见位置试
+        for root in (r"D:\python", os.path.expanduser("~")):
+            if not os.path.isdir(root):
+                continue
+            for name in sorted(os.listdir(root), reverse=True):
+                exe = os.path.join(root, name, "python.exe")
+                if os.path.exists(exe):
+                    candidates.append(exe)
+        found = ocr_service.pick_interpreter(candidates)
+        if found:
+            ICP.set_str("qa_docs.ocr_python", found)
+            return found
+        return sys.executable
+
+    @http.route(
+        API + "/batches/<int:work_id>/base/ocr",
+        type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_base_ocr(self, work_id, **kw):
+        """一张基础料（色素）截图/照片 → 几行「名字 + 百分比」。只认、不存，人看过再存。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        path, _name = self._save_upload()
+        try:
+            got = ocr_service.read_base_any(path, self._ocr_python())
+        except ValueError as exc:
+            raise UserError("这张图没认成：%s" % exc) from exc
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        return got
+
+    @http.route(
+        API + "/batches/<int:work_id>/base/excel",
+        type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_base_excel(self, work_id, **kw):
+        """一份基础料 Excel（色素/组成表）→ 几行。只读、不存。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        path, _name = self._save_upload(exts=(".xlsx", ".xlsm"))
+        try:
+            rows, note = ocr_service.parse_base_sheet(path)
+        except ValueError as exc:
+            raise UserError("这个 Excel 没读成：%s" % exc) from exc
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        return {"rows": rows, "note": note, "blocks": len(rows)}
+
+    # ---- ② PCT ---------------------------------------------------------- #
+    @staticmethod
+    def _ser_pct_line(line):
+        return {
+            "id": line.id,
+            "seq": line.seq,
+            "is_base": bool(line.is_base),
+            "name_cn": s(line.name_cn),
+            "name_en": s(line.name_en),
+            "ratio": line.ratio,
+            "cas_no": s(line.cas_no),
+        }
+
+    def _ser_pct(self, rec, with_lines=False):
+        payload = {
+            "id": rec.id,
+            "name": s(rec.name),
+            "market": rec.market,
+            "market_label": selection(rec, "market"),
+            "state": rec.state,
+            "state_label": selection(rec, "state"),
+            "formula": m2o(rec.formula_id),
+            "template": {
+                "id": rec.template_id.id if rec.template_id else None,
+                "name": s(rec.template_id.name),
+                "version": s(rec.template_id.version),
+                "text": s(rec.template_text),
+            },
+            "ident": {
+                "product": s(rec.product_text),
+                "flavor": s(rec.flavor_name),
+                "diameter": s(rec.particle_size),
+                "weight": s(rec.unit_weight),
+            },
+            "doc_code": s(rec.doc_code),
+            "base_text": s(rec.base_text),
+            "totals": {
+                "base_n": rec.base_n,
+                "base_total": rec.base_total,
+                "flavor_total": rec.flavor_total,
+                "grand_total": rec.grand_total,
+                "rows": rec.row_count,
+            },
+            "warnings": [w for w in (rec.warning_text or "").splitlines() if w.strip()],
+            "run_at": dt(rec.run_at),
+            "operator": m2o(rec.operator_id),
+            "file": {
+                "name": s(rec.file_name),
+                "size": rec.file_size,
+                "sha256": s(rec.file_sha256),
+                "path": s(rec.file_path),
+            }
+            if rec.file_name
+            else None,
+        }
+        if with_lines:
+            payload["lines"] = [self._ser_pct_line(r) for r in rec.line_ids.sorted(lambda r: (r.seq, r.id))]
+        return payload
+
+    @http.route(API + "/batches/<int:work_id>/pct", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_pct_run(self, work_id, **kw):
+        """按版本填 PCT：库里的配方成分 → 两份固定版式 → 文件进附件并登记产物。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        data = body()
+        market = (data.get("market") or "").strip()
+        recs = []
+        Pct = request.env["qa.doc.pct"]
+        if market:
+            if market not in dict(Pct._fields["market"].selection):
+                raise UserError("PCT 版本不合法：%s" % market)
+            recs.append(Pct.run_for_work(work, market))
+        else:
+            # 不指定就两版都填：客户版、海关版各一份，缺哪版配方会说清楚缺哪版
+            for code, _label in Pct._fields["market"].selection:
+                recs.append(Pct.run_for_work(work, code))
+        return {
+            "pcts": [self._ser_pct(rec, with_lines=True) for rec in recs],
+            "work": self._ser_work(work, with_steps=True),
+        }
+
+    @http.route(API + "/pct/<int:pct_id>", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def pct_detail(self, pct_id, **kw):
+        rec = request.env["qa.doc.pct"].browse(pct_id).exists()
+        if not rec:
+            raise UserError("这份 PCT 不存在或无权访问。")
+        return self._ser_pct(rec, with_lines=True)
+
+    @http.route(API + "/pct/<int:pct_id>/export", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def pct_export(self, pct_id, **kw):
+        """按库里存的成分行重新填一份，前端解 base64 直接下载。"""
+        rec = request.env["qa.doc.pct"].browse(pct_id).exists()
+        if not rec:
+            raise UserError("这份 PCT 不存在或无权访问。")
+        file_name, payload = rec.export_bytes()
+        return {
+            "file_name": file_name,
+            "size": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "content_base64": base64.b64encode(payload).decode("ascii"),
+        }
+
+    # ---- 前端引导（公开） ------------------------------------------------ #
+    @http.route(API + "/bootstrap", type="http", auth="public", csrf=False, save_session=False)
+    @api
+    def bootstrap(self, **kw):
+        return {
+            "db": request.db,
+            "app": "资料部工作台",
+            "module_version": "20.0.1.13.0",
+            "uid": request.session.uid or None,
+            "logged_in": bool(request.session.uid),
+        }
+
+    # ---- 前端页面壳 ------------------------------------------------------ #
+    @http.route(["/qa/docs", "/qa/docs/<path:subpath>"], type="http", auth="public", csrf=False)
+    def docs_spa(self, subpath=None, **kw):
+        index = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "static", "docs-web", "index.html",
+        )
+        if not index or not os.path.exists(index):
+            return request.make_response(
+                "<meta charset='utf-8'><h2>资料部前端尚未构建</h2>"
+                "<p>请先构建 web/docs-web 并把产物放进 qa_docs/static/docs-web/。</p>",
+                headers=[("Content-Type", "text/html; charset=utf-8")],
+                status=200,
+            )
+        with open(index, "rb") as fh:
+            payload = fh.read()
+        return request.make_response(payload, headers=[("Content-Type", "text/html; charset=utf-8")])

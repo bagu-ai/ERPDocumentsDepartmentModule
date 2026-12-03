@@ -7,3 +7,8 @@ from . import qa_doc_check_summary
 from . import qa_doc_field
 from . import qa_doc_banlist
 from . import qa_doc_product_entry
+from . import qa_doc_batch
+from . import qa_doc_screen
+from . import qa_doc_pct
+from . import qa_doc_base
+from . import qa_doc_additive

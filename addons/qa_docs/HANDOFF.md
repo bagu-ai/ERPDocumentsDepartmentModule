@@ -1,4 +1,4 @@
-# qa_docs 交接说明（资料部，2026-12-03）
+# qa_docs 交接说明（资料部，2026-12-04）
 
 > 接手资料部开发时先读本文件，再读 `AGENTS.md` 与 `docs/qa-docs-extension-playbook.md`。
 
@@ -7,12 +7,14 @@
 品管资料：把来源文件变成**事实**，事实经**规则/模板/投影**生成**文档**，支持判定、签发、重发、作废与回查。
 负责人：资料部。只维护 `qa_doc_*` 表；依赖 `qa_base`、`platform_core`，**不得依赖** `qa_flavor` / `qa_capsule`。
 
-- 版本：20.0.1.5.0（`__manifest__.py`）
-- 依赖：`qa_base`
-- 数据：`data/qa_doc_field_data.xml`（136 个字段注册）、`security/`（资料组权限）
-- 无 controllers、无 migrations：需要 HTTP 接口或加列时自行新建目录并写迁移
+- 版本：20.0.1.12.0（`__manifest__.py`）
+- 依赖：`qa_base`；Python 依赖 `python-docx`（`import docx`，缺了模块装不上）
+- 识别依赖：PP-OCR（`rapidocr_onnxruntime`）**不装在 Odoo 的 venv 里**——跑不起来时自动找一个装了它的解释器（本机 `D:\python\python3.13.12\python.exe`，与工作台打包内置同一套），选中的写进系统参数 `qa_docs.ocr_python`
+- 数据：`data/qa_doc_field_data.xml`（136 个字段注册）、`data/qa_doc_pct_data.xml`（PCT 两份版式登记）、`security/`（资料组权限）
+- 有 controllers：`controllers/api_v1.py`（`/api/v1/docs/*`，契约见 `docs/contracts/module-api.md`）+ 已构建前端 `static/docs-web/`
+- 无 migrations：从 20.0.1.5.0 起加列/改约束时新建，并写升级 + 回滚步骤
 
-## 2. 模型一览（12 个）
+## 2. 模型一览（24 个）
 
 | 模型 | 说明 |
 |---|---|
@@ -25,6 +27,10 @@
 | `qa.doc.document` / `qa.doc.check` | 文档与判定（签发门禁、版本链、判定明细） |
 | `qa.doc.check.summary` | SQL 视图：每份文档的总数/已测/合格/不合格/待核 |
 | `qa.doc.banlist` / `qa.doc.banlist.line` | 禁用清单多版本（RU/CN，CAS 规范化，来源 SHA-256） |
+| `qa.doc.batch` / `.step` / `.artifact` | 批次作业单（五步状态机）、五个步骤行、产物文件登记 |
+| `qa.doc.screen` / `.line` | 第①步成分核对：逐行结论（禁用/疑似/不在名单）+ 核对 xlsx |
+| `qa.doc.pct` / `.line` | 第②步 PCT：客户版/海关版填好的 docx，合计与逐行成分留痕 |
+| `qa.doc.base` / `.line` | 基础料（色素）成分：一份表单一份，可手填/Excel 导入/截图识别；无记录=照模板 |
 
 ## 3. 已有能力
 
@@ -35,6 +41,12 @@
 - 判定汇总：`qa.doc.check.summary` 直接给前端“待核/覆盖”视图用。
 - 禁用清单：按版本导入，CAS 优先/名称兜底；导入脚本 `scripts/import_banlists.py`（幂等，带校验和）。
 - 配方：客户版/海关版分别成行，成品% 与香精内% 都落库。
+- 第①步成分核对：库里的配方成分 × 启用禁用清单逐行判，出 xlsx 并登记产物；缺 CAS 的行会标出来（只按名字比对，不等于已排除风险）。
+- 成分表导入：把调香师的成分表（汇总/成分明细/最终）读成 `qa.doc.formula/ingredient`，客户版与海关版各一套；干跑预览、整份替换、`kind` 沿用，缺英文/CAS/口径会明说。代码在 `services/formula_sheet.py` + `qa.doc.batch.import_formula_sheet()`。
+- 前端批次页第①栏有「导入成分表」按钮（选文件 → 预览各版本行数/合计/缺项 → 确认导入），第②栏有「② PCT」卡片和「色素成分填写」窗口。
+- 基础料（色素）成分：按口径存 `qa.doc.base`，截图走 PP-OCR 认「名字 + 百分比」、Excel 按表头认列，填 PCT 时替掉模板里那几行；前端「色素成分填写」窗口在批次页第②步那一栏。
+- 前端：`web/docs-web`（Vue 3 + Vite + Element Plus）源码，构建产物在 `static/docs-web`；构建命令见 `web/docs-web/package.json`（`pnpm run build`，vite 的 outDir 直接写到 `addons/qa_docs/static/docs-web`，构建即部署）。
+- 第②步 PCT：库里的配方成分直接填进两份固定版式的 docx（客户版/海关版），版式字节与桌面工作台一致；文件名/页眉 `PCT-<编号>-<生产日期>-<批次>-KH|HG`（海关版文件名另带 `-报关资料`），填完进附件 + 登记产物，重跑覆盖。
 
 ## 4. 当前数据（交接快照 `20261203_handoff_docs`）
 
@@ -54,7 +66,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（24 个用例，最近一次 0 failed / 0 error）
+# 只跑资料部测试（54 个用例，最近一次 0 failed / 0 error，2026-12-04）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init
@@ -81,9 +93,9 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
 ## 7. 已知缺口 / 下一步
 
 1. `doc_type`、`variant`、`source.kind`、产品别名 `system` 仍是 Selection——新增值要改代码；目标改成字典表/`Many2one`。
-2. 没有 `controllers/`：如果要做外部接口，按 `/api/v1/docs/...` 前缀新建，并先写契约。
-3. 没有 `migrations/`：从 20.0.1.5.0 起加列/改约束时新建，并写升级 + 回滚步骤。
-4. `docs/contracts/events.md` 已就位；`module-api.md`、`permissions.md` 仍缺，跨模块前先补。
+2. ③MSDS / ④CoA / ⑤TDS 的 docx 写入器还没移植；第②步 PCT 已通，`services/docx_writer/` 里的 `cells / naming / pct` 三块可直接复用。
+3. 前端「色素成分填写」窗口已上（`web/docs-web/src/components/BaseMaterialDialog.vue`，已构建进 `static/docs-web`）：图片识别 / Excel 导入 / 手改 / 恢复照模板；改前端后必须重新构建才生效。
+4. `docs/contracts/events.md`、`module-api.md` 已就位；`permissions.md` 仍缺，跨模块前先补。
 5. 前端 39 个视图集中在 `views/qa_doc_views.xml`（43 KB），复杂交互再拆 `static/`。
 
 ## 8. 边界（必须遵守）

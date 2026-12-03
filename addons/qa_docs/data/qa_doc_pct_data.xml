@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data noupdate="1">
+    <!--
+      ② PCT 的两份版式登记。
+
+      版式文件本身放在 qa_docs/static/docx/ 下（pct_customer.docx / pct_customs.docx，
+      与成分合规工作台 config/forms 里那两份同一个字节）。这里登记成模板记录是为了
+      让「用的哪一版版式」在库里看得见：要给这两份挂正式附件（改版走模板记录、
+      不动代码）时，直接把附件填进 attachment_id，填表就会改用附件那份。
+
+      noupdate=1：升级模块不覆盖使用方改过的版本号与说明。
+    -->
+    <record id="template_pct_customer" model="qa.doc.template">
+      <field name="name">PCT 客户版</field>
+      <field name="doc_type">pct_customer</field>
+      <field name="version">builtin-v1</field>
+      <field name="state">active</field>
+      <field name="note">版式：qa_docs/static/docx/pct_customer.docx；挂上附件即改用附件</field>
+    </record>
+    <record id="template_pct_customs" model="qa.doc.template">
+      <field name="name">PCT 海关版</field>
+      <field name="doc_type">pct_customs</field>
+      <field name="version">builtin-v1</field>
+      <field name="state">active</field>
+      <field name="note">版式：qa_docs/static/docx/pct_customs.docx；挂上附件即改用附件</field>
+    </record>
+  </data>
+</odoo>

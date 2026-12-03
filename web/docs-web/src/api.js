@@ -1,0 +1,221 @@
+// 与 Odoo 后端 /api/v1/docs 通信的统一封装。
+// 约定：成功 {ok:true,data}；失败 {ok:false,error:{code,message}} 或 HTTP 错误。
+const BASE = '/api/v1/docs'
+
+export class ApiError extends Error {
+  constructor(message, code, status) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code || 'unknown'
+    this.status = status || 0
+  }
+}
+
+export class UnauthorizedError extends ApiError {
+  constructor(message) {
+    super(message || '登录已过期，请重新登录。', 'unauthorized', 401)
+    this.name = 'UnauthorizedError'
+  }
+}
+
+function buildQuery(query) {
+  if (!query) return ''
+  const usp = new URLSearchParams()
+  Object.entries(query).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === '') return
+    usp.append(k, String(v))
+  })
+  const s = usp.toString()
+  return s ? `?${s}` : ''
+}
+
+async function parseResponse(res) {
+  const type = res.headers.get('content-type') || ''
+  if (!type.includes('application/json')) {
+    // Odoo 对未登录的 http 路由会 303 到 /web/login，fetch 跟随之后拿到 HTML
+    throw new UnauthorizedError()
+  }
+  let payload = null
+  try {
+    payload = await res.json()
+  } catch (e) {
+    throw new ApiError('后端返回的不是合法 JSON。', 'bad_json', res.status)
+  }
+  if (res.status === 403 && payload && payload.error && payload.error.code === 'access_denied') {
+    throw new UnauthorizedError(payload.error.message)
+  }
+  if (payload && payload.ok === false) {
+    throw new ApiError((payload.error && payload.error.message) || '请求失败', (payload.error && payload.error.code) || 'error', res.status)
+  }
+  if (!res.ok) {
+    throw new ApiError((payload && payload.error && payload.error.message) || `HTTP ${res.status}`, 'http_error', res.status)
+  }
+  return payload ? payload.data : null
+}
+
+async function request(path, { method = 'GET', body = null, query = null } = {}) {
+  const opts = {
+    method,
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+  }
+  if (body !== null) {
+    opts.headers['Content-Type'] = 'application/json'
+    opts.body = JSON.stringify(body)
+  }
+  let res
+  try {
+    res = await fetch(BASE + path + buildQuery(query), opts)
+  } catch (e) {
+    throw new ApiError('无法连接后端服务，请确认 ERP 服务已启动。', 'network_error', 0)
+  }
+  return parseResponse(res)
+}
+
+async function requestForm(path, formData) {
+  let res
+  try {
+    res = await fetch(BASE + path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: formData,
+    })
+  } catch (e) {
+    throw new ApiError('无法连接后端服务，请确认 ERP 服务已启动。', 'network_error', 0)
+  }
+  return parseResponse(res)
+}
+
+export const api = {
+  bootstrap: () => request('/bootstrap'),
+  me: () => request('/me'),
+  meta: () => request('/meta'),
+  dashboard: () => request('/dashboard'),
+  documents: (query) => request('/documents', { query }),
+  document: (id) => request(`/documents/${id}`),
+  issueDocument: (id, body) => request(`/documents/${id}/issue`, { method: 'POST', body: body || {} }),
+  reissueDocument: (id, body) => request(`/documents/${id}/reissue`, { method: 'POST', body: body || {} }),
+  voidDocument: (id, body) => request(`/documents/${id}/void`, { method: 'POST', body: body || {} }),
+  checkSummary: (query) => request('/check-summary', { query }),
+  fields: (query) => request('/fields', { query }),
+  facts: (query) => request('/facts', { query }),
+  createFact: (body) => request('/facts', { method: 'POST', body }),
+  voidFact: (id, body) => request(`/facts/${id}/void`, { method: 'POST', body: body || {} }),
+  banlists: () => request('/banlists'),
+  banlistLines: (id, query) => request(`/banlists/${id}/lines`, { query }),
+  formulas: () => request('/formulas'),
+  formula: (id) => request(`/formulas/${id}`),
+  batches: (query) => request('/batches', { query }),
+  batch: (id) => request(`/batches/${id}`),
+  createBatch: (body) => request('/batches', { method: 'POST', body }),
+  batchStep: (id, code, body) => request(`/batches/${id}/steps/${code}`, { method: 'POST', body: body || {} }),
+  batchArtifact: (id, body) => request(`/batches/${id}/artifacts`, { method: 'POST', body }),
+  // ① 成分核对：跑一次、看细表、导出 xlsx
+  runScreen: (id, body) => request(`/batches/${id}/screen`, { method: 'POST', body: body || {} }),
+  screen: (id) => request(`/screens/${id}`),
+  screenExport: (id) => request(`/screens/${id}/export`),
+  // ② PCT：填表、看明细、下载
+  runPct: (id, body) => request(`/batches/${id}/pct`, { method: 'POST', body: body || {} }),
+  pct: (id) => request(`/pct/${id}`),
+  pctExport: (id) => request(`/pct/${id}/export`),
+  // 成分表导入：预览（applyReview）与落库（apply）
+  importFormula: (id, file, apply) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    if (apply) fd.append('apply', '1')
+    return requestForm(`/batches/${id}/formula/import`, fd)
+  },
+  // 基础料（色素）：现状、保存、清空、图片识别、Excel 导入
+  base: (id) => request(`/batches/${id}/base`),
+  saveBase: (id, body) => request(`/batches/${id}/base`, { method: 'POST', body }),
+  clearBase: (id, market) => request(`/batches/${id}/base/${market}`, { method: 'DELETE' }),
+  baseOcr: (id, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requestForm(`/batches/${id}/base/ocr`, fd)
+  },
+  baseExcel: (id, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requestForm(`/batches/${id}/base/excel`, fd)
+  },
+}
+
+// 核对结果的 xlsx 由后端按库里的结论重新生成、base64 传回，这里直接落盘
+export async function downloadScreenFile(screenId) {
+  const data = await api.screenExport(screenId)
+  const bin = atob(data.content_base64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = data.file_name || '核对.xlsx'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+  return data
+}
+
+// PCT 的 docx 同样由后端按库里的成分行重新生成、base64 传回
+export async function downloadPctFile(pctId) {
+  const data = await api.pctExport(pctId)
+  const bin = atob(data.content_base64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = data.file_name || 'PCT.docx'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+  return data
+}
+
+// 登录 / 登出走 Odoo 标准会话接口（同源 Cookie）。
+export async function login(db, user, password) {
+  const res = await fetch('/web/session/authenticate', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { db, login: user, password } }),
+  })
+  const payload = await res.json()
+  if (payload.error) {
+    const msg = (payload.error.data && payload.error.data.message) || payload.error.message || '登录失败'
+    throw new ApiError(msg, 'login_failed', res.status)
+  }
+  const result = payload.result || {}
+  if (!result.uid) throw new ApiError('账号或密码不正确。', 'login_failed', 200)
+  return result
+}
+
+export async function logout() {
+  try {
+    await fetch('/web/session/destroy', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: {} }),
+    })
+  } catch (e) {
+    /* 忽略：会话可能已经失效 */
+  }
+}
+
+export function formatDate(value) {
+  return value || '—'
+}
+
+export function formatNum(value) {
+  if (value === null || value === undefined || value === '') return '—'
+  const n = Number(value)
+  if (Number.isNaN(n)) return String(value)
+  return n.toLocaleString('zh-CN', { maximumFractionDigits: 6 })
+}

@@ -1,0 +1,811 @@
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import PageHeader from '../components/PageHeader.vue'
+import BaseMaterialDialog from '../components/BaseMaterialDialog.vue'
+import { api, downloadPctFile, downloadScreenFile } from '../api'
+
+const route = useRoute()
+const router = useRouter()
+
+const items = ref([])
+const stats = ref({ total: 0, running: 0, done: 0, draft: 0, artifacts: 0 })
+const catalog = ref([])
+const current = ref(null)
+const loading = ref(false)
+const loadingDetail = ref(false)
+const busy = ref(false)
+const activeStep = ref('')
+const screenDetails = ref({}) // 核对口径 -> 细表（逐行结论）
+const screening = ref(false)
+const pctRunning = ref(false) // ② PCT 正在填
+const pctDetails = ref({}) // PCT 版本 -> 明细（逐行成分）
+const baseDialog = ref(false) // 「色素成分填写」窗口
+const formulaInput = ref(null) // 成分表 xlsx 选择框
+const importDialog = reactive({ visible: false, busy: false, file: null, summary: null })
+const pcts = computed(() => (current.value && current.value.pcts) || [])
+
+// 模块还没升级时，新接口不存在（拿回来的是 HTML）——别只报「登录过期」误导人
+function hintOf(e) {
+  if (e && e.code === 'unauthorized') {
+    return '接口读不到：模块可能还没升级到 20.0.1.11.0，重启 ERP 后再用这一块。'
+  }
+  return (e && e.message) || ''
+}
+
+const showAllLines = ref({}) // 口径 -> 是否连「不在名单里」的行一起看
+
+const filters = reactive({ q: '', state: '' })
+
+const dialog = reactive({ visible: false, saving: false })
+const products = ref([])
+const form = reactive({
+  product_id: null,
+  lot_no: '',
+  production_date: '',
+  flavor_name: '',
+  flavor_code: '',
+  particle_size: '',
+  unit_weight: '',
+  note: '',
+})
+
+const stepMap = computed(() => {
+  const map = {}
+  ;(current.value ? current.value.steps : []).forEach((st) => {
+    map[st.code] = st
+  })
+  return map
+})
+
+const allArtifacts = computed(() => (current.value && current.value.artifacts) || [])
+
+const screens = computed(() => (current.value && current.value.screens) || [])
+
+function screenRows(market) {
+  const detail = screenDetails.value[market]
+  if (!detail) return []
+  const lines = detail.lines || []
+  return showAllLines.value[market] ? lines : lines.filter((l) => l.verdict !== 'clear')
+}
+
+const shownArtifacts = computed(() =>
+  activeStep.value ? allArtifacts.value.filter((a) => a.step_code === activeStep.value) : allArtifacts.value
+)
+
+const emptySteps = computed(() => {
+  const steps = (current.value && current.value.steps) || []
+  return steps.filter((st) => !st.artifacts.length).length
+})
+
+const marketCounts = computed(() => {
+  const out = { none: 0, customer: 0, customs: 0 }
+  allArtifacts.value.forEach((a) => {
+    if (out[a.market] === undefined) out[a.market] = 0
+    out[a.market] += 1
+  })
+  return out
+})
+
+function sizeText(bytes) {
+  const n = Number(bytes || 0)
+  if (!n) return '—'
+  if (n < 1024) return n + ' B'
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
+  return (n / 1024 / 1024).toFixed(2) + ' MB'
+}
+
+function baseName(p) {
+  if (!p) return ''
+  const parts = String(p).split(/[\\/]/)
+  return parts[parts.length - 1]
+}
+
+function dirName(p) {
+  if (!p) return ''
+  const idx = Math.max(String(p).lastIndexOf('\\'), String(p).lastIndexOf('/'))
+  return idx > 0 ? String(p).slice(0, idx) : ''
+}
+
+function stateTag(state) {
+  if (state === 'done') return 'success'
+  if (state === 'running') return 'warning'
+  if (state === 'void') return 'info'
+  return 'info'
+}
+
+function stepTag(state) {
+  if (state === 'done') return 'success'
+  if (state === 'running') return 'warning'
+  if (state === 'skip') return 'info'
+  if (state === 'rerun') return 'danger'
+  return 'info'
+}
+
+async function loadList(preferId, keepStep) {
+  loading.value = true
+  try {
+    const data = await api.batches({ q: filters.q, state: filters.state })
+    items.value = data.items || []
+    stats.value = data.stats || stats.value
+    catalog.value = data.steps_catalog || []
+    const target = preferId || (current.value && current.value.id)
+    if (target && items.value.some((it) => it.id === target)) await select(target, keepStep)
+    else if (items.value.length) await select(items.value[0].id, keepStep)
+    else current.value = null
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function select(id, keepStep) {
+  loadingDetail.value = true
+  try {
+    current.value = await api.batch(id)
+    const steps = current.value.steps || []
+    if (!keepStep || !steps.some((st) => st.code === activeStep.value)) {
+      const next = steps.find((st) => st.state !== 'done' && st.state !== 'skip') || steps[0]
+      activeStep.value = next ? next.code : ''
+    }
+    screenDetails.value = {}
+    pctDetails.value = {}
+    await loadScreenDetails()
+    await loadPctDetails()
+  } catch (e) {
+    ElMessage.error(e.message)
+    current.value = null
+  } finally {
+    loadingDetail.value = false
+  }
+}
+
+async function loadScreenDetails() {
+  const list = (current.value && current.value.screens) || []
+  for (const sc of list) {
+    const have = screenDetails.value[sc.market]
+    if (have && have.id === sc.id) continue
+    try {
+      screenDetails.value = { ...screenDetails.value, [sc.market]: await api.screen(sc.id) }
+    } catch (e) {
+      /* 细表拉不到不影响其它内容 */
+    }
+  }
+}
+
+async function runScreen(markets) {
+  if (!current.value) return
+  screening.value = true
+  try {
+    const data = await api.runScreen(current.value.id, { markets })
+    current.value = data.work
+    const next = {}
+    ;(data.screens || []).forEach((sc) => {
+      next[sc.market] = sc
+    })
+    screenDetails.value = next
+    ElMessage.success('核对跑完了：' + (data.screens || []).map((x) => x.market_label + ' ' + x.verdict_label).join('；'))
+    await loadList(current.value.id, true)
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    screening.value = false
+  }
+}
+
+async function saveScreen(sc) {
+  try {
+    const got = await downloadScreenFile(sc.id)
+    ElMessage.success('已导出 ' + got.file_name + '（' + sizeText(got.size) + '）')
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
+}
+
+function pctLines(market) {
+  const detail = pctDetails.value[market]
+  return detail ? detail.lines || [] : []
+}
+
+async function loadPctDetails() {
+  for (const rec of pcts.value) {
+    try {
+      pctDetails.value = { ...pctDetails.value, [rec.market]: await api.pct(rec.id) }
+    } catch (e) {
+      /* 明细拿不到不影响合计展示 */
+    }
+  }
+}
+
+async function runPct(markets) {
+  pctRunning.value = true
+  try {
+    const data = await api.runPct(current.value.id, markets && markets.length ? { market: markets[0] } : {})
+    current.value = data.work
+    pctDetails.value = {}
+    await loadPctDetails()
+    const done = (data.pcts || []).map((p) => p.market_label + ' ' + p.totals.grand_total + '%')
+    ElMessage.success('PCT 填好了：' + done.join('；'))
+  } catch (e) {
+    ElMessage.error(hintOf(e) || 'PCT 没填成')
+  } finally {
+    pctRunning.value = false
+  }
+}
+
+async function savePct(rec) {
+  try {
+    const got = await downloadPctFile(rec.id)
+    ElMessage.success('已下载 ' + got.file_name)
+  } catch (e) {
+    ElMessage.error(e.message || '下载失败')
+  }
+}
+
+async function onBaseSaved(payload) {
+  if (payload && payload.work) current.value = payload.work
+}
+
+function pickFormula() {
+  if (formulaInput.value) formulaInput.value.click()
+}
+
+async function onFormulaFile(event) {
+  const file = event.target.files && event.target.files[0]
+  event.target.value = ''
+  if (!file || !current.value) return
+  importDialog.busy = true
+  try {
+    const got = await api.importFormula(current.value.id, file, false)
+    importDialog.file = file
+    importDialog.summary = got.summary
+    importDialog.visible = true
+  } catch (e) {
+    ElMessage.error(hintOf(e).replace('这一块', '成分表导入') || '这份成分表没读成')
+  } finally {
+    importDialog.busy = false
+  }
+}
+
+async function confirmImport() {
+  if (!importDialog.file || !current.value) return
+  importDialog.busy = true
+  try {
+    const got = await api.importFormula(current.value.id, importDialog.file, true)
+    current.value = got.work
+    const rows = (got.summary.variants || []).map((v) => v.market_label + ' ' + v.rows + ' 行')
+    ElMessage.success('成分表已导入：' + rows.join('；'))
+    importDialog.visible = false
+    importDialog.summary = null
+    importDialog.file = null
+  } catch (e) {
+    ElMessage.error(hintOf(e) || '导入失败')
+  } finally {
+    importDialog.busy = false
+  }
+}
+
+function toggleAll(market) {
+  showAllLines.value = { ...showAllLines.value, [market]: !showAllLines.value[market] }
+}
+
+async function setStep(code, state) {
+  if (!current.value) return
+  busy.value = true
+  try {
+    const payload = { state }
+    if (state === 'done' && !stepMap.value[code].conclusion) payload.conclusion = '已人工复核'
+    current.value = await api.batchStep(current.value.id, code, payload)
+    ElMessage.success('已更新「' + stepMap.value[code].label + '」为 ' + (state === 'done' ? '已完成' : state === 'skip' ? '跳过' : '进行中'))
+    await loadList(current.value.id, true)
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function openCreate() {
+  dialog.visible = true
+  if (!products.value.length) {
+    try {
+      const meta = await api.meta()
+      products.value = meta.products || []
+    } catch (e) {
+      ElMessage.error(e.message)
+    }
+  }
+}
+
+async function submitCreate() {
+  if (!form.product_id) {
+    ElMessage.warning('请先选产品')
+    return
+  }
+  dialog.saving = true
+  try {
+    const created = await api.createBatch({ ...form })
+    dialog.visible = false
+    Object.assign(form, {
+      product_id: null,
+      lot_no: '',
+      production_date: '',
+      flavor_name: '',
+      flavor_code: '',
+      particle_size: '',
+      unit_weight: '',
+      note: '',
+    })
+    ElMessage.success('已新建作业单 ' + created.name)
+    activeStep.value = 'check'
+    await loadList(created.id)
+    router.replace({ name: 'batch', params: { id: created.id } })
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    dialog.saving = false
+  }
+}
+
+function onRowClick(row) {
+  activeStep.value = row.code
+}
+
+watch(
+  () => route.params.id,
+  (id) => {
+    if (id) select(Number(id))
+  }
+)
+
+onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
+</script>
+
+<template>
+  <div class="page">
+    <PageHeader
+      title="批次作业"
+      desc="一个批次一张作业单，按 ①成分表与核对 → ②PCT → ③MSDS → ④CoA → ⑤TDS 五步推进；每一步留下结论与产物文件，缺哪一步一目了然。"
+    >
+      <el-button :icon="'Refresh'" @click="loadList()">刷新</el-button>
+      <el-button type="primary" :icon="'Plus'" @click="openCreate">新建作业单</el-button>
+    </PageHeader>
+
+    <div class="stat-grid">
+      <div class="stat accent">
+        <div class="label">作业单</div>
+        <div class="value">{{ stats.total }}</div>
+        <div class="sub">全部批次台账</div>
+      </div>
+      <div class="stat warn">
+        <div class="label">进行中</div>
+        <div class="value">{{ stats.running }}</div>
+        <div class="sub">已动手、未走完五步</div>
+      </div>
+      <div class="stat ok">
+        <div class="label">已完成</div>
+        <div class="value">{{ stats.done }}</div>
+        <div class="sub">五步全部完成或跳过</div>
+      </div>
+      <div class="stat">
+        <div class="label">交付物</div>
+        <div class="value">{{ stats.artifacts }}</div>
+        <div class="sub">已归档的 xlsx / docx 文件</div>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="card lists" v-loading="loading">
+        <div class="card-head">
+          <h2>批次列表</h2>
+          <span class="muted">{{ items.length }} / {{ stats.total }}</span>
+        </div>
+        <div class="card-body">
+          <div class="list-filters">
+            <el-input v-model="filters.q" size="small" placeholder="批号 / 香精" clearable @keyup.enter="loadList()" @clear="loadList()" />
+            <el-select v-model="filters.state" size="small" placeholder="全部状态" clearable @change="loadList()">
+              <el-option label="进行中" value="running" />
+              <el-option label="已完成" value="done" />
+              <el-option label="草稿" value="draft" />
+            </el-select>
+          </div>
+          <div
+            v-for="item in items"
+            :key="item.id"
+            class="list-item"
+            :class="{ active: current && current.id === item.id }"
+            @click="select(item.id)"
+          >
+            <div class="list-top">
+              <strong class="mono">{{ item.lot_no || '—' }}</strong>
+              <el-tag size="small" :type="stateTag(item.state)" effect="plain">{{ item.state_label }}</el-tag>
+            </div>
+            <div class="list-sub">{{ item.product ? item.product.name : '—' }}</div>
+            <div class="list-sub">
+              <span class="mono">{{ item.batch ? item.batch.name : '—' }}</span> · {{ item.prod_date || '无生产日期' }}
+            </div>
+            <div class="list-sub">
+              步骤 <span :class="item.step_done_count === item.step_total ? 'good' : 'bad'">{{ item.step_done_count }}/{{ item.step_total }}</span>
+              · 交付物 {{ item.artifact_count }}
+            </div>
+          </div>
+          <el-empty v-if="!items.length && !loading" description="还没有作业单" :image-size="60" />
+        </div>
+      </div>
+
+      <div class="right" v-loading="loadingDetail">
+        <template v-if="current">
+          <div class="card sheet">
+            <div class="sheet-head">
+              <div>
+                <h2 class="sheet-title">{{ current.product ? current.product.name : '—' }}</h2>
+                <div class="sheet-meta">
+                  <span>批次 <b class="mono">{{ current.batch ? current.batch.name : '—' }}</b></span>
+                  <span>批号 <b class="mono">{{ current.lot_no || '—' }}</b></span>
+                  <span>生产日期 <b>{{ current.prod_date || '—' }}</b></span>
+                  <span v-if="current.flavor_code">香精 <b class="mono">{{ current.flavor_code }}</b> {{ current.flavor_name }}</span>
+                  <span v-if="current.particle_size">粒径 <b>{{ current.particle_size }}</b></span>
+                  <span v-if="current.unit_weight">单粒重 <b>{{ current.unit_weight }}</b></span>
+                  <span>操作员 <b>{{ current.operator ? current.operator.name : '—' }}</b></span>
+                </div>
+              </div>
+              <div class="sheet-state">
+                <el-tag :type="stateTag(current.state)" effect="dark" size="large">{{ current.state_label }}</el-tag>
+                <div class="muted">五步 {{ current.step_done_count }}/{{ current.step_total }} · 交付物 {{ current.artifact_count }}</div>
+              </div>
+            </div>
+
+            <div class="flow">
+              <div
+                v-for="st in current.steps"
+                :key="st.code"
+                class="flow-step"
+                :class="{ active: activeStep === st.code, done: st.state === 'done' }"
+                @click="activeStep = st.code"
+              >
+                <div class="flow-top">
+                  <span class="flow-seq">{{ st.seq }}</span>
+                  <span class="flow-label">{{ st.label }}</span>
+                  <el-tag size="small" :type="stepTag(st.state)" effect="plain">{{ st.state_label }}</el-tag>
+                </div>
+                <div class="flow-concl">{{ st.conclusion || '未填结论' }}</div>
+                <div class="flow-foot">
+                  <span>{{ st.artifacts.length }} 个产物</span>
+                  <span class="muted">{{ st.updated_at || '未更新' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flow-actions">
+              <span class="muted">当前步骤：{{ stepMap[activeStep] ? stepMap[activeStep].label : '—' }}</span>
+              <div class="spacer" />
+              <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'running')">标记进行中</el-button>
+              <el-button size="small" type="primary" :disabled="busy" @click="setStep(activeStep, 'done')">完成本步</el-button>
+              <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'skip')">跳过</el-button>
+              <el-button size="small" :disabled="busy" @click="setStep(activeStep, 'todo')">重置</el-button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>① 成分表与核对</h2>
+              <span class="muted">数据库里的配方成分 × 启用中的禁用清单，按 CAS 号 → 中文名 → 英文名 → 名称包含 → 高相似度 逐条比</span>
+              <div class="spacer" />
+              <input ref="formulaInput" type="file" accept=".xlsx,.xlsm" style="display: none" @change="onFormulaFile" />
+              <el-button size="small" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
+              <el-button size="small" :loading="screening" @click="runScreen(['customer', 'customs'])">重跑客户版 + 海关版</el-button>
+            </div>
+            <div class="card-body">
+              <div v-if="!screens.length" class="screen-empty">
+                <div>这张作业单还没跑过成分核对。</div>
+                <div class="muted">
+                  跑一遍会读配方里客户版/海关版的全部成分行逐条比对，两种口径各出一份 Excel（海关核对 / 客户RU核对），结论回写到第①步。
+                </div>
+                <el-button size="small" type="primary" :loading="screening" @click="runScreen(['customer', 'customs'])">跑成分核对</el-button>
+              </div>
+              <div v-else class="screen-grid">
+                <div class="screen-block" v-for="sc in screens" :key="sc.id">
+                  <div class="screen-head">
+                    <div>
+                      <strong>{{ sc.market_label }}</strong>
+                      <span class="muted mono">{{ sc.list_codes || sc.market }}</span>
+                    </div>
+                    <div class="screen-btns">
+                      <el-button size="small" text :loading="screening" @click="runScreen([sc.market])">重跑</el-button>
+                      <el-button size="small" :disabled="!sc.file" @click="saveScreen(sc)">导出 Excel</el-button>
+                    </div>
+                  </div>
+                  <div class="screen-list">{{ sc.list_text || '清单来源未记录' }}</div>
+                  <div class="chips">
+                    <span class="chip hit">禁用 {{ sc.counts.hit }}</span>
+                    <span class="chip sus">像 {{ sc.counts.suspect }}</span>
+                    <span class="chip ok">不在名单 {{ sc.counts.clear }}</span>
+                    <span class="chip warn" v-if="sc.counts.cas_missing">缺 CAS {{ sc.counts.cas_missing }}</span>
+                    <span class="muted fname">{{ sc.file ? sc.file.name + ' · ' + sizeText(sc.file.size) : '还没出表' }}</span>
+                  </div>
+                  <div class="hint" v-if="sc.counts.cas_missing">
+                    有 {{ sc.counts.cas_missing }} 行没填 CAS 号，只按名字比对；清单里只登 CAS 号、没写名字的条目对这些行查不到，补上 CAS 再跑才算核完。
+                  </div>
+                  <el-table :data="screenRows(sc.market)" size="small" empty-text="没有要人看的行" max-height="286">
+                    <el-table-column label="成分名称" min-width="128">
+                      <template #default="{ row }">
+                        <div class="fname">{{ row.name_cn }}</div>
+                        <div class="muted">{{ row.flavor_code_label }} · {{ row.variant_label }}</div>
+                      </template>
+                    </el-table-column>
+                    <el-table-column label="比例%" width="62" align="right">
+                      <template #default="{ row }"><span class="num">{{ row.pct }}</span></template>
+                    </el-table-column>
+                    <el-table-column label="结论" width="76">
+                      <template #default="{ row }">
+                        <el-tag size="small" :type="row.verdict === 'hit' ? 'danger' : row.verdict === 'suspect' ? 'warning' : 'info'" effect="plain">
+                          {{ row.verdict_label }}
+                        </el-tag>
+                      </template>
+                    </el-table-column>
+                    <el-table-column label="名单里的哪一条" min-width="158">
+                      <template #default="{ row }">
+                        <div>{{ row.entry || '—' }}</div>
+                        <div class="muted" v-if="row.score_pct !== null">像的程度 {{ row.score_pct }}%</div>
+                      </template>
+                    </el-table-column>
+                    <el-table-column label="怎么判的" min-width="150" prop="basis" />
+                  </el-table>
+                  <div class="screen-foot">
+                    <el-button size="small" text @click="toggleAll(sc.market)">
+                      {{ showAllLines[sc.market] ? '只看要人看的行' : '连「不在名单里」的 ' + sc.counts.clear + ' 行一起看' }}
+                    </el-button>
+                    <div class="spacer" />
+                    <span class="muted">{{ sc.verdict_label }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>② PCT（产品成分分析表）</h2>
+              <span class="muted">
+                配方成分 → 客户版 / 海关版两份 docx；基础料那几行按「色素成分填写」来，没填就照模板
+              </span>
+              <div class="spacer" />
+              <el-button size="small" @click="baseDialog = true">色素成分填写</el-button>
+              <el-button size="small" type="primary" :loading="pctRunning" :disabled="!current" @click="runPct([])">填客户版 + 海关版</el-button>
+            </div>
+            <div class="card-body">
+              <div v-if="!pcts.length" class="screen-empty">
+                <div>这张作业单还没填过 PCT。</div>
+                <div class="muted">
+                  填一遍会读配方里客户版 / 海关版的成分行，套进固定版式的两份 docx：文件名与页眉按「PCT-编号-生产日期-批次-KH|HG」
+                  （海关版文件名另带「-报关资料」），填完进附件并把合计回写到第②步。
+                </div>
+                <el-button size="small" type="primary" :loading="pctRunning" @click="runPct([])">填 PCT</el-button>
+              </div>
+              <div v-else class="screen-grid">
+                <div class="screen-block" v-for="rec in pcts" :key="rec.id">
+                  <div class="screen-head">
+                    <div>
+                      <strong>{{ rec.market_label }}</strong>
+                      <span class="muted mono">{{ rec.doc_code || '' }}</span>
+                    </div>
+                    <div class="screen-btns">
+                      <el-button size="small" text :loading="pctRunning" @click="runPct([rec.market])">重跑</el-button>
+                      <el-button size="small" :disabled="!rec.file" @click="savePct(rec)">下载 docx</el-button>
+                    </div>
+                  </div>
+                  <div class="screen-list">{{ rec.file ? rec.file.name : '还没出文件' }}</div>
+                  <div class="chips">
+                    <span class="chip ok">合计 {{ rec.totals.grand_total }}%</span>
+                    <span class="chip">基础料 {{ rec.totals.base_total }}%（{{ rec.totals.base_n }} 行）</span>
+                    <span class="chip">香精 {{ rec.totals.flavor_total }}%（{{ rec.totals.rows }} 行）</span>
+                    <span class="muted fname">{{ rec.base_text || '' }}</span>
+                  </div>
+                  <div class="hint" v-for="w in rec.warnings" :key="w">{{ w }}</div>
+                  <el-table :data="pctLines(rec.market)" size="small" empty-text="还没读到明细" max-height="256">
+                    <el-table-column label="主要成分" min-width="152">
+                      <template #default="scope">
+                        <div class="fname">{{ scope.row.name_cn }}</div>
+                        <div class="muted">{{ scope.row.name_en || '缺英文名' }}</div>
+                      </template>
+                    </el-table-column>
+                    <el-table-column label="浓度%" width="76" align="right">
+                      <template #default="scope"><span class="num">{{ scope.row.ratio }}</span></template>
+                    </el-table-column>
+                    <el-table-column label="CAS号" min-width="110">
+                      <template #default="scope"><span class="mono">{{ scope.row.cas_no || '—' }}</span></template>
+                    </el-table-column>
+                    <el-table-column label="段" width="70">
+                      <template #default="scope">
+                        <el-tag size="small" :type="scope.row.is_base ? 'info' : 'success'" effect="plain">
+                          {{ scope.row.is_base ? '基础料' : '香精' }}
+                        </el-tag>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                  <div class="screen-foot">
+                    <div class="spacer" />
+                    <span class="muted">{{ rec.run_at || '' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="filter-bar">
+              <span class="muted">产物</span>
+              <el-radio-group v-model="activeStep" size="small">
+                <el-radio-button label="">全部 {{ allArtifacts.length }}</el-radio-button>
+                <el-radio-button v-for="st in current.steps" :key="st.code" :label="st.code">
+                  {{ st.seq }} · {{ st.artifacts.length }}
+                </el-radio-button>
+              </el-radio-group>
+              <div class="spacer" />
+              <span class="muted">客户版 {{ marketCounts.customer }} · 海关版 {{ marketCounts.customs }} · 通用 {{ marketCounts.none }}</span>
+            </div>
+            <el-table :data="shownArtifacts" size="small" empty-text="这一步还没有产物文件">
+              <el-table-column label="步骤" width="132">
+                <template #default="{ row }">{{ stepMap[row.step_code] ? stepMap[row.step_code].label : row.step_code }}</template>
+              </el-table-column>
+              <el-table-column label="去向" width="72">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="row.market === 'customs' ? 'warning' : row.market === 'customer' ? 'success' : 'info'" effect="plain">
+                    {{ row.market === 'customs' ? '海关' : row.market === 'customer' ? '客户' : '通用' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="文件" min-width="300">
+                <template #default="{ row }">
+                  <div class="fname">{{ row.file_name }}</div>
+                  <div class="fpath mono" :title="row.path">{{ row.path ? row.path : '未登记路径' }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="类型" width="66" prop="kind_label" />
+              <el-table-column label="大小" width="82" align="right">
+                <template #default="{ row }"><span class="num">{{ sizeText(row.file_size) }}</span></template>
+              </el-table-column>
+              <el-table-column label="生成" width="118">
+                <template #default="{ row }"><span class="mono">{{ row.generated_at || '—' }}</span></template>
+              </el-table-column>
+            </el-table>
+            <div class="table-foot">
+              <span>共 {{ shownArtifacts.length }} 个产物文件</span>
+              <span class="muted">
+                缺产物步骤 {{ emptySteps }} 个；产物只是登记（文件名 / 大小 / 路径 / 时间），点开目录取原件
+              </span>
+            </div>
+          </div>
+
+          <div class="card" v-if="current.note">
+            <div class="card-head"><h2>备注</h2></div>
+            <div class="card-body">{{ current.note }}</div>
+          </div>
+        </template>
+        <el-empty v-else-if="!loadingDetail" description="左侧选一张作业单，或新建" :image-size="80" />
+      </div>
+    </div>
+
+    <el-dialog v-model="importDialog.visible" title="导入成分表（预览）" width="720px">
+      <div class="muted" v-if="importDialog.summary">
+        读的是「{{ importDialog.summary.sheet }}」表；点「确认导入」才会写进配方，写之前什么都不会变。
+      </div>
+      <el-table :data="importDialog.summary ? importDialog.summary.variants : []" size="small" style="margin-top: 8px">
+        <el-table-column label="版本" prop="market_label" width="86" />
+        <el-table-column label="行数" prop="rows" width="62" align="right" />
+        <el-table-column label="成品合计%" prop="pct_finished_sum" width="104" align="right" />
+        <el-table-column label="原料合计%" prop="pct_flavor_sum" width="104" align="right" />
+        <el-table-column label="缺英文" prop="missing_en" width="78" align="right" />
+        <el-table-column label="缺CAS" prop="missing_cas" width="74" align="right" />
+        <el-table-column label="去向" min-width="150">
+          <template #default="{ row }">
+            <span class="mono">{{ row.created ? '新建配方' : '替换现有配方 #' + row.formula_id }}</span>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="hint" v-for="(v, i) in (importDialog.summary ? importDialog.summary.variants : [])" :key="'w' + i">
+        <span v-for="w in v.warnings" :key="w">{{ v.market_label }}：{{ w }}　</span>
+      </div>
+      <div class="hint" v-for="(n, i) in (importDialog.summary ? importDialog.summary.notes : [])" :key="'n' + i">{{ n }}</div>
+      <template #footer>
+        <el-button @click="importDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="importDialog.busy" @click="confirmImport">确认导入</el-button>
+      </template>
+    </el-dialog>
+
+    <BaseMaterialDialog
+      v-model="baseDialog"
+      :work-id="current ? current.id : 0"
+      :work-name="current ? current.name : ''"
+      @saved="onBaseSaved"
+    />
+
+    <el-dialog v-model="dialog.visible" title="新建批次作业单" width="620px">
+      <el-form label-width="92px" label-position="right">
+        <el-form-item label="产品" required>
+          <el-select v-model="form.product_id" filterable placeholder="选产品" style="width: 100%">
+            <el-option v-for="p in products" :key="p.id" :label="p.name" :value="p.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="批号">
+          <el-input v-model="form.lot_no" placeholder="如 261126-001" />
+        </el-form-item>
+        <el-form-item label="生产日期">
+          <el-date-picker v-model="form.production_date" type="date" value-format="YYYY-MM-DD" placeholder="选日期" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="香精编号">
+          <el-input v-model="form.flavor_code" placeholder="如 SS-102398-5(客户)" />
+        </el-form-item>
+        <el-form-item label="香精名称">
+          <el-input v-model="form.flavor_name" placeholder="如 Cherry 香" />
+        </el-form-item>
+        <el-form-item label="粒径">
+          <el-input v-model="form.particle_size" placeholder="如 3.50mm" />
+        </el-form-item>
+        <el-form-item label="单粒重">
+          <el-input v-model="form.unit_weight" placeholder="如 21.00±1.50mg" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="form.note" type="textarea" :rows="2" placeholder="选填" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="dialog.saving" @click="submitCreate">建立作业单</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: start; }
+.right { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.list-filters { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.list-item { padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; margin-bottom: 8px; }
+.list-item:hover { border-color: #93b4f8; }
+.list-item.active { border-color: var(--brand); background: var(--brand-soft); }
+.list-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+.list-sub { color: var(--ink-3); font-size: 11.5px; line-height: 17px; }
+.bad { color: var(--danger); font-weight: 600; }
+.good { color: var(--success, #16a34a); font-weight: 600; }
+
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); gap: 16px; }
+.sheet-title { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+.sheet-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-3); font-size: 12px; }
+.sheet-meta b { color: var(--ink-1); font-weight: 600; }
+.sheet-state { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 11.5px; }
+
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 14px 16px; }
+.flow-step { border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; cursor: pointer; background: #fff; display: flex; flex-direction: column; gap: 5px; min-height: 96px; }
+.flow-step:hover { border-color: #93b4f8; }
+.flow-step.done { background: #f6fbf7; }
+.flow-step.active { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(29, 78, 216, .12); }
+.flow-top { display: flex; align-items: center; gap: 6px; }
+.flow-seq {
+  width: 18px; height: 18px; border-radius: 4px; background: var(--brand-soft); color: var(--brand);
+  font-size: 11px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0;
+}
+.flow-label { font-size: 12.5px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-concl { color: var(--ink-2); font-size: 11.5px; line-height: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.flow-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--ink-3); }
+.flow-actions { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); background: #fbfcfe; font-size: 12px; }
+.fname { font-size: 12.5px; }
+.fpath { color: var(--ink-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 16px; color: var(--ink-2); font-size: 12.5px; }
+.screen-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 14px; }
+.screen-block { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.screen-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; background: #f7f9fc; border-bottom: 1px solid var(--line); font-size: 13px; }
+.screen-head .mono { margin-left: 6px; font-size: 11px; color: var(--ink-3); }
+.screen-btns { display: flex; gap: 4px; }
+.screen-list { padding: 6px 10px; font-size: 11.5px; color: var(--ink-3); border-bottom: 1px dashed var(--line); line-height: 16px; }
+.chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 7px 10px; font-size: 11.5px; }
+.chip { padding: 1px 8px; border-radius: 10px; font-weight: 600; font-size: 11.5px; }
+.chip.hit { background: #fdeaea; color: #b42318; }
+.chip.sus { background: #fff4e5; color: #b25e09; }
+.chip.ok { background: #eef7f0; color: #15803d; }
+.chip.warn { background: #eef2ff; color: #3346b8; }
+.hint { padding: 0 10px 8px; font-size: 11.5px; color: #8a5a00; line-height: 16px; }
+.screen-foot { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--line); background: #fbfcfe; font-size: 11.5px; }
+</style>

@@ -1,0 +1,467 @@
+import re
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+
+from ..services import formula_sheet
+from ..services.docx_writer import naming
+
+# 五步作业序：与资料部现用「成分合规工作台」①→⑤ 一一对应，顺序即作业顺序，不含流程变体。
+STEP_CODES = [
+    ("check", "① 成分表与核对"),
+    ("pct", "② PCT"),
+    ("msds", "③ MSDS"),
+    ("coa", "④ CoA"),
+    ("tds", "⑤ TDS"),
+]
+STEP_STATES = [
+    ("todo", "未开始"),
+    ("running", "进行中"),
+    ("done", "已完成"),
+    ("rerun", "需重跑"),
+    ("skip", "不适用"),
+]
+
+
+class QaDocBatch(models.Model):
+    """批次作业单：一个生产批次走一遍资料部五步作业。
+
+    qa.batch 是批次事实源（qa_base），这里只挂作业过程：产品标识、五步状态、产物文件。
+    结论与产物都留痕，改上游后下游标「需重跑」而不是删记录。
+    """
+
+    _name = "qa.doc.batch"
+    _description = "批次作业单"
+    _order = "id desc"
+
+    name = fields.Char(compute="_compute_name", store=True, index=True)
+    batch_id = fields.Many2one(
+        "qa.batch", string="生产批次", required=True, ondelete="cascade", index=True
+    )
+    product_id = fields.Many2one(
+        related="batch_id.product_id", string="产品", store=True, index=True
+    )
+    lot_no = fields.Char(related="batch_id.lot_no", string="批号", store=True, index=True)
+    prod_date = fields.Date(related="batch_id.production_date", string="生产日期", store=True)
+    # 第②步「产品标识」四项：商品名走产品/编号，香型、粒径、单粒重是这一批的参数
+    flavor_name = fields.Char(string="香型", help="填「Cherry香」这种写法，PCT/TDS 抬头取它")
+    flavor_code = fields.Char(string="香精编号", index=True)
+    particle_size = fields.Char(string="粒径", help="带单位，如 3.50mm")
+    unit_weight = fields.Char(string="单粒重", help="如 21.00±1.50mg")
+    formula_customer_id = fields.Many2one("qa.doc.formula", string="客户版配方")
+    formula_customs_id = fields.Many2one("qa.doc.formula", string="海关版配方")
+    state = fields.Selection(
+        [("draft", "草稿"), ("running", "进行中"), ("done", "已完成"), ("void", "已作废")],
+        default="draft",
+        required=True,
+        index=True,
+    )
+    operator_id = fields.Many2one(
+        "res.users", string="作业人", default=lambda self: self.env.user, index=True
+    )
+    step_ids = fields.One2many("qa.doc.batch.step", "work_id", string="作业步骤")
+    screen_ids = fields.One2many("qa.doc.screen", "work_id", string="成分核对记录")
+    pct_ids = fields.One2many("qa.doc.pct", "work_id", string="产品成分分析表")
+    artifact_ids = fields.One2many("qa.doc.batch.artifact", "work_id", string="产物文件")
+    step_done_count = fields.Integer(compute="_compute_progress")
+    step_total = fields.Integer(compute="_compute_progress")
+    artifact_count = fields.Integer(compute="_compute_progress")
+    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
+    active = fields.Boolean(default=True)
+    note = fields.Text()
+
+    _uniq = models.Constraint("unique (batch_id)", "同一生产批次只开一张作业单")
+
+    @api.depends("batch_id.name", "lot_no")
+    def _compute_name(self):
+        for rec in self:
+            rec.name = "%s / %s" % (rec.batch_id.name or "?", rec.lot_no or "-")
+
+    @api.depends("step_ids.state", "artifact_ids")
+    def _compute_progress(self):
+        for rec in self:
+            rec.step_total = len(rec.step_ids)
+            rec.step_done_count = len(rec.step_ids.filtered(lambda r: r.state in ("done", "skip")))
+            rec.artifact_count = len(rec.artifact_ids)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        works = super().create(vals_list)
+        for work in works:
+            if not work.step_ids:
+                self.env["qa.doc.batch.step"].create(
+                    [
+                        {"work_id": work.id, "code": code, "seq": seq}
+                        for seq, (code, _label) in enumerate(STEP_CODES, start=1)
+                    ]
+                )
+        for work in works:
+            work._sync_state()
+        return works
+
+    # ---- 成分表导入 ------------------------------------------------------ #
+    def import_formula_sheet(self, path, apply=False, file_name=None):
+        """把调香师给的成分表读成配方行（客户版 / 海关版各一套）。
+
+        挑块规则（照工作台 stages._pick_block 的口径，不替人猜）：
+          1. 先认「产品编号 + 香精编号」都对得上的块；
+          2. 产品对不上就只按香精编号挑，并在结果里说明挑到了哪几块；
+          3. 香精编号对不上就报错，把文件里同一产品的块列出来——让改编号，不猜；
+          4. 块上没有「客户 / 海关」后缀时不动手：两版配方各填各的，猜错就印错表。
+
+        浓度取「最终表」的调整后比例（成品占比，PCT 直接印这个），原料比例另存
+        pct_flavor。kind 沿用库里已有的写法（载体会被记住），新行默认 aroma。
+        """
+        self.ensure_one()
+        book = formula_sheet.load(path)
+        notes = list(book["notes"])
+        product_code = naming.code_of(self.product_id.default_code) or (
+            self.product_id.default_code or ""
+        )
+        flavor_code = naming.code_of(self.flavor_code) or (self.flavor_code or "")
+
+        def same(a, b):
+            """两个编号算不算同一套（只放宽「同一串多了个后缀」，如 HU-72165-2B）。"""
+            a = (a or "").strip()
+            b = (b or "").strip()
+            return bool(a) and bool(b) and naming.same_code(a, b)
+
+        def product_match(block_product):
+            """成分表那格是「编号+英文品名」整串（HU-72164-2Apple胶囊），按前缀认编号。"""
+            if not product_code:
+                return False
+            return bool(re.match(re.escape(product_code) + r"(?![0-9])", block_product or ""))
+
+        picked = [
+            b for b in book["blocks"] if product_match(b["product"]) and same(b["code"], flavor_code)
+        ]
+        if not picked:
+            picked = [b for b in book["blocks"] if same(b["code"], flavor_code)]
+            if picked:
+                notes.append(
+                    "成分表里没有「%s」这个产品的块，按香精编号「%s」挑到了 %d 块"
+                    % (product_code or "（空）", flavor_code, len(picked))
+                )
+        if not picked:
+            same_product = [b for b in book["blocks"] if product_match(b["product"])]
+            if same_product:
+                raise UserError(
+                    "成分表里这个产品（%s）有 %d 块配方，但没有一块的香精编号对得上「%s」：\n\n%s\n\n"
+                    "改一下作业单上的香精编号（或把成分表里那一格改对）再导入。"
+                    % (
+                        product_code or "（空）",
+                        len(same_product),
+                        flavor_code or "（空）",
+                        "\n".join(
+                            "· %s → %s（%d 行）"
+                            % (b["product_raw"] or "（无编号）", b["flavor_raw"], b["count"])
+                            for b in same_product[:8]
+                        ),
+                    )
+                )
+            raise UserError(
+                "成分表里找不到「%s」的配方块（香精编号 %s）。\n\n"
+                "文件里一共 %d 块，前几块是：%s"
+                % (
+                    product_code or "（空）",
+                    flavor_code or "（空）",
+                    len(book["blocks"]),
+                    "、".join(b["product_raw"] or b["flavor_raw"] for b in book["blocks"][:5]),
+                )
+            )
+
+        scope_map = {"客户": "customer", "海关": "customs"}
+        variants = {}
+        for block in picked:
+            variant = scope_map.get(block["scope"])
+            if not variant:
+                raise UserError(
+                    "成分表里这块没写客户版还是海关版：\n\n"
+                    "· 产品：%s\n· 香精编号：%s（%d 行）\n\n"
+                    "在「香精编号」那一格后面加上「客户」或「海关」（例如 %s客户），"
+                    "再导入一次——两版配方各填各的，这里不替人猜。"
+                    % (
+                        block["product_raw"] or "（无编号）",
+                        block["flavor_raw"],
+                        block["count"],
+                        block["code"],
+                    )
+                )
+            if variant in variants:
+                notes.append(
+                    "「%s」这一版有两条块（%s / %s），用行数多的那条"
+                    % (variant, variants[variant]["flavor_raw"], block["flavor_raw"])
+                )
+                if block["count"] <= variants[variant]["count"]:
+                    continue
+            variants[variant] = block
+
+        Formula = self.env["qa.doc.formula"]
+        Ingredient = self.env["qa.doc.ingredient"]
+        stamp = fields.Datetime.now().strftime("%Y-%m-%d %H:%M")
+        result = {"sheet": book["sheet"], "file": file_name or "", "notes": notes, "variants": []}
+        for variant, block in variants.items():
+            lines = block["rows"]
+            warnings = []
+            if block["missing_en"]:
+                warnings.append("有 %d 行没写英文名称" % block["missing_en"])
+            if block["missing_cas"]:
+                warnings.append("有 %d 行没写 CAS 号" % block["missing_cas"])
+            if abs(block["pct_finished_sum"] - 90.0) > 0.05:
+                warnings.append("成品占比合计 %g%%，应为 90%%" % block["pct_finished_sum"])
+            formula = Formula.search(
+                [
+                    ("product_id", "=", self.product_id.id),
+                    ("flavor_code", "=", block["code"]),
+                    ("variant", "=", variant),
+                    ("version", "=", "v1"),
+                ],
+                limit=1,
+            )
+            info = {
+                "market": variant,
+                "market_label": "客户版" if variant == "customer" else "海关版",
+                "formula_id": formula.id or False,
+                "created": not bool(formula),
+                "rows": len(lines),
+                "pct_finished_sum": block["pct_finished_sum"],
+                "pct_flavor_sum": block["pct_flavor_sum"],
+                "missing_en": block["missing_en"],
+                "missing_cas": block["missing_cas"],
+                "warnings": warnings,
+            }
+            if apply:
+                vals = {
+                    "name": "%s / %s" % (block["code"], info["market_label"]),
+                    "product_id": self.product_id.id,
+                    "flavor_code": block["code"],
+                    "variant": variant,
+                    "version": "v1",
+                    "note": "成分表导入：%s「%s」表 %s（%d 行）"
+                    % (file_name or "", book["sheet"], stamp, len(lines)),
+                }
+                # kind 要在大扫除之前记住：载体（MCT）这类不能因为重导就变回 aroma
+                kinds = (
+                    {line.material_name_cn: line.kind for line in formula.ingredient_ids}
+                    if formula
+                    else {}
+                )
+                if formula:
+                    formula.ingredient_ids.unlink()
+                    formula.write(vals)
+                else:
+                    formula = Formula.create(vals)
+                Ingredient.create(
+                    [
+                        {
+                            "formula_id": formula.id,
+                            "seq": seq,
+                            "material_name_cn": row["cn_raw"] or row["cn"],
+                            "material_name_en": row["en_raw"] or row["en"],
+                            "cas_no": row["cas"],
+                            "pct_flavor": row["pct_flavor"],
+                            "pct_finished": row["pct_finished"],
+                            "kind": kinds.get(row["cn_raw"] or row["cn"]) or "aroma",
+                        }
+                        for seq, row in enumerate(lines, start=1)
+                    ]
+                )
+                info["formula_id"] = formula.id
+                if variant == "customer":
+                    self.formula_customer_id = formula.id
+                else:
+                    self.formula_customs_id = formula.id
+            result["variants"].append(info)
+        result["applied"] = bool(apply)
+        return result
+
+    # ---- 按名录补 CAS ---------------------------------------------------- #
+    def fill_missing_cas(self, apply=False):
+        """配方行里 CAS 空着的，按「许可添加剂名录」按名字查一个补上。
+
+        只做确定性匹配（名录里的别名整串相等），查不到的把候选（suggest）列出来让人看，
+        绝不按相似度自动填——PCT/MSDS 上的 CAS 猜错没人看得出来。
+        """
+        self.ensure_one()
+        formulas = self._ensure_formulas()
+        Additive = self.env["qa.doc.additive"]
+        matched, missing = [], []
+        for formula in formulas.values():
+            for line in formula.ingredient_ids:
+                if line.cas_no:
+                    continue
+                cas, basis, rec = Additive.cas_for(line.material_name_cn, line.material_name_en)
+                if cas:
+                    matched.append(
+                        {
+                            "formula_id": formula.id,
+                            "ingredient_id": line.id,
+                            "market": formula.variant,
+                            "name_cn": line.material_name_cn,
+                            "cas_no": cas,
+                            "basis": basis,
+                            "additive": "%s %s#%d" % (rec.list_code, rec.table_code, rec.seq),
+                        }
+                    )
+                    if apply:
+                        line.write({"cas_no": cas})
+                else:
+                    missing.append(
+                        {
+                            "formula_id": formula.id,
+                            "ingredient_id": line.id,
+                            "market": formula.variant,
+                            "name_cn": line.material_name_cn,
+                            "name_en": line.material_name_en,
+                            "suggest": Additive.suggest(line.material_name_cn, line.material_name_en, 3),
+                        }
+                    )
+        return {"applied": bool(apply), "matched": matched, "missing": missing}
+
+    def _ensure_formulas(self):
+        """认出这张作业单要核的两版配方（客户版/海关版）。
+
+        作业单上没挂钩时按「同产品 + 同香精编号 + 同版本」去找最近的一版并回填，
+        找不到就只核挂上的那一版——不编数据，缺哪版在结论里说清楚。
+        """
+        self.ensure_one()
+        Formula = self.env["qa.doc.formula"]
+        out = {}
+        for variant, fld in (("customer", "formula_customer_id"), ("customs", "formula_customs_id")):
+            formula = self[fld]
+            if not formula:
+                domain = [("product_id", "=", self.product_id.id), ("variant", "=", variant), ("active", "=", True)]
+                if self.flavor_code:
+                    formula = Formula.search(
+                        domain + [("flavor_code", "=", self.flavor_code)], order="version desc, id desc", limit=1
+                    )
+                if not formula:
+                    formula = Formula.search(domain, order="version desc, id desc", limit=1)
+                if formula:
+                    self.write({fld: formula.id})
+            if formula:
+                out[variant] = formula
+        if not out:
+            raise UserError(
+                "这张作业单的产品还没有配方，先在「配方成分」里录入 %s 的客户版/海关版配方。"
+                % (self.product_id.display_name or "")
+            )
+        return out
+
+    def _apply_screen_conclusion(self):
+        """把两版核对的结论压成一行写进第①步，状态由人工点了才算完成。"""
+        self.ensure_one()
+        screens = self.env["qa.doc.screen"].search([("work_id", "=", self.id), ("state", "=", "done")])
+        if not screens:
+            return
+        parts = []
+        for screen in screens.sorted(lambda r: r.market):
+            parts.append(
+                "%s 禁用 %d / 疑似 %d / 不在 %d"
+                % (screen.market == "customer" and "客户版" or "海关版",
+                   screen.hit_count, screen.suspect_count, screen.clear_count)
+            )
+        step = self.step_ids.filtered(lambda r: r.code == "check")[:1]
+        if step:
+            vals = {"conclusion": "；".join(parts)}
+            if step.state == "todo":
+                vals["state"] = "running"
+            step.write(vals)
+
+    def _apply_pct_conclusion(self):
+        """把两版 PCT 的填表结果压成一行写进第②步，状态由人工点了才算完成。"""
+        self.ensure_one()
+        pcts = self.env["qa.doc.pct"].search([("work_id", "=", self.id), ("state", "=", "done")])
+        if not pcts:
+            return
+        parts = []
+        for rec in pcts.sorted(lambda r: r.market):
+            label = "客户版" if rec.market == "customer" else "海关版"
+            parts.append(
+                "%s 基础料 %g%%（%d 行）+ 香精 %g%%（%d 行）= %g%%"
+                % (label, rec.base_total, rec.base_n, rec.flavor_total, rec.row_count, rec.grand_total)
+            )
+        warns = [w for rec in pcts for w in (rec.warning_text or "").splitlines() if w.strip()]
+        step = self.step_ids.filtered(lambda r: r.code == "pct")[:1]
+        if step:
+            vals = {"conclusion": "；".join(parts)}
+            if warns:
+                vals["note"] = "\n".join(warns)
+            step.write(vals)
+
+    def _sync_state(self):
+        """整体状态由步骤推出：全完成→已完成；有进展→进行中；否则草稿。"""
+        for rec in self:
+            if rec.state == "void":
+                continue
+            total = len(rec.step_ids)
+            done = len(rec.step_ids.filtered(lambda r: r.state in ("done", "skip")))
+            touched = len(rec.step_ids.filtered(lambda r: r.state != "todo"))
+            if total and done == total:
+                rec.state = "done"
+            elif touched:
+                rec.state = "running"
+            else:
+                rec.state = "draft"
+
+
+class QaDocBatchStep(models.Model):
+    """作业步骤：每张作业单固定五行，状态、结论、留痕时间都在这里。"""
+
+    _name = "qa.doc.batch.step"
+    _description = "批次作业步骤"
+    _order = "work_id, seq"
+
+    work_id = fields.Many2one("qa.doc.batch", required=True, ondelete="cascade", index=True)
+    seq = fields.Integer(default=1, required=True)
+    code = fields.Selection(STEP_CODES, required=True)
+    state = fields.Selection(STEP_STATES, default="todo", required=True, index=True)
+    conclusion = fields.Char(string="结论摘要", help="一行字，说明这一步跑出了什么")
+    note = fields.Text()
+    updated_at = fields.Datetime(string="最近更新", default=fields.Datetime.now)
+    company_id = fields.Many2one(related="work_id.company_id", store=True, index=True)
+
+    _uniq = models.Constraint("unique (work_id, code)", "同一作业单内步骤不重复")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get("state") and vals["state"] != "todo":
+                vals.setdefault("updated_at", fields.Datetime.now())
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if "state" in vals or "conclusion" in vals:
+            vals.setdefault("updated_at", fields.Datetime.now())
+        res = super().write(vals)
+        self.mapped("work_id")._sync_state()
+        return res
+
+
+class QaDocBatchArtifact(models.Model):
+    """产物文件：工作台吐出的 xlsx/docx 逐份登记，客户版/海关版分开记。"""
+
+    _name = "qa.doc.batch.artifact"
+    _description = "批次产物文件"
+    _order = "work_id, step_code, id"
+
+    work_id = fields.Many2one("qa.doc.batch", required=True, ondelete="cascade", index=True)
+    step_code = fields.Selection(STEP_CODES, string="所属步骤", required=True, index=True)
+    market = fields.Selection(
+        [("none", "通用"), ("customer", "客户版"), ("customs", "海关版")],
+        string="适用市场",
+        default="none",
+        required=True,
+    )
+    file_name = fields.Char(string="文件名", required=True)
+    file_size = fields.Integer(string="字节数")
+    kind = fields.Selection(
+        [("xlsx", "Excel"), ("docx", "Word"), ("pdf", "PDF"), ("image", "图片"), ("other", "其他")],
+        default="docx",
+        required=True,
+    )
+    path = fields.Char(string="服务器路径", help="留痕用：产物在磁盘上的位置")
+    file_sha256 = fields.Char(string="SHA256", help="交样/留档时填，防替换")
+    generated_at = fields.Datetime(string="生成时间", default=fields.Datetime.now)
+    company_id = fields.Many2one(related="work_id.company_id", store=True, index=True)
+    note = fields.Char()

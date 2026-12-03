@@ -19,6 +19,15 @@
 
 ## 1. 版本历史
 
+### [20.0.1.25.0] — 2026-12-04 — MSDS 四份版式写入器（与工作台 0 差异）
+
+- 新增 `services/docx_writer/msds.py`：工作台 `msds.py`（69,038 B）原样搬入，只改三处——`import yaml` 去掉（版式改为扫 `static/docx/msds/`）、hazard 引用改 `from .. import hazard`、模板/象形图目录改到模块 `static`
+- 覆盖第 1 部分（其他名称按商品名）、第 2 部分（按判定重排 CLP 表 + 象形图/信号词/H 码/预防-响应-处置 P 码）、第 3 部分（逐行组分表）、第 9 部分（密度/溶解度/单粒胶囊重/外观/pH/气味）、第 11/12 部分（毒性/生态，ECHA 卷宗优先、库补缺）、第 16 部分（制表人/日期）
+- 等价性验证：工作台 `msds.py` 与移植版喂**同一套输入**（5 行组分 + 同一份 tox + 同一 hazard 结果 + 物理常数 + 标识 + 签署）→ 输出 **段落 0 差异（34/34）/ 表格行 0 差异（17 张表）**
+- 新增 `toxlib.merge_records()`：合成 msds 要的 `{cas: {oral_ch, oral_en, …}}`（ECHA 优先、毒理库补缺，中英各一套）
+- 用例 97 个 0 failed / 0 error（新增 `tests/test_msds_writer.py` 2 个：四份版式都在、填一份客户版中文并校验第 1/2/3/11 部分）
+- 下一步：`qa.doc.msds` 模型 + `POST /batches/<id>/msds`（一次出四份）+ 第③步前端（密度/溶解度/单粒胶囊重/外观/pH/制表人 输入框 + 下载）
+
 ### [20.0.1.24.0] — 2026-12-04 — MSDS 第 2 部分判定引擎（CLP 加和）
 
 - 新增 `services/hazard.py`：工作台 `hazard.py` 原样搬入（37,007 B，纯 stdlib）——CLP 附件一加和规则、SCL 按危类卡（harmonized/all/off）、M 因子、象形图/信号词/预防-响应-处置 P 码、H 码中英文字

@@ -141,6 +141,38 @@ def merge(recs: dict, cases, lib: dict | None = None, lang: str = "ch"):
     return out, stat
 
 
+def merge_records(recs: dict, cases, lib: dict | None = None) -> dict:
+    """合成 msds.fill 要的原始记录：{cas: {oral_ch, oral_en, dermal_ch, …}}。
+
+    口径与 merge 一样（ECHA 优先、库补缺），只是输出成「带 _ch/_en 后缀」的原始形状：
+    ECHA 有哪一档就用它的中文/英文；ECHA 没有那一档，用库里的值（中文原样、
+    英文换种属写法）。两边都没有就不写这个键，msds 会印「无数据」。
+    """
+    lib = load() if lib is None else lib
+    out = {}
+    for cas in cases:
+        src = dict(recs.get(cas) or {})
+        item = lib.get(cas) or {}
+        rec = {}
+        for key, _pats in FIELDS:
+            v_ch = str(src.get(key + "_ch") or "").strip()
+            v_en = str(src.get(key + "_en") or "").strip()
+            if v_ch or v_en:
+                if v_ch:
+                    rec[key + "_ch"] = v_ch
+                if v_en:
+                    rec[key + "_en"] = v_en
+                continue
+            lib_v = item.get(key) or ""
+            if lib_v and not _is_empty(lib_v):
+                rec[key + "_ch"] = lib_v
+                rec[key + "_en"] = to_en(lib_v)
+        if rec:
+            rec["ok"] = True
+        out[cas] = rec
+    return out
+
+
 def merge_all(recs: dict, cases, lib: dict | None = None):
     """四份文件都要的同一套数：中英各一份（EN 值由 ECHA 的 _en 或库里换写法）。"""
     lib = load() if lib is None else lib

@@ -908,12 +908,19 @@ class QaDocsApi(http.Controller):
     @api
     def batch_create(self, **kw):
         data = body()
+        Work = request.env["qa.doc.batch"]
         raw_product = data.get("product_id")
-        if not raw_product:
-            raise UserError("请先选产品。")
-        product = request.env["product.product"].browse(int(raw_product)).exists()
-        if not product:
-            raise UserError("产品不存在。")
+        product_text = (data.get("product_text") or "").strip()
+        created = False
+        if product_text:
+            # 操作人员自己填「编号 品名」；库里没有就建一个产品（不再逼人去下拉里挑）
+            product, created = Work.resolve_product(product_text)
+        elif raw_product:
+            product = request.env["product.product"].browse(int(raw_product)).exists()
+            if not product:
+                raise UserError("产品不存在。")
+        else:
+            raise UserError("请填产品（编号 + 品名）。")
         lot_no = (data.get("lot_no") or "").strip() or None
         prod_date = (data.get("production_date") or "").strip() or None
         Batch = request.env["qa.batch"]
@@ -940,7 +947,9 @@ class QaDocsApi(http.Controller):
                 "note": (data.get("note") or "").strip() or None,
             }
         )
-        return self._ser_work(work, with_steps=True)
+        payload = self._ser_work(work, with_steps=True)
+        payload["product_created"] = created
+        return payload
 
     @http.route(
         API + "/batches/<int:work_id>/steps/<string:code>",
@@ -1506,7 +1515,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.14.0",
+            "module_version": "20.0.1.15.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

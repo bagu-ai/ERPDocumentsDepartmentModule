@@ -147,7 +147,9 @@
 不存在或无权访问 → 422 `{"error":{"code":"rejected","message":"批次作业单不存在或无权访问。"}}`。
 
 ### POST /batches
-必填 `product_id`（`product.product`）；可选 `lot_no` / `production_date`（YYYY-MM-DD）/ `flavor_name` / `flavor_code` / `particle_size` / `unit_weight` / `note`。
+产品二选一：`product_text`（**操作人员手填的「编号 品名」**，推荐）或 `product_id`（后端兼容用）。
+`product_text` 走 `qa.doc.batch.resolve_product()`：先按编号找（`default_code =ilike`）、再按品名找，都没有才 `product.product` 建一个；返回值多一个 `product_created` 告诉你是不是新建的（前端据此提醒「填错了去产品里改」）。多重空格不会建出重复产品。
+可选 `lot_no` / `production_date`（YYYY-MM-DD）/ `flavor_name` / `flavor_code` / `particle_size` / `unit_weight` / `note`。
 行为：按 `qa.batch.find_batch("capsule", product, lot_no, prod_date)` 找既有批次，没有就建一条 `qa.batch`（`batch_type=capsule`、`state=running`）；随后建作业单并自动生成 5 行步骤。
 重复：同一 `qa.batch` 已有作业单 → 422「该批次已有作业单，请直接在列表里打开。」。缺产品 → 422「请先选产品。」。
 返回体等同 `GET /batches/&lt;id&gt;`（含 `steps[]`）。
@@ -328,6 +330,7 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.15.0 | 2026-12-04 | `POST /batches` 支持 `product_text`：操作人员手填「编号 品名」，库里没有就自动建产品（`resolve_product`，先编号再品名，不产生重复）；返回带 `product_created` |
 | 20.0.1.14.0 | 2026-12-04 | 新增产品默认基础料 `qa.doc.base.default`：新建作业单自动带出、与默认值不一致会提示、`POST /batches/<id>/base/promote` 存为默认值 |
 | 20.0.1.13.0 | 2026-12-04 | 新增添加剂名录 `qa.doc.additive(.list)`（YQ 52/53—2015，981 条）与 `POST /batches/<id>/formula/fill-cas`（确定性匹配补 CAS，相似度只给候选） |
 | 20.0.1.12.0 | 2026-12-04 | 新增成分表导入 `POST /batches/<id>/formula/import`：真实成分表（最终/明细/汇总）→ 客户版+海关版配方行，干跑预览、整份替换、`kind` 沿用；实测作业单 1 导入后重填 PCT 与工作台产物 0 差异 |

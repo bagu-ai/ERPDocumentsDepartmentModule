@@ -42,7 +42,7 @@ const filters = reactive({ q: '', state: '' })
 const dialog = reactive({ visible: false, saving: false })
 const products = ref([])
 const form = reactive({
-  product_id: null,
+  product_text: '',
   lot_no: '',
   production_date: '',
   flavor_name: '',
@@ -308,6 +308,20 @@ async function setStep(code, state) {
   }
 }
 
+function queryProducts(query, cb) {
+  const q = String(query || '').trim().toLowerCase()
+  const list = (products.value || [])
+    .filter(
+      (p) =>
+        !q ||
+        String(p.default_code || '').toLowerCase().includes(q) ||
+        String(p.name || '').toLowerCase().includes(q)
+    )
+    .slice(0, 20)
+    .map((p) => ({ value: (p.default_code ? p.default_code + ' ' : '') + p.name }))
+  cb(list)
+}
+
 async function openCreate() {
   dialog.visible = true
   try {
@@ -320,16 +334,21 @@ async function openCreate() {
 }
 
 async function submitCreate() {
-  if (!form.product_id) {
-    ElMessage.warning('请先选产品')
+  if (!String(form.product_text || '').trim()) {
+    ElMessage.warning('请填产品（编号 + 品名）')
     return
   }
   dialog.saving = true
   try {
     const created = await api.createBatch({ ...form })
+    if (created && created.product_created && created.product) {
+      ElMessage.warning(
+        '库里原来没有这个产品，已新建：' + created.product.name + '（如填错了去「产品」里改）'
+      )
+    }
     dialog.visible = false
     Object.assign(form, {
-      product_id: null,
+      product_text: '',
       lot_no: '',
       production_date: '',
       flavor_name: '',
@@ -746,17 +765,17 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
     <el-dialog v-model="dialog.visible" title="新建批次作业单" width="620px">
       <el-form label-width="92px" label-position="right">
         <el-form-item label="产品" required>
-          <div class="muted" style="font-size: 11.5px; width: 100%; margin-bottom: 2px" v-if="products.length">
-            可选 {{ products.length }} 个（产品主数据只在 ERP「产品」里维护，资料部不自己造产品）
+          <el-autocomplete
+            v-model="form.product_text"
+            :fetch-suggestions="queryProducts"
+            placeholder="照实填：编号 + 品名，如 HU-72261-2 芳香胶囊（Apple）"
+            style="width: 100%"
+            clearable
+            :trigger-on-focus="false"
+          />
+          <div class="muted" style="font-size: 11.5px; width: 100%; margin-top: 2px">
+            直接填就行，不必先建产品：库里没有的会自动建；出现的是已有产品，点一下可复用。
           </div>
-          <el-select v-model="form.product_id" filterable placeholder="选产品" style="width: 100%">
-            <el-option
-              v-for="p in products"
-              :key="p.id"
-              :label="(p.default_code ? p.default_code + ' ' : '') + p.name"
-              :value="p.id"
-            />
-          </el-select>
         </el-form-item>
         <el-form-item label="批号">
           <el-input v-model="form.lot_no" placeholder="如 261126-001" />

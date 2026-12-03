@@ -101,6 +101,40 @@ class QaDocBatch(models.Model):
             work._sync_state()
         return works
 
+    # ---- 产品：操作人员自己填 -------------------------------------------- #
+    @api.model
+    def resolve_product(self, text):
+        """把操作人员手填的「编号 品名」认成产品；没有就建一个。返回 (产品, 是否新建)。
+
+        为什么不让人只能从下拉里选：产品主数据是共享层，资料部只管填单子；
+        下拉里没有的产品（新香型、客户专供）必须能照实填。但同时**不要因为多打一个空格
+        就建出一个重复产品**——先按编号找、再按品名找，都没有才建。
+        """
+        raw = " ".join(str(text or "").split()).strip()
+        if not raw:
+            raise UserError("请填产品（编号 + 品名，如 HU-72261-2 芳香胶囊（Apple））。")
+        Product = self.env["product.product"]
+        # 第一段像编号（字母数字带连字符）就当编号，剩下的是品名
+        code, name = "", raw
+        first, _, rest = raw.partition(" ")
+        if first and rest and re.match(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$", first):
+            code, name = first, rest.strip()
+        elif re.match(r"^[A-Za-z]{1,4}-\d", raw) and " " not in raw:
+            code, name = raw, raw
+        if code:
+            hit = Product.search([("default_code", "=ilike", code)], limit=1)
+            if hit:
+                return hit, False
+        hit = Product.search([("name", "=ilike", name)], limit=1)
+        if hit:
+            return hit, False
+        if name == raw and code:
+            hit = Product.search([("name", "=ilike", raw)], limit=1)
+            if hit:
+                return hit, False
+        product = Product.create({"name": name or raw, "default_code": code or False})
+        return product, True
+
     # ---- 成分表导入 ------------------------------------------------------ #
     def import_formula_sheet(self, path, apply=False, file_name=None):
         """把调香师给的成分表读成配方行（客户版 / 海关版各一套）。

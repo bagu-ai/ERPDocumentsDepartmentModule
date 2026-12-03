@@ -94,11 +94,21 @@ function applyRows(list, extraNote) {
 }
 
 function triggerImage() {
-  if (imgInput.value) imgInput.value.click()
+  const el = imgInput.value
+  if (el && typeof el.click === 'function') {
+    el.click()
+    return
+  }
+  ElMessage.error('选择图片的入口没挂上（前端组件问题），刷新页面再试')
 }
 
 function triggerExcel() {
-  if (xlsInput.value) xlsInput.value.click()
+  const el = xlsInput.value
+  if (el && typeof el.click === 'function') {
+    el.click()
+    return
+  }
+  ElMessage.error('选择 Excel 的入口没挂上（前端组件问题），刷新页面再试')
 }
 
 async function onImage(event) {
@@ -279,10 +289,13 @@ function fillFromTemplate() {
           </el-table>
         </div>
 
-        <input ref="imgInput" type="file" accept="image/*" style="display: none" @change="onImage" />
-        <input ref="xlsInput" type="file" accept=".xlsx,.xlsm" style="display: none" @change="onExcel" />
       </el-tab-pane>
     </el-tabs>
+
+    <!-- 隐藏的文件选择框只能放一份、且不能放在 v-for 里：
+         同名 ref 在 v-for 里会收集成数组，imgInput.value.click() 就点不动了 -->
+    <input ref="imgInput" type="file" accept="image/*" style="display: none" @change="onImage" />
+    <input ref="xlsInput" type="file" accept=".xlsx,.xlsm" style="display: none" @change="onExcel" />
 
     <template #footer>
       <el-button @click="visible = false">关闭</el-button>

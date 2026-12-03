@@ -7,7 +7,7 @@
 品管资料：把来源文件变成**事实**，事实经**规则/模板/投影**生成**文档**，支持判定、签发、重发、作废与回查。
 负责人：资料部。只维护 `qa_doc_*` 表；依赖 `qa_base`、`platform_core`，**不得依赖** `qa_flavor` / `qa_capsule`。
 
-- 版本：20.0.1.21.0（`__manifest__.py`）
+- 版本：20.0.1.22.0（`__manifest__.py`）
 - 依赖：`qa_base`；Python 依赖 `python-docx`（`import docx`，缺了模块装不上）
 - 识别依赖：PP-OCR（`rapidocr_onnxruntime`）**不装在 Odoo 的 venv 里**——跑不起来时自动找一个装了它的解释器（本机 `D:\python\python3.13.12\python.exe`，与工作台打包内置同一套），选中的写进系统参数 `qa_docs.ocr_python`
 - 数据：`data/qa_doc_field_data.xml`（136 个字段注册）、`data/qa_doc_pct_data.xml`（PCT 两份版式登记）、`security/`（资料组权限）
@@ -45,6 +45,7 @@
 - 配方：客户版/海关版分别成行，成品% 与香精内% 都落库。
 - 第①步成分核对：库里的配方成分 × 启用禁用清单逐行判，出 xlsx 并登记产物；缺 CAS 的行会标出来（只按名字比对，不等于已排除风险）。
 - 添加剂名录：YQ 52/53—2015 附录 A 入 `qa.doc.additive`（981 条），`cas_for()` 按别名查 CAS、`suggest()` 给候选；接口 `POST /batches/<id>/formula/fill-cas` 补配方行缺的 CAS。解析 `scripts/parse_yq_additives.py`、导入 `scripts/import_additives.py`。
+- ③ MSDS（**数据源已备、生成尚未接**）：`services/echa.py` 查 ECHA（EC 号/分类/SCL/M 因子）、`data-samples/组分毒性库.csv`（62 条 CAS 的经口/经皮/吸入/鱼/甲壳/藻）、`static/docx/msds/` 四份版式（客户/海关 × 中/英）+ GHS 象形图；`scripts/check_echa.py` 可自检连通性。
 - 第④步 CoA：`services/coa_ocr.py` + `services/docx_writer/coa.py` + `qa.doc.coa` + `POST /batches/<id>/coa`（两张记录表图 → 一份英文 CoA）；④ 那一栏是两个拖图区 + 签发日期 + 下载。
 - 第⑤步 TDS：`services/docx_writer/tds.py` + `qa.doc.tds` + `POST /batches/<id>/tds`（上传 CoA docx → 客户版/海关版）；⑤ 那一栏是拖 CoA 的区，出完可下载。
 - 全屏作业流程：`/qa/docs/batches/<id>/flow`（同 BatchView，flow 模式：左五步竖排 + 右当前步 + 上一步/下一步/完成本步并继续 + 定论）。新建/认领后直接进这个界面，一整套走完才能定论（`qa.doc.batch.conclude()`，少步报少哪几步）。

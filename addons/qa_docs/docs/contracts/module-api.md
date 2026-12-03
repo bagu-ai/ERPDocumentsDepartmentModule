@@ -361,6 +361,7 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.22.0 | 2026-12-04 | MSDS 数据源准备：`services/echa.py`（ECHA CHEM 公开数据：EC 号 / 统一分类 + 标定业界分类 / SCL / M 因子，带 500 重试与 403 报错）、`static/docx/msds/*.docx` 四份版式 + 5 个 GHS 象形图、`data-samples/组分毒性库.csv`（62 条 CAS 的六格毒性数）；`scripts/check_echa.py` 连通性自检 |
 | 20.0.1.21.0 | 2026-12-04 | CoA 修两处：`_save_upload` 文件名改用 uuid（Odoo 的 `Datetime.now()` 微秒恒为 0，同一秒连传两张会互相覆盖——图一被图二顶掉）；两张记录表放反时自动换回来，认错时错误信息带上文件名与「认出来的是哪张」 |
 | 20.0.1.20.0 | 2026-12-04 | 第④步 CoA 落地：`services/coa_ocr.py`（记录表按标签找值）+ `services/docx_writer/coa.py`（填 25 处）+ `qa.doc.coa` + 3 个端点；用样例两张记录表跑出与工作台 `HU-72164-2 Certificate of Analyse.docx` 逐格 0 差异 |
 | 20.0.1.19.0 | 2026-12-04 | 第⑤步 TDS 落地：`services/docx_writer/tds.py`（移植工作台 tds.py：标题/批号/表头/12 行质检/香型段/组分/页眉日期）+ `qa.doc.tds` + 3 个端点；与工作台真产物逐行比对 0 差异（只多页眉 `Code：…` 那行） |

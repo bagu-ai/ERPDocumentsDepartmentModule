@@ -101,6 +101,17 @@ class QaDocBatch(models.Model):
             work._sync_state()
         return works
 
+    # ---- 还没开单的批次 -------------------------------------------------- #
+    @api.model
+    def pending_batches(self):
+        """还没开作业单的胶囊批次（批次由上游建，资料部认领即可，不再手打一遍）。"""
+        Batch = self.env["qa.batch"]
+        taken = self.search([]).mapped("batch_id").ids
+        domain = [("batch_type", "=", "capsule")]
+        if taken:
+            domain.append(("id", "not in", taken))
+        return Batch.search(domain, order="production_date desc, id desc")
+
     # ---- 产品：操作人员自己填 -------------------------------------------- #
     @api.model
     def resolve_product(self, text):

@@ -24,6 +24,12 @@ const pctRunning = ref(false) // ② PCT 正在填
 const pctDetails = ref({}) // PCT 版本 -> 明细（逐行成分）
 const baseDialog = ref(false) // 「色素成分填写」窗口
 const formulaDialog = reactive({ visible: false }) // 拖/粘 成分表的入口
+// 新建作业单：默认从「还没开单的批次」认领，手工建批次收成次要入口
+const createMode = ref('pick')
+const pending = ref([])
+const pendingQuery = ref('')
+const pendingLoading = ref(false)
+const pickedBatch = ref(null)
 const importDialog = reactive({ visible: false, busy: false, file: null, summary: null })
 const pcts = computed(() => (current.value && current.value.pcts) || [])
 
@@ -308,6 +314,25 @@ async function setStep(code, state) {
   }
 }
 
+async function loadPending() {
+  pendingLoading.value = true
+  try {
+    const got = await api.pendingBatches({ q: pendingQuery.value })
+    pending.value = got.items || []
+    if (pickedBatch.value && !pending.value.some((b) => b.id === pickedBatch.value.id)) {
+      pickedBatch.value = null
+    }
+  } catch (e) {
+    ElMessage.error(e.message || '读不到待开单批次')
+  } finally {
+    pendingLoading.value = false
+  }
+}
+
+function pickBatch(row) {
+  pickedBatch.value = row
+}
+
 function queryProducts(query, cb) {
   const q = String(query || '').trim().toLowerCase()
   const list = (products.value || [])
@@ -324,23 +349,44 @@ function queryProducts(query, cb) {
 
 async function openCreate() {
   dialog.visible = true
+  createMode.value = 'pick'
+  pickedBatch.value = null
+  pendingQuery.value = ''
+  await loadPending()
   try {
-    // 每次打开都拉一次：新产品在主数据里建好后，这里直接就能选
     const meta = await api.meta()
     products.value = meta.products || []
   } catch (e) {
-    ElMessage.error(e.message)
+    /* 产品建议拿不到不影响认领批次 */
   }
 }
 
 async function submitCreate() {
-  if (!String(form.product_text || '').trim()) {
-    ElMessage.warning('请填产品（编号 + 品名）')
-    return
+  let payload
+  if (createMode.value === 'pick') {
+    // 从已有批次认领：产品/批号/生产日期都是批次上的，不再重打
+    if (!pickedBatch.value) {
+      ElMessage.warning('先在左边列表里点一个批次')
+      return
+    }
+    payload = {
+      batch_id: pickedBatch.value.id,
+      flavor_code: form.flavor_code,
+      flavor_name: form.flavor_name,
+      particle_size: form.particle_size,
+      unit_weight: form.unit_weight,
+      note: form.note,
+    }
+  } else {
+    if (!String(form.product_text || '').trim()) {
+      ElMessage.warning('请填产品名（如 HU-72260-2B）')
+      return
+    }
+    payload = { ...form }
   }
   dialog.saving = true
   try {
-    const created = await api.createBatch({ ...form })
+    const created = await api.createBatch(payload)
     if (created && created.product_created && created.product) {
       ElMessage.warning(
         '库里原来没有这个产品，已新建：' + created.product.name + '（如填错了去「产品」里改）'
@@ -780,26 +826,77 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
     />
 
     <el-dialog v-model="dialog.visible" title="新建批次作业单" width="620px">
-      <el-form label-width="92px" label-position="right">
-        <el-form-item label="产品名" required>
-          <el-autocomplete
-            v-model="form.product_text"
-            :fetch-suggestions="queryProducts"
-            placeholder="如 HU-72260-2B"
-            style="width: 100%"
-            clearable
-            :trigger-on-focus="false"
-          />
-          <div class="muted" style="font-size: 11.5px; width: 100%; margin-top: 2px">
-            直接填产品名（如 HU-72260-2B），库里没有会自动建；带 A、B、C… 的按前面那串（HU-72260-2）认同一套成分。
-          </div>
-        </el-form-item>
-        <el-form-item label="批号">
-          <el-input v-model="form.lot_no" placeholder="如 261126-001" />
-        </el-form-item>
-        <el-form-item label="生产日期">
-          <el-date-picker v-model="form.production_date" type="date" value-format="YYYY-MM-DD" placeholder="选日期" style="width: 100%" />
-        </el-form-item>
+      <el-radio-group v-model="createMode" size="small" style="margin-bottom: 10px">
+        <el-radio-button label="pick">从已有批次开单（推荐）</el-radio-button>
+        <el-radio-button label="manual">批次还没进 ERP：手工建</el-radio-button>
+      </el-radio-group>
+
+      <div v-if="createMode === 'pick'">
+        <div class="muted" style="font-size: 12px; margin-bottom: 6px">
+          产品 / 批号 / 生产日期都是批次上现成的，这里只认领、不再重打一遍。
+        </div>
+        <el-input
+          v-model="pendingQuery"
+          size="small"
+          placeholder="搜批号 / 产品编号 / 品名"
+          clearable
+          style="margin-bottom: 8px"
+          @keyup.enter="loadPending"
+          @clear="loadPending"
+        />
+        <el-table
+          :data="pending"
+          size="small"
+          height="240"
+          row-key="id"
+          highlight-current-row
+          v-loading="pendingLoading"
+          empty-text="没有待开单的批次（都开过了）"
+          @current-change="(row) => { if (row) pickBatch(row) }"
+        >
+          <el-table-column label="产品" min-width="180">
+            <template #default="{ row }">
+              <div>{{ row.product ? row.product.name : '—' }}</div>
+              <div class="muted mono">{{ row.product ? row.product.code : '' }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="批号" width="126">
+            <template #default="{ row }"><span class="mono">{{ row.lot_no || '—' }}</span></template>
+          </el-table-column>
+          <el-table-column label="生产日期" width="104" prop="production_date" />
+          <el-table-column label="批次" width="110">
+            <template #default="{ row }"><span class="mono">{{ row.name }}</span></template>
+          </el-table-column>
+        </el-table>
+        <div class="muted" style="font-size: 11.5px; margin-top: 6px">
+          共 {{ pending.length }} 个待开单批次；
+          <span v-if="pickedBatch">已选：{{ pickedBatch.name }} · {{ pickedBatch.product ? pickedBatch.product.code : '' }}</span>
+          <span v-else>还没选（在表里点一行）</span>
+        </div>
+      </div>
+
+      <el-form label-width="92px" label-position="right" style="margin-top: 10px">
+        <template v-if="createMode === 'manual'">
+          <el-form-item label="产品名" required>
+            <el-autocomplete
+              v-model="form.product_text"
+              :fetch-suggestions="queryProducts"
+              placeholder="如 HU-72260-2B"
+              style="width: 100%"
+              clearable
+              :trigger-on-focus="false"
+            />
+            <div class="muted" style="font-size: 11.5px; width: 100%; margin-top: 2px">
+              直接填产品名（如 HU-72260-2B），库里没有会自动建；带 A、B、C… 的按前面那串认同一套成分。
+            </div>
+          </el-form-item>
+          <el-form-item label="批号">
+            <el-input v-model="form.lot_no" placeholder="如 261126-001" />
+          </el-form-item>
+          <el-form-item label="生产日期">
+            <el-date-picker v-model="form.production_date" type="date" value-format="YYYY-MM-DD" placeholder="选日期" style="width: 100%" />
+          </el-form-item>
+        </template>
         <el-form-item label="香精编号">
           <el-input v-model="form.flavor_code" placeholder="如 SS-102398-5(客户)" />
         </el-form-item>
@@ -818,7 +915,7 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
       </el-form>
       <template #footer>
         <el-button @click="dialog.visible = false">取消</el-button>
-        <el-button type="primary" :loading="dialog.saving" @click="submitCreate">建立作业单</el-button>
+        <el-button type="primary" :loading="dialog.saving" @click="submitCreate">{{ createMode === 'pick' ? '认领开单' : '建立作业单' }}</el-button>
       </template>
     </el-dialog>
   </div>

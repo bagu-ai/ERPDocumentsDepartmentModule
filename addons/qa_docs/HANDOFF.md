@@ -7,7 +7,7 @@
 品管资料：把来源文件变成**事实**，事实经**规则/模板/投影**生成**文档**，支持判定、签发、重发、作废与回查。
 负责人：资料部。只维护 `qa_doc_*` 表；依赖 `qa_base`、`platform_core`，**不得依赖** `qa_flavor` / `qa_capsule`。
 
-- 版本：20.0.1.16.0（`__manifest__.py`）
+- 版本：20.0.1.17.0（`__manifest__.py`）
 - 依赖：`qa_base`；Python 依赖 `python-docx`（`import docx`，缺了模块装不上）
 - 识别依赖：PP-OCR（`rapidocr_onnxruntime`）**不装在 Odoo 的 venv 里**——跑不起来时自动找一个装了它的解释器（本机 `D:\python\python3.13.12\python.exe`，与工作台打包内置同一套），选中的写进系统参数 `qa_docs.ocr_python`
 - 数据：`data/qa_doc_field_data.xml`（136 个字段注册）、`data/qa_doc_pct_data.xml`（PCT 两份版式登记）、`security/`（资料组权限）
@@ -45,6 +45,7 @@
 - 配方：客户版/海关版分别成行，成品% 与香精内% 都落库。
 - 第①步成分核对：库里的配方成分 × 启用禁用清单逐行判，出 xlsx 并登记产物；缺 CAS 的行会标出来（只按名字比对，不等于已排除风险）。
 - 添加剂名录：YQ 52/53—2015 附录 A 入 `qa.doc.additive`（981 条），`cas_for()` 按别名查 CAS、`suggest()` 给候选；接口 `POST /batches/<id>/formula/fill-cas` 补配方行缺的 CAS。解析 `scripts/parse_yq_additives.py`、导入 `scripts/import_additives.py`。
+- 开单方式：默认**从「还没开单的胶囊批次」认领**（`pending_batches()` + `GET /pending-batches`）；批次还没进 ERP 时才手工建（产品名 + 批号 + 日期）。作业单与批次 1:1，但作业单单独成表（资料部作业过程，不写进共享批次表）。
 - **编号后缀口径**（用户 2026-12-04 明确）：`HU-72260-2B` 是 `HU-72260-2` 的另一批生产，成分一模一样；对编号、认成分表配方时一律按基础编号 `HU-72260-2` 比（`naming.base_code()` 削掉尾部 A/B/C/D）。
 - 建作业单的产品由操作人员手填「编号 品名」或只填一串编号（此时产品名=编号）（`qa.doc.batch.resolve_product()`：先按编号找、再按品名找，都没有才建产品，多重空格不产生重复）；产品主数据仍归共享层。
 - 产品默认基础料：`qa.doc.base.default`（产品 × 口径）；新建作业单自动带出快照，与默认值不一致时 PCT 会提醒；`POST /batches/<id>/base/promote` 把当前这一份存成默认值；回填脚本 `scripts/promote_base_to_default.py`。
@@ -72,7 +73,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（72 个用例，最近一次 0 failed / 0 error，2026-12-04）
+# 只跑资料部测试（75 个用例，最近一次 0 failed / 0 error，2026-12-04）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init

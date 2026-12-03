@@ -146,8 +146,16 @@
 - `artifacts[]`：全部产物 `id / step_code / market / market_label / file_name / file_size / kind / kind_label / path / file_sha256 / generated_at`
 不存在或无权访问 → 422 `{"error":{"code":"rejected","message":"批次作业单不存在或无权访问。"}}`。
 
+### GET /pending-batches
+还没开作业单的**胶囊批次**（`qa.batch.batch_type = capsule` 且没有 `qa.doc.batch`）：产品 / 批号 / 生产日期都是批次上现成的，资料部认领即可，不再手打一遍。
+查询参数 `q`（批号 / 产品编号 / 品名，子串、不区分大小写）；返回 `{total, items:[{id, name, lot_no, production_date, qty, state, state_label, product:{id,name,code}}]}`（最多 100 条）。
+
 ### POST /batches
-产品二选一：`product_text`（**操作人员手填的「编号 品名」**，推荐）或 `product_id`（后端兼容用）。
+三种开单方式，按优先级：
+1. `batch_id`：**从已有批次认领**（推荐）——批次是上游建的，只建作业单，产品/批号/日期不重填；该批次已有作业单 → 422「该批次已有作业单…」
+2. `product_text`（**操作人员手填的「编号 品名」或只填编号**）：批次还没进 ERP 时，按产品+批号+日期找/建批次再开单
+3. `product_id`：后端兼容用
+
 `product_text` 走 `qa.doc.batch.resolve_product()`：先按编号找（`default_code =ilike`）、再按品名找，都没有才 `product.product` 建一个（**只填一串编号时，产品名与编号都用这串**，如 `HU-72260-2B`）；返回值多一个 `product_created` 告诉你是不是新建的（前端据此提醒「填错了去产品里改」）。多重空格不会建出重复产品。
 可选 `lot_no` / `production_date`（YYYY-MM-DD）/ `flavor_name` / `flavor_code` / `particle_size` / `unit_weight` / `note`。
 行为：按 `qa.batch.find_batch("capsule", product, lot_no, prod_date)` 找既有批次，没有就建一条 `qa.batch`（`batch_type=capsule`、`state=running`）；随后建作业单并自动生成 5 行步骤。
@@ -330,6 +338,7 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.17.0 | 2026-12-04 | 新增 `GET /pending-batches`（还没开单的胶囊批次）与 `POST /batches` 的 `batch_id` 认领开单；前端「新建作业单」默认改成从批次列表点选，手工建批次收成次要页签 |
 | 20.0.1.16.0 | 2026-12-04 | 产品只填一串编号（如 `HU-72260-2B`）时，产品名与编号都用这串；**带 A/B/C… 后缀的按基础编号 `HU-72260-2` 认同一套成分**：成分表导入按基础编号配块，`_ensure_formulas()` 在本产品没配方时向兄弟产品借（借来的不回填作业单字段） |
 | 20.0.1.15.0 | 2026-12-04 | `POST /batches` 支持 `product_text`：操作人员手填「编号 品名」，库里没有就自动建产品（`resolve_product`，先编号再品名，不产生重复）；返回带 `product_created` |
 | 20.0.1.14.0 | 2026-12-04 | 新增产品默认基础料 `qa.doc.base.default`：新建作业单自动带出、与默认值不一致会提示、`POST /batches/<id>/base/promote` 存为默认值 |

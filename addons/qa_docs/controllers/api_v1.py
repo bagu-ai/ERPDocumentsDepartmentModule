@@ -904,11 +904,67 @@ class QaDocsApi(http.Controller):
             raise UserError("批次作业单不存在或无权访问。")
         return self._ser_work(work, with_steps=True)
 
+    @http.route(API + "/pending-batches", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def pending_batches(self, **kw):
+        """还没开作业单的批次：资料部认领用（产品/批号/日期都是现成的，不用再打一遍）。"""
+        args = request.httprequest.args
+        q = (args.get("q") or "").strip()
+        batches = request.env["qa.doc.batch"].pending_batches()
+        if q:
+            low = q.lower()
+            batches = batches.filtered(
+                lambda b: low in (b.name or "").lower()
+                or low in (b.lot_no or "").lower()
+                or low in (b.product_id.name or "").lower()
+                or low in (b.product_id.default_code or "").lower()
+            )
+        items = []
+        for b in batches[:100]:
+            items.append(
+                {
+                    "id": b.id,
+                    "name": s(b.name),
+                    "lot_no": s(b.lot_no),
+                    "production_date": d(b.production_date),
+                    "qty": b.qty,
+                    "state": b.state,
+                    "state_label": selection(b, "state"),
+                    "product": {
+                        "id": b.product_id.id,
+                        "name": s(b.product_id.name),
+                        "code": s(b.product_id.default_code),
+                    },
+                }
+            )
+        return {"total": len(batches), "items": items}
+
     @http.route(API + "/batches", type="http", auth="user", methods=["POST"], csrf=False)
     @api
     def batch_create(self, **kw):
         data = body()
         Work = request.env["qa.doc.batch"]
+        raw_batch = data.get("batch_id")
+        if raw_batch:
+            # 从已有批次开单：批次是上游建好的，这里只建作业单
+            batch = request.env["qa.batch"].browse(int(raw_batch)).exists()
+            if not batch:
+                raise UserError("批次不存在。")
+            if Work.search_count([("batch_id", "=", batch.id)]):
+                raise UserError("该批次已有作业单，请直接在列表里打开。")
+            work = Work.create(
+                {
+                    "batch_id": batch.id,
+                    "flavor_name": (data.get("flavor_name") or "").strip() or None,
+                    "flavor_code": (data.get("flavor_code") or "").strip() or None,
+                    "particle_size": (data.get("particle_size") or "").strip() or None,
+                    "unit_weight": (data.get("unit_weight") or "").strip() or None,
+                    "note": (data.get("note") or "").strip() or None,
+                }
+            )
+            payload = self._ser_work(work, with_steps=True)
+            payload["product_created"] = False
+            return payload
         raw_product = data.get("product_id")
         product_text = (data.get("product_text") or "").strip()
         created = False
@@ -1515,7 +1571,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.16.0",
+            "module_version": "20.0.1.17.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

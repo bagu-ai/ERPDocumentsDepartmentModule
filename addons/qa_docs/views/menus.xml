@@ -13,6 +13,8 @@
               action="action_qa_doc_check_summary" sequence="25"/>
     <menuitem id="menu_docs_fact" name="事实" parent="menu_docs_root"
               action="action_qa_doc_fact" sequence="30"/>
+    <menuitem id="menu_docs_fact_entry" name="事实录入" parent="menu_docs_root"
+              action="action_qa_doc_fact_entry" sequence="31"/>
     <menuitem id="menu_docs_formula" name="配方与成分" parent="menu_docs_root"
               action="action_qa_doc_formula" sequence="40"/>
     <menuitem id="menu_docs_source" name="素材" parent="menu_docs_root"

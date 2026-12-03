@@ -19,6 +19,14 @@
 
 ## 1. 版本历史
 
+### [20.0.1.6.0] — 2026-12-03 — 商品入口：从产品表单进入事实录入
+
+- 继承 `product.template` 表单：新增「资料事实」智能按钮（仅 `qa_docs.group_docs_user` 可见），显示该商品的事实条数，点击进入该商品的事实列表（`domain=[('product_id.product_tmpl_id','=',id)]`）
+- 单变体商品自动带 `default_product_id`；`default_entity_key` 取商品编码，无编码退回商品名；**不预填任何事实值**——口径见 `docs/contracts/events.md` §3.2（值必须真实测算后由使用者录入，商品名由使用者选定）
+- 新增动作 `action_qa_doc_fact_entry`（事实录入）与菜单项「事实录入」；事实搜索新增「商品 / 批次」分组
+- 非资料组用户（其他部门）在产品页看到的计数恒为 0、点入口被 `AccessError` 拒绝，不会抛权限栈
+- 测试 27 个用例（新增 `tests/test_entry.py` 3 个）**0 failed / 0 error**；`qa_docs` 版本 20.0.1.6.0，tag `qa_docs-20.0.1.6.0`
+
 ### [20.0.1.5.0] — 2026-12-03 — 前端补全：资料部页面全量可用
 
 - **视图 39 个**（14 list / 11 form / 14 search）：新增 `qa.doc.template`、`qa.doc.rule`、`qa.doc.projection`、`qa.doc.rule.run` 的表单；14 个模型全部具备列表 + 搜索（分组/过滤）。`qa.doc.banlist.line`、`qa.doc.source.slice` 目前只有列表（在父表单内联维护），未做独立表单

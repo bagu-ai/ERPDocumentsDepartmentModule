@@ -502,6 +502,17 @@
         <field name="res_model">qa.doc.fact</field>
         <field name="view_mode">list,form</field>
     </record>
+    <!-- 录入入口：值由使用者真实测算后填入（events.md §3.2），不带任何默认值 -->
+    <record id="action_qa_doc_fact_entry" model="ir.actions.act_window">
+        <field name="name">事实录入</field>
+        <field name="res_model">qa.doc.fact</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'default_entity_type': 'product'}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">从商品进入，录入该商品的资料事实</p>
+            <p>数值必须真实测算后再填（粒径 / 单粒重 / 压破力…）；商品名由使用者选定是哪一个商品。也可在「产品」表单上点「资料事实」按钮直达。</p>
+        </field>
+    </record>
     <record id="action_qa_doc_field" model="ir.actions.act_window">
         <field name="name">字段注册</field>
         <field name="res_model">qa.doc.field</field>
@@ -770,6 +781,8 @@
                 <filter name="f_customs" string="海关版" domain="[('variant', '=', 'customs')]"/>
                 <filter name="f_pending" string="待确认" domain="[('state', '=', 'pending')]"/>
                 <group>
+                    <filter name="g_product" string="商品" context="{'group_by': 'product_id'}"/>
+                    <filter name="g_batch" string="批次" context="{'group_by': 'batch_id'}"/>
                     <filter name="g_variant" string="版本" context="{'group_by': 'variant'}"/>
                     <filter name="g_field" string="字段" context="{'group_by': 'field_code'}"/>
                     <filter name="g_entity" string="实体类型" context="{'group_by': 'entity_type'}"/>

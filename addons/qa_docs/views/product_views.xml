@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 产品表单上的资料事实入口（前端口径：从商品进入，值由使用者录入） -->
+    <record id="view_product_template_form_docs_entry" model="ir.ui.view">
+        <field name="name">product.template.form.docs.entry</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_open_qa_doc_facts" type="object"
+                        class="oe_stat_button" icon="fa-flask"
+                        groups="qa_docs.group_docs_user,base.group_system"
+                        help="查看/录入该商品的资料事实（F01 商品名、F06 粒径、F07 单粒重、F25 压破力…）">
+                    <field name="qa_doc_fact_count" widget="statinfo" string="资料事实"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

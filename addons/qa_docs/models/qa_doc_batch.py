@@ -96,6 +96,8 @@ class QaDocBatch(models.Model):
                     ]
                 )
         for work in works:
+            # 新产品有默认基础料（色素）就带出来，省得每批重填、也免得忘填照模板印错配比
+            self.env["qa.doc.base.default"].snapshot_to_work(work)
             work._sync_state()
         return works
 

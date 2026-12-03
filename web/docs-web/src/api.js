@@ -130,6 +130,7 @@ export const api = {
   base: (id) => request(`/batches/${id}/base`),
   saveBase: (id, body) => request(`/batches/${id}/base`, { method: 'POST', body }),
   clearBase: (id, market) => request(`/batches/${id}/base/${market}`, { method: 'DELETE' }),
+  promoteBase: (id, market) => request(`/batches/${id}/base/promote`, { method: 'POST', body: { market } }),
   baseOcr: (id, file) => {
     const fd = new FormData()
     fd.append('file', file)

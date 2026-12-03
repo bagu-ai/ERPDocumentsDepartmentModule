@@ -181,6 +181,7 @@ class QaDocPct(models.Model):
 
         # 基础料（色素那几行）：作业单上填/识别过就用那几行，没有就照模板
         base_rows = self.env["qa.doc.base"].form_rows_for(work, market)
+        base_diffs = self.env["qa.doc.base"].diff_from_default(work, market)
         try:
             data, result = pct.render(src, items, ident=ident, header=header, base_rows=base_rows)
         except ValueError as exc:                       # PctError 也是 ValueError
@@ -188,6 +189,8 @@ class QaDocPct(models.Model):
         base_text = (
             "作业单填的 %d 行" % len(base_rows) if base_rows else "照模板 %d 行" % result.base_n
         )
+        if base_diffs:
+            result.warnings.append("基础料与产品默认值不一致：" + "；".join(base_diffs))
 
         dirname = os.path.join(odoo_config["data_dir"], "qa_docs", "pct")
         os.makedirs(dirname, exist_ok=True)

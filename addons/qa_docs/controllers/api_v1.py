@@ -1191,6 +1191,20 @@ class QaDocsApi(http.Controller):
         Base = request.env["qa.doc.base"]
         rec = Base.find_for(work, market)
         template_rows, template_total = self._base_template_rows(market)
+        default = request.env["qa.doc.base.default"].find_for(work.product_id, market)
+        default_payload = (
+            {
+                "id": default.id,
+                "source": default.source,
+                "source_label": selection(default, "source"),
+                "note": s(default.note),
+                "line_count": default.line_count,
+                "total_ratio": default.total_ratio,
+                "rows": default.rows(),
+            }
+            if default
+            else None
+        )
         payload = {
             "market": market,
             "market_label": dict(Base._fields["market"].selection).get(market, market),
@@ -1208,6 +1222,9 @@ class QaDocsApi(http.Controller):
             ],
             "template_rows": template_rows,
             "template_total": template_total,
+            # 产品默认值（新建作业单时会带出来这份）与「这一批跟默认值差在哪」
+            "default": default_payload,
+            "diff_from_default": self.env["qa.doc.base"].diff_from_default(work, market),
         }
         return payload
 
@@ -1256,6 +1273,36 @@ class QaDocsApi(http.Controller):
         if not work:
             raise UserError("批次作业单不存在或无权访问。")
         request.env["qa.doc.base"].save_rows(work, market, [], source="manual")
+        return self._base_payload(work)
+
+    @http.route(
+        API + "/batches/<int:work_id>/base/promote",
+        type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_base_promote(self, work_id, **kw):
+        """把这一单这一口径的基础料存成产品默认值（以后新作业单自动带出）。
+
+        默认值只影响**新建**的作业单；已有的作业单保持自己的快照，不会被改写。
+        """
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        data = body()
+        market = (data.get("market") or "").strip()
+        if market not in dict(request.env["qa.doc.base"]._fields["market"].selection):
+            raise UserError("适用版本不合法：%s" % market)
+        rec = request.env["qa.doc.base"].find_for(work, market)
+        if not rec or not rec.line_ids:
+            raise UserError("这一单这一版还没填基础料，先把行填好再存成默认值。")
+        rows = [
+            {"cn": line.name_cn, "en": line.name_en, "ratio": line.ratio, "cas_no": line.cas_no}
+            for line in rec.line_ids.sorted(lambda r: (r.seq, r.id))
+        ]
+        request.env["qa.doc.base.default"].save_rows(
+            work.product_id, market, rows, source=rec.source,
+            note="来自作业单 %s（%s）" % (work.name or work.id, rec.note or ""),
+        )
         return self._base_payload(work)
 
     def _save_upload(self, field_name="file", exts=(".png", ".jpg", ".jpeg", ".bmp", ".webp")):
@@ -1459,7 +1506,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.13.0",
+            "module_version": "20.0.1.14.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

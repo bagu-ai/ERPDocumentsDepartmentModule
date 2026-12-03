@@ -19,6 +19,15 @@
 
 ## 1. 版本历史
 
+### [20.0.1.14.0] — 2026-12-04 — 产品默认基础料（色素）：新建作业单自动带出
+
+- 新增 `qa.doc.base.default` / `.line`：一个产品一个口径一份默认基础料，建作业单时**复制**成 `qa.doc.base` 快照（note 记「按产品默认值带出」）——复制不是引用，改默认值不动历史单，批次能复现当年印的是什么
+- `qa.doc.batch.create()` 里自动带出；`qa.doc.base.diff_from_default()` 比「这一批 vs 默认值」，填 PCT 时把差异写进 warnings（只提示，不拦）
+- 接口：`GET /batches/<id>/base` 增加 `default` 与 `diff_from_default[]`；新增 `POST /batches/<id>/base/promote`（把这一单这一份存成默认值）
+- 前端「色素成分填写」窗口：显示产品默认值、差异逐条提示、新增「存为产品默认值」按钮
+- 回填脚本 `scripts/promote_base_to_default.py`（只补没有默认值的，已有默认值不动）
+- 生产库实测：回填 2 份（HU-72164-2 客户 5 行/10.0%、海关 4 行/10.0%），作业单 1 的 `diff_from_default` 0 条、重填 PCT 41,397 B / 41,009 B 且 `warnings=[]`；用例 62 个 0 failed / 0 error（新增 `tests/test_base_default.py` 4 个）
+
 ### [20.0.1.13.0] — 2026-12-04 — 添加剂名录（YQ 52/53—2015）+ 按名录补 CAS
 
 - 新增 `qa.doc.additive.list` / `qa.doc.additive`：把两份中国烟草总公司企业标准的「附录 A」搬进库

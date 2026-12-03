@@ -151,6 +151,34 @@ class QaDocBase(models.Model):
         rec = self.find_for(work, market)
         return rec.form_rows() if rec else None
 
+    @api.model
+    def diff_from_default(self, work, market):
+        """作业单上这份基础料与产品默认值差在哪；没默认值 / 一样就返回 []。
+
+        只用于**提示**，不拦着人存：批与批之间确实可能不一样，但变了要让人看见。
+        """
+        default = self.env["qa.doc.base.default"].find_for(work.product_id, market)
+        rec = self.find_for(work, market)
+        if not default or not default.line_ids or not rec or not rec.line_ids:
+            return []
+        want = [(l.name_cn, round(l.ratio or 0.0, 3), l.cas_no or "") for l in default.line_ids]
+        have = [(l.name_cn, round(l.ratio or 0.0, 3), l.cas_no or "") for l in rec.line_ids]
+        if have == want:
+            return []
+        diffs = []
+        for cn, ratio, cas in have:
+            hit = next((w for w in want if w[0] == cn), None)
+            if not hit:
+                diffs.append("「%s」不在产品默认值里" % cn)
+            elif abs(hit[1] - ratio) > 1e-6:
+                diffs.append("「%s」%g%%（默认 %g%%）" % (cn, ratio, hit[1]))
+            elif hit[2] != cas:
+                diffs.append("「%s」CAS %s（默认 %s）" % (cn, cas or "空", hit[2] or "空"))
+        for cn, ratio, _cas in want:
+            if not any(h[0] == cn for h in have):
+                diffs.append("产品默认值里的「%s」被删掉了" % cn)
+        return diffs
+
 
 class QaDocBaseLine(models.Model):
     """基础料的一行：中文名 / 英文名 / 浓度% / CAS号。"""
@@ -168,3 +196,135 @@ class QaDocBaseLine(models.Model):
     company_id = fields.Many2one(related="base_id.company_id", store=True, index=True)
 
     _uniq = models.Constraint("unique (base_id, seq)", "同一份基础料里行号不重复")
+
+
+class QaDocBaseDefault(models.Model):
+    """产品级默认基础料：一个产品一个口径一份，新建作业单时带出来。
+
+    为什么要这一层：基础料（色素配比）是跟着产品走的，但 qa.doc.base 存的是
+    「作业单 × 口径」——下一批新建作业单时什么都没有，PCT 就照模板印上一批/别的产品的
+    色素配比，印出来还看不出来。这一层是**默认值来源**，作业单上那份是**这一批的快照**：
+    改了产品默认值，历史作业单不受影响（批次要能复现当年印的是什么）。
+    """
+
+    _name = "qa.doc.base.default"
+    _description = "产品默认基础料（色素）"
+    _order = "product_id, market"
+
+    product_id = fields.Many2one("product.product", string="产品", required=True, index=True)
+    market = fields.Selection(MARKETS, string="适用版本", required=True, index=True)
+    name = fields.Char(compute="_compute_name", store=True)
+    source = fields.Selection(SOURCES, string="从哪来的", default="manual", required=True)
+    note = fields.Char(string="说明")
+    line_ids = fields.One2many("qa.doc.base.default.line", "default_id", string="默认基础料行")
+    line_count = fields.Integer(compute="_compute_totals")
+    total_ratio = fields.Float(string="合计%", compute="_compute_totals", digits=(10, 3))
+    total_ok = fields.Boolean(string="合计对得上", compute="_compute_totals")
+    operator_id = fields.Many2one("res.users", string="录入人", default=lambda self: self.env.user)
+    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
+
+    _uniq = models.Constraint("unique (product_id, market)", "同一产品同一口径只留一份默认基础料")
+
+    @api.depends("product_id.name", "market")
+    def _compute_name(self):
+        for rec in self:
+            rec.name = "%s / %s 默认基础料" % (
+                rec.product_id.display_name or "?", MARKET_LABEL.get(rec.market, "")
+            )
+
+    @api.depends("line_ids.ratio")
+    def _compute_totals(self):
+        for rec in self:
+            total = sum(rec.line_ids.mapped("ratio"))
+            rec.line_count = len(rec.line_ids)
+            rec.total_ratio = round(total, 3)
+            rec.total_ok = bool(rec.line_ids) and abs(total - BASE_TOTAL) <= TOLERANCE
+
+    # ---- 读写 ------------------------------------------------------------ #
+    @api.model
+    def find_for(self, product, market):
+        return self.search([("product_id", "=", product.id), ("market", "=", market)], limit=1)
+
+    @api.model
+    def save_rows(self, product, market, rows, source="manual", note=None):
+        """整份替换产品默认基础料；rows 为空 = 删掉这份默认值。"""
+        if market not in MARKET_LABEL:
+            raise UserError("适用版本不合法：%s" % market)
+        product.ensure_one()
+        clean = parse_rows(rows)
+        rec = self.find_for(product, market)
+        if not clean:
+            if rec:
+                rec.unlink()
+            return self.browse()
+        vals = {
+            "product_id": product.id,
+            "market": market,
+            "source": source if source in dict(SOURCES) else "manual",
+            "note": (note or "").strip() or False,
+        }
+        if rec:
+            rec.line_ids.unlink()
+            rec.write(vals)
+        else:
+            rec = self.create(vals)
+        self.env["qa.doc.base.default.line"].create(
+            [dict(row, default_id=rec.id, seq=seq) for seq, row in enumerate(clean, start=1)]
+        )
+        return rec
+
+    def rows(self):
+        """默认值那几行（接口/前端看用）。"""
+        self.ensure_one()
+        return [
+            {"seq": line.seq, "cn": line.name_cn, "en": line.name_en,
+             "pct": "%.3f" % (line.ratio or 0.0), "cas": line.cas_no}
+            for line in self.line_ids.sorted(lambda r: (r.seq, r.id))
+        ]
+
+    @api.model
+    def snapshot_to_work(self, work):
+        """把产品默认值复制成这张作业单的基础料快照（作业单上已有就跳过）。
+
+        复制而不是引用：这一批印出去的是什么，要能一直查得到，后面改产品默认值不许动它。
+        """
+        work.ensure_one()
+        Base = self.env["qa.doc.base"]
+        made = []
+        for market in MARKET_LABEL:
+            default = self.find_for(work.product_id, market)
+            if not default or not default.line_ids:
+                continue
+            if Base.find_for(work, market):
+                continue
+            rows = [
+                {"cn": line.name_cn, "en": line.name_en, "ratio": line.ratio, "cas_no": line.cas_no}
+                for line in default.line_ids.sorted(lambda r: (r.seq, r.id))
+            ]
+            rec = Base.save_rows(
+                work, market, rows, source=default.source,
+                note="按产品默认值带出：%s（默认值来源：%s）"
+                     % (default.name or "", default.note or default.source),
+            )
+            made.append(rec)
+        return made
+
+
+class QaDocBaseDefaultLine(models.Model):
+    """产品默认基础料的一行。"""
+
+    _name = "qa.doc.base.default.line"
+    _description = "产品默认基础料明细"
+    _order = "default_id, seq"
+
+    default_id = fields.Many2one(
+        "qa.doc.base.default", required=True, ondelete="cascade", index=True
+    )
+    seq = fields.Integer(default=1, required=True)
+    name_cn = fields.Char(string="主要成分", required=True)
+    name_en = fields.Char(string="英文名称")
+    ratio = fields.Float(string="浓度%", digits=(10, 3))
+    cas_no = fields.Char(string="CAS号")
+    company_id = fields.Many2one(related="default_id.company_id", store=True, index=True)
+
+    _uniq = models.Constraint("unique (default_id, seq)", "同一份默认基础料里行号不重复")

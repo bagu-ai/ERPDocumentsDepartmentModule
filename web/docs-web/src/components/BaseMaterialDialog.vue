@@ -158,6 +158,20 @@ async function save() {
   }
 }
 
+async function promoteToDefault() {
+  busy.value = 'promote'
+  try {
+    const payload = await api.promoteBase(props.workId, active.value)
+    pickMarkets(payload)
+    ElMessage.success('已存成产品默认值：以后这个产品新建作业单会自动带出这几行')
+    emit('saved', payload)
+  } catch (e) {
+    ElMessage.error(e.message || '存成默认值失败')
+  } finally {
+    busy.value = ''
+  }
+}
+
 async function restoreTemplate() {
   busy.value = 'clear'
   try {
@@ -203,6 +217,7 @@ function fillFromTemplate() {
           <el-button size="small" @click="fillFromTemplate">把模板那几行摆进来</el-button>
           <el-button size="small" @click="addRow">加一行</el-button>
           <div class="spacer" />
+          <el-button size="small" :disabled="busy !== ''" :loading="busy === 'promote'" @click="promoteToDefault">存为产品默认值</el-button>
           <el-button size="small" :disabled="busy !== ''" @click="restoreTemplate">恢复照模板</el-button>
           <el-button size="small" type="primary" :loading="busy === 'save'" @click="save">保存这一版</el-button>
         </div>
@@ -210,6 +225,13 @@ function fillFromTemplate() {
         <div class="muted tpl-line" v-if="current">
           模板：{{ current.template_rows.length }} 行 / 合计 {{ current.template_total }}%
           <span v-if="current.saved">　现存：{{ current.row_count }} 行 / {{ current.total_ratio }}%（{{ current.source_label }}{{ current.note ? ' · ' + current.note : '' }}）</span>
+        </div>
+        <div class="muted tpl-line" v-if="current && current.default">
+          产品默认值：{{ current.default.line_count }} 行 / {{ current.default.total_ratio }}%（{{ current.default.source_label }}{{ current.default.note ? ' · ' + current.default.note : '' }}）——新建作业单会自动带这份
+        </div>
+        <div class="muted tpl-line" v-if="current && !current.default">这个产品还没有默认基础料：填好这一份后点「存为产品默认值」，下批新建作业单就不用再填</div>
+        <div class="hint" v-for="(d, i) in (current && current.diff_from_default ? current.diff_from_default : [])" :key="'d' + i">
+          与产品默认值不一致：{{ d }}
         </div>
 
         <div class="note" v-if="note">{{ note }}</div>

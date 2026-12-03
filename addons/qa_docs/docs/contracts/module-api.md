@@ -269,6 +269,21 @@ HTTP 实测（2026-12-04 00:08，快照库临时实例 :8071，`admin` 会话）
 ### DELETE /batches/&lt;id&gt;/base/&lt;market&gt;
 删掉这一口径 → 回到照模板。返回体同 GET。
 
+### 产品默认基础料（新建作业单自动带出）
+
+> 基础料（色素配比）跟着**产品**走，但 `qa.doc.base` 存的是「作业单 × 口径」。为免每批重填、也免忘填照模板印错配比，新增 `qa.doc.base.default` / `.line`：一个产品一个口径一份默认值。
+> 新建作业单时（`qa.doc.batch.create()` 里）把默认值**复制**成该单的 `qa.doc.base` 快照（note 记「按产品默认值带出」）——是复制不是引用：改了默认值，历史作业单保持当年那份。
+
+`GET /batches/<id>/base` 每个市场的返回里多了两项：
+- `default`：`{id, source, source_label, note, line_count, total_ratio, rows[]}`（该产品这一版的默认值；null = 还没设）
+- `diff_from_default[]`：这一单的基础料与默认值差在哪（文本数组；一样就是空）。填 PCT 时若有差异，会追加进 `warnings`：「基础料与产品默认值不一致：…」
+
+### POST /batches/<id>/base/promote
+请求体：`{"market": "customer"|"customs"}`。把**这一单这一版**现有的基础料存成产品默认值（`note` 记来自哪张作业单）。默认值只影响**新建**的作业单，已有作业单不动。这一版还没填基础料 → 422「这一单这一版还没填基础料…」。返回体同 `GET /batches/<id>/base`。
+
+回填历史数据：`scripts/promote_base_to_default.py`（Odoo shell 跑；只补「产品 + 口径还没有默认值」的，已有默认值不动）。
+
+实测（生产库 erp_qc_test，2026-12-04）：回填 2 份默认值——HU-72164-2 客户版 5 行/10.0%、海关版 4 行/10.0%（note 记「回填：来自作业单 B/2026/0001 / 201026-004」）；`GET /batches/1/base` 两版 `diff_from_default` 均为 0 条；重填 PCT 41,397 B / 41,009 B、`warnings=[]`。用例 62 个 0 failed / 0 error（新增 `tests/test_base_default.py` 4 个：自动带出、改默认值不动老单、差异提示、没默认值不带）。
 ### POST /batches/&lt;id&gt;/base/ocr（multipart/form-data）
 表单字段 `file` = 一张「基础料/色素」截图或照片（≤12 MB）。**只认不存**，返回：
 `{"rows":[{"cn":"琼脂","en":"","pct":"6.233","cas":"","sec":"客户","score":0.857}],"totals":[{"sec":"客户","pct":10.0}],"blocks":4,"ms":3421,"note":"认出 4 行：客户版 4 行"}`
@@ -313,6 +328,7 @@ PP-OCR（`rapidocr_onnxruntime`，离线，模型随包，不联网也不上传�
 | 20.0.1.7.0 修订③ | 2026-12-03 | 新增 `GET /formulas`、`GET /formulas/<id>`：配方成分与启用清单逐条比对（第 9 页「配方成分」） |
 | 20.0.1.8.0 修订④ | 2026-12-03 | 新增批次作业（`qa.doc.batch` / `.step` / `.artifact`）与 5 个端点 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`；新建「批次作业」页（第 10 页），实测 2 张作业单 / 10 步 / 22 个产物 |
 | 20.0.1.9.0 | 2026-12-03 | 新增第①步成分核对（`qa.doc.screen` / `.line`）与 3 个端点 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`（本节为补记：代码先落、契约后补） |
+| 20.0.1.14.0 | 2026-12-04 | 新增产品默认基础料 `qa.doc.base.default`：新建作业单自动带出、与默认值不一致会提示、`POST /batches/<id>/base/promote` 存为默认值 |
 | 20.0.1.13.0 | 2026-12-04 | 新增添加剂名录 `qa.doc.additive(.list)`（YQ 52/53—2015，981 条）与 `POST /batches/<id>/formula/fill-cas`（确定性匹配补 CAS，相似度只给候选） |
 | 20.0.1.12.0 | 2026-12-04 | 新增成分表导入 `POST /batches/<id>/formula/import`：真实成分表（最终/明细/汇总）→ 客户版+海关版配方行，干跑预览、整份替换、`kind` 沿用；实测作业单 1 导入后重填 PCT 与工作台产物 0 差异 |
 | 20.0.1.11.0 | 2026-12-04 | 新增基础料（色素）成分：`qa.doc.base` / `.line` + 5 个端点（`GET/POST /batches/<id>/base`、`DELETE /batches/<id>/base/<market>`、`POST /batches/<id>/base/ocr`、`POST /batches/<id>/base/excel`）；图片识别沿用工作台 PP-OCR（`services/base_ocr.py`，可进程内或外部解释器跑，解释器自动探测并写 `qa_docs.ocr_python`）；PCT 填表改为「有基础料用基础料、没有照模板」；批次页新增「② PCT」卡片与「色素成分填写」窗口（`web/docs-web/src/components/BaseMaterialDialog.vue`，构建产物已在 `static/docs-web`） |

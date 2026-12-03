@@ -702,6 +702,7 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
                   <el-button size="small" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
                   <el-button size="small" @click="baseDialog = true">色素成分填写</el-button>
                   <el-button size="small" type="primary" :loading="pctRunning" @click="runPct([])">填 PCT</el-button>
+                  <el-button size="small" @click="router.push({ name: 'batch-flow', params: { id: current.id } })">进入流程</el-button>
                 </div>
               </div>
             </div>
@@ -1348,4 +1349,22 @@ onMounted(() => loadList(route.params.id ? Number(route.params.id) : null))
 .msds-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .msds-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 @media (max-width: 1100px) { .msds-grid { grid-template-columns: 1fr 1fr; } }
+
+/* ---- 整页排版优化（2026-12-04）：卡片铺满、页脚不重叠、抬头按钮一行 ---- */
+.step-panel > .card { width: 100%; }
+.work-layout { gap: 10px; padding: 10px 14px 4px; }
+.sheet-head { padding: 10px 14px 8px; align-items: flex-start; }
+.sheet-title { font-size: 16px; line-height: 22px; }
+.sheet-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+.sheet-actions { justify-content: flex-end; margin-top: 6px; }
+.sheet-actions .el-button { margin-left: 0; }
+.screen-grid { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 10px; padding: 10px 12px; }
+.screen-block { max-width: 100%; }
+.screen-block .el-table { font-size: 12px; }
+.screen-foot { flex-wrap: wrap; row-gap: 2px; }
+.screen-foot .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-step { padding: 7px 9px; }
+.rail-concl { font-size: 11px; line-height: 14px; }
+.card-head h2 { font-size: 13.5px; }
+@media (max-width: 1280px) { .screen-grid { grid-template-columns: 1fr; } }
 </style>

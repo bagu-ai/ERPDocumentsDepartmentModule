@@ -19,6 +19,60 @@
 
 ## 1. 版本历史
 
+### [20.0.1.13.0] — 2026-12-04 — 添加剂名录（YQ 52/53—2015）+ 按名录补 CAS
+
+- 新增 `qa.doc.additive.list` / `qa.doc.additive`：把两份中国烟草总公司企业标准的「附录 A」搬进库
+  - YQ 52—2015 烟草制品许可使用的添加剂名单：**797 条**（附录 A.1，序号 1..797）
+  - YQ 53—2015 烟草制品临时许可使用的添加剂名单：**184 条**（表 A.1 178 条 + 表 A.2 关注物质 6 条）
+  - 合计 981 条；有 CAS 892 条，本来就没有 CAS 的 89 条（天然提取物/混合物，格子里写「－」），CAS 校验位对不上 17 条（原样存 `cas_raw`，`cas_ok=false`，不参与自动填）
+- 解析脚本 `scripts/parse_yq_additives.py`（PDF 文本层 → `data-samples/additives/*.json`，可重跑换版）+ 导入脚本 `scripts/import_additives.py`（幂等，整份替换条目）
+- 新增 `qa.doc.additive.cas_for()`：**只做确定性匹配**（名录里一格写多个别名时按「；、/」拆开逐个比，**不按 ASCII 逗号拆**——「D,L-薄荷醇」不是「L-薄荷醇」，拆错就会填出别的物质的 CAS）；`suggest()` 只给人看候选，不自动填
+- 新增 `POST /batches/<id>/formula/fill-cas`：配方行缺 CAS 的按名录补，默认预览、`apply=1` 才写；查不到的连候选一起返回
+- 实测（生产库 erp_qc_test，导入后抽查）：2-甲基丁酸乙酯 → 7452-79-1、叶醇 → 928-96-1（名录里写作「顺式-3-己烯-1-醇；叶醇」）、乙酸异戊酯 → 123-92-2、留兰香油 → 8008-79-5；L-薄荷醇、辛癸酸甘油酯**不自动填**（名录里只有 D,L-薄荷醇 / 辛癸酸甘油三酯，不是同一物质）
+- 测试 58 个用例 **0 failed / 0 error**（新增 `tests/test_additive.py` 5 个：别名匹配、异构体不许混淆、坏校验位不参与自动填、干跑/落库）
+
+### [20.0.1.12.0] — 2026-12-04 — 成分表导入（配方行的来路）
+
+- 新增 `services/formula_sheet.py`：读调香师的成分表（汇总 / 成分明细 / 最终三张表），移植工作台 `ingredients.py` 的块状读取——编号与香精编号只在块首行（要前填充）、列按表头名定位、最终表两列「成分比例」（第一列成品占比）、碰到「合计」停
+- 新增 `qa.doc.batch.import_formula_sheet()` 与 `POST /batches/<id>/formula/import`（multipart）：默认只预览，`apply=1` 落库；客户版 / 海关版各一套，整份替换，`kind` 沿用（载体 MCT 不会被冲回 aroma）；块上没写客户/海关就报错让人补，不猜
+- 前端批次页第①栏新增「导入成分表」按钮：选文件 → 预览（各版本行数 / 成品合计 / 缺项 / 新建还是替换）→ 确认导入
+- 实测：真实成分表（`成分表-20261113.xlsx` 594,131 B）解析出 459 个配方块 / 3,989 行；作业单 1 取到客户版 10 行、海关版 7 行（成品合计都 90.0%、原料 100.0%），导入后重填 PCT 与工作台真产物**逐格 0 差异**
+
+### [20.0.1.11.0] — 2026-12-04 — 基础料（色素）成分 + 图片识别
+
+- 新增 `qa.doc.base` / `qa.doc.base.line`：一份表单一份基础料（客户版 / 海关版各一份），没有记录 = 照模板；填 PCT 时替掉模板里那几行
+- 新增 `services/base_ocr.py`：移植工作台 `src/ocr.py`（PP-OCR / rapidocr，离线、模型随包），一张截图 → 几行「名字 + 百分比」；同一份文件两种跑法（Odoo 的 Python 有 rapidocr 就就地跑，没有就换解释器跑），解释器自动探测并写进系统参数 `qa_docs.ocr_python`
+- 新增 5 个接口：`GET/POST /batches/<id>/base`、`DELETE /batches/<id>/base/<market>`、`POST /batches/<id>/base/ocr`、`POST /batches/<id>/base/excel`（Excel 按表头认列，读到「合计」停）
+- 前端批次页第②栏新增「色素成分填写」窗口：上传图片识别 / 导入 Excel / 把模板那几行摆进来 / 手改 / 恢复照模板，合计不等于 10% 会标红
+- 实测：样例截图认出 4 行、3,293 ms（琼脂 6.233 / 洁冷胶 3.681 / 亮蓝 0.016 / 卡拉胶 0.5，口径「客户」）；Excel 3 行带英文与 CAS
+
+### [20.0.1.10.0] — 2026-12-04 — ② PCT（产品成分分析表）在 ERP 里直接出
+
+- 新增 `services/docx_writer/`（`cells.py` 逐格写入保住格式、`naming.py` 英文名/文件名/页眉编码、`pct.py` 填表）：移植工作台 `fill_form.py`，两处判断原样照搬——浓度直接取配方「成品 %」不重算、基础料照模板（行从样式行 clone，字体/行高/底纹跟着走）
+- 新增 `qa.doc.pct` / `qa.doc.pct.line` 与 3 个接口：`POST /batches/<id>/pct`、`GET /pct/<id>`、`GET /pct/<id>/export`；docx 在 Odoo 进程内用 python-docx 生成，进 `ir.attachment` 并登记产物
+- 版式用工作台那两份 docx 的**字节副本**（`static/docx/pct_customer.docx` / `pct_customs.docx`）；文件名与页眉 `PCT-<产品编号>-<生产日期>-<批次>-KH|HG`（海关版文件名另带「-报关资料」）；表里「商品名或俗名」与页眉同一串，香型末尾的「香」不跟空格
+- 实测：作业单 1 客户版 41,318 B / 海关版 40,978 B，合计都 100%；与工作台真产物逐格比对 **0 差异**
+
+### [20.0.1.9.0] — 2026-12-03 — ① 成分表与核对（配方成分 × 禁用清单）
+
+- 新增 `qa.doc.screen` / `qa.doc.screen.line`：按口径（客户版核 RU+RU92、海关版核 CN）逐行判定「禁用 / 疑似 / 不在名单」，缺 CAS 的行单独标出
+- 新增接口 `POST /batches/<id>/screen`、`GET /screens/<id>`、`GET /screens/<id>/export`；核对表 xlsx 由 `services/screen_xlsx.py` 生成并登记产物
+- 实测：作业单 1 客户版成分 10 行、命中 3 行（乙酸异戊酯 / 乙酸己酯 / 留兰香油）
+
+### [20.0.1.8.0] — 2026-12-03 — 批次作业（五步流水线骨架）
+
+- 新增 `qa.doc.batch` / `.step` / `.artifact`：一个批次一张作业单，固定五步（① 核对 / ② PCT / ③ MSDS / ④ CoA / ⑤ TDS），每步留结论与产物登记
+- 新增接口 `GET/POST /batches`、`GET /batches/<id>`、`POST /batches/<id>/steps/<code>`、`POST /batches/<id>/artifacts`
+- 前端新增「批次作业」页（第 10 页）
+
+### [20.0.1.7.0] — 2026-12-03 — JSON API 与资料部前端（SPA）
+
+- 新增 `controllers/api_v1.py`（`/api/v1/docs/*`，统一 `{ok,data}/{ok,error}` 包装、Odoo 原生会话认证、权限走 ORM）
+- 新增 `web/docs-web`（Vue 3 + Vite + Element Plus）与构建产物 `addons/qa_docs/static/docs-web`；页面壳 `/qa/docs`
+- 契约 `docs/contracts/module-api.md` 起版
+
+> **提交粒度说明**：20.0.1.7.0–20.0.1.13.0 是在同一条工作线上连续做出来的，期间仓库停在 20.0.1.6.0 未提交（工作树里累积）。本次按「代码 / 构建产物 / 文档」拆成 3 个提交，并打 `qa_docs-20.0.1.13.0` 一个版本标签；**逐版变更以上表为准**，从 20.0.1.14.0 起恢复「一版一提交 + 一 tag」的约定。
+
 ### [20.0.1.6.0] — 2026-12-03 — 商品入口：从产品表单进入事实录入
 
 - 继承 `product.template` 表单：新增「资料事实」智能按钮（仅 `qa_docs.group_docs_user` 可见），显示该商品的事实条数，点击进入该商品的事实列表（`domain=[('product_id.product_tmpl_id','=',id)]`）

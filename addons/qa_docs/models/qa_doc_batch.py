@@ -261,7 +261,8 @@ class QaDocBatch(models.Model):
     def action_screen(self):
         """① 成分核对：客户版 + 海关版各跑一次（禁用清单逐行比）。"""
         self.ensure_one()
-        if not self.env["qa.doc.formula"].search_count([("work_id", "=", self.id)]):
+        formulas = self._ensure_formulas()
+        if not any(f and f.ingredient_ids for f in (formulas or {}).values()):
             raise UserError("还没有成分表：先用「① 拖拽导入成分表」把配方表导入（导入即保存）。")
         if not (self.flavor_code or self.product_id or self.trade_name):
             raise UserError("先填「香精编号」（或商品名）并点「保存资料参数」，再做成分核对。")

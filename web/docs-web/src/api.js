@@ -71,8 +71,10 @@ async function parseResponse(res) {
   } catch (e) {
     throw new ApiError('后端返回的不是合法 JSON。', 'bad_json', res.status)
   }
+  // 403 有两种：真的没登录（session 过期）和「登着但没有这个模型的权限」。
+  // 后者把服务端原话给出去（写明是哪个模型、需要什么权限），不要一律说成登录过期。
   if (res.status === 403 && payload && payload.error && payload.error.code === 'access_denied') {
-    throw new UnauthorizedError(payload.error.message)
+    throw new ApiError(payload.error.message || '没有这项权限', 'access_denied', 403)
   }
   if (payload && payload.ok === false) {
     throw new ApiError((payload.error && payload.error.message) || '请求失败', (payload.error && payload.error.code) || 'error', res.status)

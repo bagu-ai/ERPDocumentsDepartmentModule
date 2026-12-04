@@ -60,6 +60,8 @@ def api(func):
         try:
             return ok(func(*args, **kwargs))
         except AccessError as exc:
+            # 权限错误一定要落日志：只回给前端一句话，事后查不出是哪个模型
+            _logger.warning("AccessError in %s: %s", func.__name__, exc)
             return err(str(exc) or "无权访问该数据", "access_denied", 403)
         except ValidationError as exc:
             return err(str(exc), "validation_error", 422)
@@ -2013,7 +2015,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.39.0",
+            "module_version": "20.0.1.40.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

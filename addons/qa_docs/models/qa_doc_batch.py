@@ -660,7 +660,8 @@ class QaDocBatch(models.Model):
         粒径/单粒重写在作业单上（空着才写）。
         """
         self.ensure_one()
-        batch = self.batch_id
+        # 批次字段的读也要 sudo：录入员连 qa.batch 的读权都没有（只有作业单本身的权限）
+        batch = self.batch_id.sudo()
         if batch:
             upd = {}
             lot = (vals.get("lot") or "").strip()
@@ -670,8 +671,7 @@ class QaDocBatch(models.Model):
             if mfg and not batch.production_date:
                 upd["production_date"] = mfg
             if upd:
-                # 批次是系统按记录表补的主数据：录入员没有 qa.batch 写权，这里走 sudo
-                batch.sudo().write(upd)
+                batch.write(upd)
         wupd = {}
         if not (self.particle_size or "").strip():
             # 「3.50±0.10mm,≥95.00」取开头那个名义值（不能取到公差的 0.10mm）

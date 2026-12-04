@@ -908,9 +908,6 @@ onMounted(() => {
                 <el-tag :type="stateTag(current.state)" effect="dark" size="large">{{ current.state_label }}</el-tag>
                 <div class="muted">五步 {{ current.step_done_count }}/{{ current.step_total }} · 交付物 {{ current.artifact_count }}</div>
                 <div class="sheet-actions">
-                  <el-button size="small" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
-                  <el-button size="small" @click="baseDialog = true">色素成分填写</el-button>
-                  <el-button size="small" type="primary" :loading="pctRunning" @click="runPct([])">填 PCT</el-button>
                   <el-button size="small" @click="router.push({ name: 'batch-flow', params: { id: current.id } })">进入流程</el-button>
                 </div>
               </div>
@@ -956,7 +953,9 @@ onMounted(() => {
               <span class="muted">数据库里的配方成分 × 启用中的禁用清单，按 CAS 号 → 中文名 → 英文名 → 名称包含 → 高相似度 逐条比</span>
               <div class="spacer" />
               <el-button size="small" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
-              <el-button size="small" :loading="screening" @click="runScreen(['customer', 'customs'])">重跑客户版 + 海关版</el-button>
+              <el-button size="small" @click="baseDialog = true">色素成分填写</el-button>
+              <el-button size="small" type="primary" :loading="pctRunning" @click="runPct([])">填 PCT</el-button>
+              <el-button size="small" :loading="screening" @click="runScreen(['customer', 'customs'])">成分核对</el-button>
             </div>
             <div class="card-body">
               <div class="draft-box">

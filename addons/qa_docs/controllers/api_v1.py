@@ -819,7 +819,7 @@ class QaDocsApi(http.Controller):
             "name": s(work.name),
             "state": work.state,
             "state_label": selection(work, "state"),
-            "batch": m2o(work.batch_id),
+            "batch": m2o(work.batch_id.sudo() if work.batch_id else None),
             "product": m2o(work.product_id),
             "lot_no": s(work.lot_no),
             "prod_date": d(work.prod_date),
@@ -2074,7 +2074,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.51.0",
+            "module_version": "20.0.1.52.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

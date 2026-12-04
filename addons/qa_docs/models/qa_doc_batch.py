@@ -95,7 +95,8 @@ class QaDocBatch(models.Model):
             if not rec.batch_id:
                 rec.name = "未命名作业单 #%s" % (rec.id or "")
             else:
-                rec.name = "%s / %s" % (rec.batch_id.name or "?", rec.lot_no or "-")
+                # 录入员没有 qa.batch 的读权：读批次名走 sudo（只是给作业单起名）
+                rec.name = "%s / %s" % (rec.batch_id.sudo().name or "?", rec.lot_no or "-")
 
     @api.depends("step_ids.state", "artifact_ids")
     def _compute_progress(self):
@@ -127,7 +128,7 @@ class QaDocBatch(models.Model):
         self.ensure_one()
         if self.state == "void":
             return {"state": self.state}
-        batch = self.batch_id
+        batch = self.batch_id.sudo()
         self.write({
             "state": "void",
             "note": ((self.note or "") + "\n[作废] 原批次：%s / %s" % (

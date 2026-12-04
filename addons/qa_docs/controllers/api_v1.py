@@ -1900,11 +1900,12 @@ class QaDocsApi(http.Controller):
         rows = (got or {}).get("rows") or []
         # 基础料（色素）的英文名/CAS 主要在已存的基础料行里（qa.doc.base.line /
         # qa.doc.base.default.line）；再加成分库、配方行兜底
+        # (模型, 中文名字段)：配方行的中文名在 material_name_cn，不是 name_cn
         sources = (
-            request.env["qa.doc.base.line"],
-            request.env["qa.doc.base.default.line"],
-            request.env["qa.doc.additive"],
-            request.env["qa.doc.ingredient"],
+            (request.env["qa.doc.base.line"], "name_cn"),
+            (request.env["qa.doc.base.default.line"], "name_cn"),
+            (request.env["qa.doc.additive"], "name_cn"),
+            (request.env["qa.doc.ingredient"], "material_name_cn"),
         )
         miss = 0
         for row in rows:
@@ -1914,12 +1915,15 @@ class QaDocsApi(http.Controller):
             if row.get("en") and row.get("cas"):
                 continue
             rec = None
-            for model in sources:
-                rec = model.search([("name_cn", "=ilike", cn)], limit=1)
+            for model, field in sources:
+                if field not in model._fields:
+                    continue
+                rec = model.search([(field, "=ilike", cn)], limit=1)
                 if rec:
                     break
             if rec:
-                row["en"] = row.get("en") or (rec.name_en or "")
+                en_field = "name_en" if "name_en" in rec._fields else "material_name_en"
+                row["en"] = row.get("en") or (rec[en_field] or "") if en_field in rec._fields else row.get("en")
                 row["cas"] = row.get("cas") or (rec.cas_no or "")
             if not row.get("en") and not row.get("cas"):
                 miss += 1
@@ -2074,7 +2078,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.52.0",
+            "module_version": "20.0.1.53.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

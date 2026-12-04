@@ -19,6 +19,12 @@
 
 ## 1. 版本历史
 
+### [20.0.1.53.0] — 2026-12-04 — 修：色素识图报「Invalid field qa.doc.ingredient.name_cn」
+
+- 现象：填色素成分识图后弹 Invalid field qa.doc.ingredient.name_cn in condition (…, '苋菜红')
+- 原因：补英文名/CAS 的兜底查询把配方行（qa.doc.ingredient）也当成分库搜，那颗模型的中文名字段是 material_name_cn
+- 修：每个来源单独声明中文字段；字段不存在就跳过；英文名同样按 name_en / material_name_en 取
+
 ### [20.0.1.52.0] — 2026-12-04 — 修：点「作废」报 qa.batch 无读权限
 
 - 现象：张展豪点作废 → AccessError「doesn't have read access to 批次 (qa.batch)」

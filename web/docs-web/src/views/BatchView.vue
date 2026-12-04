@@ -47,11 +47,8 @@ const pickLoading = ref(false)
 const pickList = computed(() => {
   const q = String(pickDialog.query || '').trim().toLowerCase()
   const key = pickDialog.tab === 'code' ? 'code' : 'product'
-  return pickDialog.blocks.filter((b) => {
-    const value = String(b[key] || '').toLowerCase()
-    const flavor = String(b.flavor_raw || '').toLowerCase()
-    return !q || value.includes(q) || flavor.includes(q)
-  })
+  if (!q) return pickDialog.blocks
+  return pickDialog.blocks.filter((b) => String(b[key] || '').toLowerCase().includes(q))
 })
 
 const draftForm = reactive({
@@ -1276,7 +1273,7 @@ onMounted(() => {
         :data="pickList"
         size="small"
         height="320"
-        row-key="product"
+        :row-key="(row) => row.product + '|' + row.code + '|' + row.scope"
         highlight-current-row
         empty-text="没有匹配的配方块"
         @current-change="(row) => { if (row) pickDialog.selected = row }"

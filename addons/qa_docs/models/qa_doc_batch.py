@@ -659,6 +659,13 @@ class QaDocBatch(models.Model):
             )
         return True
 
+    def action_msds_page(self):
+        """打开 MSDS 第9部分填写页（带一排输入框的独立网页）。"""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/msds/section9/%d" % self.id,
+                "target": "self"}
+
     def action_msds(self):
         self.ensure_one()
         try:

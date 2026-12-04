@@ -39,6 +39,26 @@ PAGE_SIZE_MAX = 200
 # --------------------------------------------------------------------------- #
 # 基础设施
 # --------------------------------------------------------------------------- #
+MSDS_PAGE = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>MSDS 第9部分</title><style>
+body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#222}
+.card{max-width:720px;margin:0 auto;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:24px}
+h2{margin:0 0 4px}.hint{color:#777;font-size:13px;margin-bottom:18px}
+.row{display:flex;align-items:center;gap:12px;margin:12px 0}
+.row label{width:200px;font-size:13px;color:#555}
+.row input{flex:1;padding:9px;border:1px solid #ccd2da;border-radius:6px;font-size:14px}
+button{padding:10px 20px;border:0;border-radius:6px;background:#7c4dff;color:#fff;font-size:14px;cursor:pointer}
+a{color:#7c4dff;font-size:13px;margin-left:12px}
+</style></head><body><div class="card">
+<h2>MSDS 第9部分 · 理化特性</h2>
+<div class="hint">作业单 __WORK__ · 只填数字/文字，单位不用写；填好点「存下」，回作业单出 MSDS 时就用这些值。</div>
+<form method="post">
+<input type="hidden" name="csrf_token" value="__CSRF__">
+__ROWS__
+<div style="margin-top:18px"><button type="submit">存下</button><a href="__BACK__">返回作业单</a></div>
+</form></div></body></html>"""
+
+
 PAGE_TEMPLATE = '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8"><title>__TITLE__</title>\n<style>\n body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#222}\n .card{max-width:780px;margin:0 auto;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:24px}\n h2{margin:0 0 4px;font-size:20px}\n .hint{color:#777;font-size:13px;margin-bottom:18px}\n .drop{border:2px dashed #a9b4c2;border-radius:12px;padding:36px 16px;text-align:center;color:#5b6675;cursor:pointer;transition:.15s;background:#fafbfc}\n .drop.over{border-color:#7c4dff;background:#f3efff;color:#4a2bb8}\n .drop.ready{border-style:solid;border-color:#2e9e5b;background:#f2fbf5}\n .drop .big{font-size:15px;margin-bottom:6px}\n .drop .sub{font-size:12px;color:#8a94a3}\n .drop b{color:#7c4dff}\n .drop.ready b{color:#2e9e5b}\n .files{margin:16px 0 4px;text-align:left}\n .file{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #dfe3e8;border-radius:8px;padding:10px 12px;margin:6px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}\n .file .slot{flex:0 0 64px;font-size:12px;color:#667;background:#eef1f5;border-radius:4px;text-align:center;padding:3px 0}\n .file .name{flex:1;font-size:13px;font-weight:600;color:#24303f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n .file .size{font-size:12px;color:#8a94a3}\n .file .ok{color:#2e9e5b;font-weight:700}\n .file .rm{cursor:pointer;color:#b6bdc7;font-size:16px;line-height:1;padding:0 2px}\n .file .rm:hover{color:#c62828}\n .row{display:flex;align-items:center;gap:10px;margin:12px 0}\n .row label{width:150px;font-size:13px;color:#555}\n .row input[type=text],.row input[type=date]{flex:1;padding:8px;border:1px solid #ccd2da;border-radius:6px}\n .bar{display:flex;align-items:center;gap:12px;margin-top:18px}\n button{padding:10px 20px;border:0;border-radius:6px;background:#7c4dff;color:#fff;font-size:14px;cursor:pointer}\n button:disabled{background:#c3c8d0;cursor:not-allowed}\n a{color:#7c4dff;font-size:13px}\n .msg{margin-top:14px;font-size:13px}\n .ok{color:#1a7f37}.err{color:#c62828}\n</style></head>\n<body><div class="card">\n<h2>__TITLE__</h2>\n<div class="hint">作业单：__WORK__ · 把文件拖到下面虚线框，或点框选文件；拖入成功会显示绿色卡片，确认后点「上传并执行」。</div>\n<div id="drop" class="drop">\n  <div class="big" id="dropTitle">把文件拖到这里\u3000<b>（或点我选文件）</b></div>\n  <div class="sub" id="dropSub">支持拖拽，也可以点击选择</div>\n  <div id="picked" class="files"></div>\n</div>\n__FIELDS__\n<div class="bar"><button id="go" disabled>上传并执行</button><a href="__BACK__">返回作业单</a></div>\n<div id="msg" class="msg"></div>\n</div>\n<script>\n(function(){\n  const KIND = "__KIND__";\n  const ACTION = "__ACTION__";\n  const BACK = "__BACK__";\n  const drop = document.getElementById("drop");\n  const picked = document.getElementById("picked");\n  const dropTitle = document.getElementById("dropTitle");\n  const dropSub = document.getElementById("dropSub");\n  const go = document.getElementById("go");\n  const msg = document.getElementById("msg");\n  const SLOTS = KIND === "coa" ? ["图一","图二"] : ["成分表"];\n  let files = {};\n  function sizeText(n){ return n >= 1048576 ? (n/1048576).toFixed(1) + " MB" : Math.round(n/1024) + " KB"; }\n  function render(){\n    picked.innerHTML = "";\n    SLOTS.forEach(function(slot){\n      var f = files[slot];\n      if (!f) { return; }\n      var row = document.createElement("div");\n      row.className = "file";\n      row.innerHTML = "<span class=\\"slot\\">" + slot + "</span>" +\n        "<span class=\\"name\\">" + f.name + "</span>" +\n        "<span class=\\"size\\">" + sizeText(f.size) + "</span>" +\n        "<span class=\\"ok\\">✓</span>" +\n        "<span class=\\"rm\\" title=\\"移除\\">×</span>";\n      row.querySelector(".rm").addEventListener("click", function(ev){\n        ev.stopPropagation(); delete files[slot]; render();\n      });\n      picked.appendChild(row);\n    });\n    var count = Object.keys(files).length;\n    var ready = SLOTS.every(function(s){ return !!files[s]; });\n    drop.classList.toggle("ready", ready);\n    if (ready){\n      dropTitle.innerHTML = "<b>已就绪</b>\u3000把剩下的文件再拖进来也可以替换";\n      dropSub.textContent = "已选 " + count + " 个文件，点下面「上传并执行」";\n    } else {\n      dropTitle.innerHTML = "把文件拖到这里\u3000<b>（或点我选文件）</b>";\n      dropSub.textContent = count ? ("已选 " + count + " 个，还差 " + (SLOTS.length - count) + " 个") : "支持拖拽，也可以点击选择";\n    }\n    go.disabled = !ready;\n  }\n  function accept(fileList){\n    for (var i = 0; i < fileList.length; i++){\n      var f = fileList[i];\n      var slot = null;\n      if (KIND === "coa"){\n        slot = !files["图一"] ? "图一" : (!files["图二"] ? "图二" : "图一");\n      } else { slot = "成分表"; }\n      files[slot] = f;\n    }\n    render();\n  }\n  drop.addEventListener("click", function(){\n    var inp = document.createElement("input");\n    inp.type = "file"; inp.multiple = (KIND === "coa" || KIND === "base");\n    inp.accept = (KIND === "coa" || KIND === "base") ? "image/*,.xlsx,.xls,.xlsm" : ".xlsx,.xls";\n    inp.onchange = function(){ accept(inp.files); };\n    inp.click();\n  });\n  ["dragenter","dragover"].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.add("over"); }); });\n  ["dragleave","drop"].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.remove("over"); }); });\n  drop.addEventListener("drop", function(e){ if (e.dataTransfer.files) accept(e.dataTransfer.files); });\n  if (KIND === "base") {\n    document.addEventListener("paste", function(ev) {\n      var items = (ev.clipboardData && ev.clipboardData.items) || [];\n      for (var i = 0; i < items.length; i++) {\n        if (items[i].type && items[i].type.indexOf("image/") === 0) {\n          var f = items[i].getAsFile();\n          if (f) { accept([f]); }\n        }\n      }\n    });\n  }\n  go.addEventListener("click", async function(){\n    go.disabled = true; msg.className = "msg"; msg.textContent = "正在上传并执行，稍等（OCR/解析几秒到一分钟）…";\n    try {\n      var fd = new FormData();\n      if (KIND === "coa"){ fd.append("lab", files["图一"]); fd.append("ident", files["图二"]); }\n      else {\n        fd.append("file", files["成分表"]); fd.append("apply", "1");\n        var code = document.getElementById("code"); if (code && code.value) fd.append("flavor_code", code.value);\n        var lot = document.getElementById("lot"); if (lot && lot.value) fd.append("lot_no", lot.value);\n        var dt = document.getElementById("date"); if (dt && dt.value) fd.append("production_date", dt.value);\n        var mk = document.getElementById("market"); if (mk) fd.append("market", mk.value);\n      }\n      var res = await fetch(ACTION, { method:"POST", body: fd, credentials:"same-origin", headers:{"X-Requested-With":"XMLHttpRequest"} });\n      var data = await res.json().catch(function(){ return {}; });\n      if (data.ok){\n        msg.className = "msg ok"; msg.textContent = "成功，正在返回作业单…";\n        setTimeout(function(){ window.location.href = BACK; }, 900);\n      } else {\n        var why = (data.error && (data.error.message\n                    || (data.error.data && data.error.data.message)\n                    || (data.error.data && data.error.data.name)))\n                  || ("HTTP " + res.status + "，服务器没给原因（看 Odoo 日志）");\n        msg.className = "msg err"; msg.textContent = "失败：" + why;\n        go.disabled = false;\n      }\n    } catch (err){ msg.className = "msg err"; msg.textContent = "网络错误：" + err; go.disabled = false; }\n  });\n  render();\n})();\n</script></body></html>'
 
 
@@ -1221,6 +1241,65 @@ class QaDocsApi(http.Controller):
             except OSError:
                 pass
         return ok(result)
+
+    # ---- MSDS 第9部分：独立填写页（不用 Odoo 原生表单也能填） --------------- #
+    @http.route("/qa/docs/msds/section9/<int:work_id>", type="http", auth="user", methods=["GET"])
+    def msds_section9_page(self, work_id, **kw):
+        user = request.env.user
+        if not (
+            user.has_group("qa_docs.group_docs_user")
+            or user.has_group("qa_docs.group_docs_manager")
+            or user.has_group("base.group_system")
+        ):
+            raise AccessError("这个页面只对资料组开放。")
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("作业单不存在或已删除。")
+        fields = [
+            ("msds_density", "密度", "g/cm3", work.msds_density or "", "如 1.02"),
+            ("msds_solubility", "溶解度", "g/100gH2O", work.msds_solubility or "", "如 4.10"),
+            ("msds_appearance", "外观", "颜色 + 剂型", work.msds_appearance or "", "如 青绿色胶囊"),
+            ("msds_ph", "pH 值", "", work.msds_ph or "", "如 7.1"),
+            ("msds_cap_mg", "单粒胶囊重", "mg", work.msds_cap_mg or "", "如 21.61"),
+            ("msds_maker", "制表人", "", work.msds_maker or "", "如 李国澳"),
+            ("msds_date", "制表日期", "", work.msds_date or "", "如 2026.11.26"),
+        ]
+        rows = []
+        for name, label, unit, value, placeholder in fields:
+            kind = "date" if name == "msds_date" else "text"
+            rows.append(
+                '<div class="row"><label>%s%s</label>'
+                '<input type="%s" name="%s" value="%s" placeholder="%s"></div>'
+                % (label, ('（%s）' % unit) if unit else "", kind, name,
+                   value if not hasattr(value, "isoformat") else value.isoformat(),
+                   placeholder)
+            )
+        back = "/web#id=%d&model=qa.doc.batch&view_type=form" % work.id
+        html = (MSDS_PAGE
+                .replace("__WORK__", work.name or "")
+                .replace("__CSRF__", request.csrf_token())
+                .replace("__ROWS__", "\n".join(rows))
+                .replace("__BACK__", back))
+        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8")])
+
+    @http.route("/qa/docs/msds/section9/<int:work_id>", type="http", auth="user",
+                methods=["POST"], csrf=True)
+    def msds_section9_save(self, work_id, **kw):
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("作业单不存在或已删除。")
+        vals = {}
+        for name in ("msds_density", "msds_solubility", "msds_appearance",
+                     "msds_ph", "msds_cap_mg", "msds_maker", "msds_date"):
+            if name in kw:
+                vals[name] = (kw.get(name) or "").strip() or False
+        if vals.get("msds_date") and isinstance(vals["msds_date"], str):
+            try:
+                vals["msds_date"] = fields.Date.to_date(vals["msds_date"])
+            except Exception:                                    # noqa: BLE001
+                vals.pop("msds_date")
+        work.write(vals)
+        return request.redirect("/web#id=%d&model=qa.doc.batch&view_type=form" % work.id)
 
     @http.route("/qa/docs/view/artifact/<int:art_id>", type="http", auth="user", methods=["GET"])
     def artifact_view(self, art_id, **kw):
@@ -2753,7 +2832,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.110.0",
+            "module_version": "20.0.1.112.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

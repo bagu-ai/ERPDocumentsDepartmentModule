@@ -34,6 +34,7 @@
                     <button name="action_open_screens" type="object" string="查看核对明细" invisible="not screen_ids"/>
                     <button name="action_open_artifacts" type="object" string="查看产物文件" invisible="not artifact_ids"/>
                     <button name="action_pct" type="object" string="② 出 PCT" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_msds_page" type="object" string="③ 填 MSDS 第9部分" class="oe_highlight" invisible="state not in ('draft', 'running')"/>
                     <button name="action_msds" type="object" string="③ 出 MSDS" invisible="state not in ('draft', 'running')"/>
                     <button name="action_upload_coa_page" type="object" string="④ 拖拽出 CoA" invisible="state not in ('draft', 'running')"/>
                     <button name="action_tds" type="object" string="⑤ 出 TDS" invisible="state not in ('draft', 'running')"/>
@@ -114,7 +115,8 @@
                         </page>
                         <page string="MSDS 第9部分参数" name="msds">
                             <div class="mb-2">
-                                <button name="action_fill_msds_section9" type="object" string="从 CoA / 资料参数带出来" class="oe_highlight"/>
+                                <button name="action_msds_page" type="object" string="打开填写页（独立页面）" class="oe_highlight"/>
+                                <button name="action_fill_msds_section9" type="object" string="从 CoA / 资料参数带出来"/>
                                 <span class="text-muted ms-2">密度/溶解度/pH 是产品固有值，填一次后同产品下一张单自动带</span>
                             </div>
                             <group>

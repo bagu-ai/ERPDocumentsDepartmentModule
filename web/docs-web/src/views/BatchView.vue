@@ -606,6 +606,21 @@ async function onCoaFile(file) {
   }
 }
 
+async function tdsFromCoa() {
+  if (!current.value) return
+  tdsRunning.value = true
+  try {
+    const got = await api.tdsFromCoa(current.value.id)
+    current.value = got.work
+    const made = (got.tds || []).map((t) => t.market_label + ' ' + t.file.name)
+    ElMessage.success('TDS 填好了：' + made.join('；'))
+  } catch (e) {
+    ElMessage.error(hintOf(e) || '用第④步的 CoA 出 TDS 失败')
+  } finally {
+    tdsRunning.value = false
+  }
+}
+
 async function saveTds(rec) {
   try {
     const got = await downloadTdsFile(rec.id)
@@ -1270,11 +1285,18 @@ onMounted(() => {
               <span class="muted">上传一份 CoA（docx）→ 客户版 / 海关版两份；批号与质检取 CoA，组分取基础料 + 配方</span>
             </div>
             <div class="card-body">
+              <div v-if="coa" class="imported-bar" style="margin-bottom: 10px">
+                <span class="imported-dot">✓</span>
+                <span>第④步已有 CoA：<b>{{ coa.file ? coa.file.name : 'CoA' }}</b></span>
+                <div class="spacer" />
+                <el-button size="small" type="primary" :loading="tdsRunning" @click="tdsFromCoa">用这份 CoA 出 TDS</el-button>
+              </div>
               <FileDropZone
+                v-if="!coa"
                 accept=".docx"
                 :disabled="tdsRunning"
                 hint="把 CoA（.docx）拖到这里，或点这里选文件"
-                sub="就是④出的那份，或客户给的那份；填好后两份 TDS 直接出现在下面"
+                sub="第④步出过 CoA 就自动用那份；客户另给的 CoA 拖这里"
                 @file="onCoaFile"
                 @invalid="() => ElMessage.error('TDS 要的是 CoA 的 .docx 文件')"
               />

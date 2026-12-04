@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import sys
+import tempfile
 import uuid
 
 from odoo import fields, http
@@ -1626,6 +1627,34 @@ class QaDocsApi(http.Controller):
             "work": self._ser_work(work, with_steps=True),
         }
 
+    @http.route(API + "/batches/<int:work_id>/tds/from-coa", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_tds_from_coa(self, work_id, **kw):
+        """第④步已经出过 CoA：直接拿那份出两份 TDS，不用人再拖一遍。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        coa = work.coa_ids[:1]
+        if not coa:
+            raise UserError("这张单还没出过 CoA：先去第④步把两张记录表拖进去，或在这里拖一份客户给的 CoA。")
+        file_name, payload = coa.export_bytes()
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".docx")
+        try:
+            tmp.write(payload)
+            tmp.close()
+            result = request.env["qa.doc.tds"].run_for_work(work, tmp.name, coa_name=file_name)
+        finally:
+            try:
+                os.remove(tmp.name)
+            except OSError:
+                pass
+        recs = request.env["qa.doc.tds"].search([("work_id", "=", work.id)], order="market")
+        return {
+            "tds": [self._ser_tds(t, with_lines=True) for t in recs],
+            "result": result,
+            "work": self._ser_work(work, with_steps=True),
+        }
+
     @http.route(API + "/tds/<int:tds_id>", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def tds_detail(self, tds_id, **kw):
@@ -2015,7 +2044,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.40.0",
+            "module_version": "20.0.1.41.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

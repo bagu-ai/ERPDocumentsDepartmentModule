@@ -19,6 +19,19 @@
 
 ## 1. 版本历史
 
+### [20.0.1.84.0] — 2026-12-05 — 打印报表改为 QWeb HTML（服务器无 wkhtmltopdf）
+
+- 1.83 的 qweb-pdf 报「Unable to find the pdf engine」：本机没装 wkhtmltopdf
+- 报告类型改为 qweb-html：「打印作业单」打开排版好的页面，浏览器 Ctrl+P 可另存 PDF
+- 如后续装 wkhtmltopdf（需管理员），把 report_type 改回 qweb-pdf 即可
+
+### [20.0.1.83.0] — 2026-12-05 — 对齐《系统技术架构-v1》§9 三条硬要求
+
+- §9.2「不能知道 URL 就能进」：JSON 接口统一校验资料组（group_docs_user/manager 或系统管理员），否则 403；产物直下路由同
+- §9.2「列表默认按时间倒序」：产物 _order 改为 generated_at desc
+- §9.1「打印 QWeb 报表 → PDF」：新增 paperformat + ir.actions.report + QWeb 模板（作业单：基本信息/五步/产物），表单头加「打印作业单」
+- Odoo 20 适配：ir.actions.report 无 report_file 字段（已移除），改用 report_name
+
 ### [20.0.1.82.0] — 2026-12-05 — 原生视图补齐：成分核对 / 文档台账 / 待核汇总 / CoA 逐格改
 
 - ① 成分核对：新增「成分核对」菜单（list/form，逐行禁用/疑似/不在名单里）+ 作业单表单「成分核对」页签 + 头按钮「① 成分核对」

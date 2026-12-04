@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 打印：作业单 + 五步 + 产物清单（QWeb → PDF，对应架构文档 §9.1「打印 QWeb 报表 → PDF」） -->
+    <record id="paperformat_qa_doc_batch" model="report.paperformat">
+        <field name="name">资料部作业单 A4</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">15</field>
+        <field name="margin_bottom">15</field>
+        <field name="margin_left">12</field>
+        <field name="margin_right">12</field>
+        <field name="header_line" eval="False"/>
+        <field name="dpi">96</field>
+    </record>
+
+    <record id="action_report_qa_doc_batch" model="ir.actions.report">
+        <field name="name">作业单</field>
+        <field name="model">qa.doc.batch</field>
+        <field name="report_type">qweb-html</field>
+        <field name="report_name">qa_docs.report_qa_doc_batch</field>
+        <field name="paperformat_id" ref="paperformat_qa_doc_batch"/>
+        <field name="print_report_name">'作业单-%s' % (object.name or '')</field>
+    </record>
+
+    <template id="report_qa_doc_batch">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="work">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2 style="margin-bottom:2px"><span t-field="work.name"/></h2>
+                        <div style="color:#666;margin-bottom:10px">
+                            <span t-if="work.product_id" t-field="work.product_id.name"/>
+                            <span t-if="work.lot_no"> · 批号 <t t-out="work.lot_no"/></span>
+                            <span t-if="work.prod_date"> · 生产日期 <t t-out="work.prod_date"/></span>
+                        </div>
+
+                        <table class="table table-sm" style="width:100%">
+                            <tr>
+                                <td><strong>商品名</strong></td><td><t t-out="work.trade_name or ''"/></td>
+                                <td><strong>香精编号</strong></td><td><t t-out="work.flavor_code or ''"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>香型</strong></td><td><t t-out="work.flavor_name or ''"/></td>
+                                <td><strong>粒径 / 单粒重</strong></td>
+                                <td><t t-out="work.particle_size or ''"/> / <t t-out="work.unit_weight or ''"/></td>
+                            </tr>
+                            <tr>
+                                <td><strong>状态</strong></td><td><t t-out="dict(work._fields['state'].selection).get(work.state, work.state)"/></td>
+                                <td><strong>五步进度</strong></td><td><t t-out="str(work.step_done_count)"/>/<t t-out="str(work.step_total)"/></td>
+                            </tr>
+                        </table>
+
+                        <h4>五步</h4>
+                        <table class="table table-sm">
+                            <thead><tr><th>步骤</th><th>状态</th><th>结论摘要</th><th>更新时间</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="work.step_ids.sorted(lambda s: s.seq)" t-as="step">
+                                    <td><t t-out="dict(step._fields['code'].selection).get(step.code, step.code)"/></td>
+                                    <td><t t-out="dict(step._fields['state'].selection).get(step.state, step.state)"/></td>
+                                    <td><t t-out="step.conclusion or ''"/></td>
+                                    <td><t t-out="step.updated_at or ''"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h4>产物文件</h4>
+                        <table class="table table-sm">
+                            <thead><tr><th>步骤</th><th>去向</th><th>文件名</th><th>大小(字节)</th><th>生成时间</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="work.artifact_ids" t-as="art">
+                                    <td><t t-out="art.step_code"/></td>
+                                    <td><t t-out="dict(art._fields['market'].selection).get(art.market, art.market or '通用')"/></td>
+                                    <td><t t-out="art.file_name"/></td>
+                                    <td><t t-out="str(art.file_size or 0)"/></td>
+                                    <td><t t-out="art.generated_at or ''"/></td>
+                                </tr>
+                                <tr t-if="not work.artifact_ids"><td colspan="5">还没有产物</td></tr>
+                            </tbody>
+                        </table>
+                        <div style="margin-top:18px;color:#888;font-size:11px">
+                            由 qa_docs 20.0.1.83.0 生成；页眉编码与 docx 产物一致（编码：PCT/MSDS/CoA/TDS-…）
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

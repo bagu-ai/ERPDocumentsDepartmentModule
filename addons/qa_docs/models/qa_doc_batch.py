@@ -1007,7 +1007,7 @@ class QaDocBatchArtifact(models.Model):
 
     _name = "qa.doc.batch.artifact"
     _description = "批次产物文件"
-    _order = "work_id, step_code, id"
+    _order = "generated_at desc, id desc"
 
     work_id = fields.Many2one("qa.doc.batch", required=True, ondelete="cascade", index=True)
     step_code = fields.Selection(STEP_CODES, string="所属步骤", required=True, index=True)

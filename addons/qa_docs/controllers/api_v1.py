@@ -59,6 +59,14 @@ def api(func):
 
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
+        # 《系统技术架构-v1》§9.2：不能「知道 URL 就能进」。JSON 接口只对资料组开放。
+        user = request.env.user
+        if not (
+            user.has_group("qa_docs.group_docs_user")
+            or user.has_group("qa_docs.group_docs_manager")
+            or user.has_group("base.group_system")
+        ):
+            return err("这个接口只对资料组开放。", "forbidden", 403)
         try:
             return ok(func(*args, **kwargs))
         except AccessError as exc:
@@ -1171,6 +1179,13 @@ class QaDocsApi(http.Controller):
     @http.route("/qa/docs/download/artifact/<int:art_id>", type="http", auth="user", methods=["GET"])
     def artifact_raw(self, art_id, **kw):
         """原生视图里点「下载」直接拿到文件（不经过 JSON）。"""
+        user = request.env.user
+        if not (
+            user.has_group("qa_docs.group_docs_user")
+            or user.has_group("qa_docs.group_docs_manager")
+            or user.has_group("base.group_system")
+        ):
+            raise AccessError("这个下载地址只对资料组开放。")
         art = request.env["qa.doc.batch.artifact"].browse(art_id).exists()
         if not art:
             raise UserError("这个产物不存在或已删除。")
@@ -2516,7 +2531,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.82.0",
+            "module_version": "20.0.1.84.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

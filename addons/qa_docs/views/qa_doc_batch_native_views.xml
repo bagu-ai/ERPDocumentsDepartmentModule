@@ -32,6 +32,7 @@
                     <button name="action_coa_wizard" type="object" string="④ 出 CoA" invisible="state not in ('draft', 'running')"/>
                     <button name="action_tds" type="object" string="⑤ 出 TDS" invisible="state not in ('draft', 'running')"/>
                     <button name="conclude" type="object" string="定论" invisible="state != 'running'"/>
+                    <button name="%(qa_docs.action_report_qa_doc_batch)d" type="action" string="打印作业单"/>
                     <button name="void_now" type="object" string="作废" invisible="state == 'void'" confirm="确定作废这张作业单？作废后释放生产批次、文档保留。"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,running,done"/>
                 </header>

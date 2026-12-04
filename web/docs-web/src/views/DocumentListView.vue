@@ -42,6 +42,25 @@ async function downloadArtifact(row) {
   }
 }
 
+// 合并单元格的文字会被抽重复（同一句连着出现 2–3 次），压成一份
+function dedupeLine(line) {
+  let text = line
+  for (let guard = 0; guard < 3; guard += 1) {
+    const half = text.length / 2
+    if (Number.isInteger(half) && text.slice(0, half) === text.slice(half)) {
+      text = text.slice(0, half).trim()
+      continue
+    }
+    const third = text.length / 3
+    if (Number.isInteger(third) && text.slice(0, third) === text.slice(third, third * 2) && text.slice(third, third * 2) === text.slice(third * 2)) {
+      text = text.slice(0, third).trim()
+      continue
+    }
+    break
+  }
+  return text
+}
+
 function b64ToBytes(b64) {
   const bin = atob(b64 || '')
   const bytes = new Uint8Array(bin.length)
@@ -76,8 +95,8 @@ async function viewArtifact(row) {
       preview.kind = 'docx'
       try {
         const meta = await api.artifactPreview(row.id)
-        preview.header = meta.header || []
-        preview.footer = meta.footer || []
+        preview.header = (meta.header || []).map(dedupeLine)
+        preview.footer = (meta.footer || []).map(dedupeLine)
       } catch (e) {
         preview.header = []
       }

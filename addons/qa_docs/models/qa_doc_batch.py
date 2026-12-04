@@ -187,11 +187,11 @@ class QaDocBatch(models.Model):
         return product, True
 
     # ---- 成分表导入 ------------------------------------------------------ #
-    def _bind_draft_batch(self, book, lot_no=None, production_date=None):
-        """草稿单第一次导入成分表：认出这是哪个产品/哪套配方，建批次并挂上。
+    def _draft_choice(self, book):
+        """草稿单：从成分表认出「这是哪个产品的哪套配方」（只读，不落库）。
 
-        成分表里只有一套配方（一个产品 + 一个香精编号）就自动认；多套就停下来让人填香精编号——
-        认错了整张单都是别人的数据。
+        表里只有一套配方就自动认；整本配方目录（几百套）就按作业单上填的香精编号过滤；
+        过滤后还是多套 → 停下来让人填香精编号，认错了整张单都是别人的数据。
         """
         blocks = book["blocks"]
         # 作业单上填了香精编号就只在这些块里认（成分表常常是整本配方目录）
@@ -215,7 +215,13 @@ class QaDocBatch(models.Model):
                 "把成分表换成只有一套的，或先在作业单上填香精编号再导入。" % (len(groups), lines)
             )
         (product_raw, flavor_code), _n = next(iter(groups.items()))
-        product, _created = self.resolve_product(product_raw or flavor_code)
+        return {"product_raw": product_raw, "flavor_code": flavor_code}
+
+    def _bind_draft_batch(self, choice, lot_no=None, production_date=None):
+        """真落库时才建批次并挂上（预览不会走到这里）。"""
+        product, _created = self.resolve_product(
+            choice.get("product_raw") or choice.get("flavor_code") or ""
+        )
         Batch = self.env["qa.batch"]
         batch = Batch.find_batch("capsule", product.id, lot_no, production_date)
         if not batch:
@@ -226,7 +232,8 @@ class QaDocBatch(models.Model):
                 "production_date": production_date or fields.Date.today(),
                 "state": "running",
             })
-        self.write({"batch_id": batch.id, "flavor_code": flavor_code or self.flavor_code})
+        self.write({"batch_id": batch.id,
+                    "flavor_code": choice.get("flavor_code") or self.flavor_code})
         return batch
 
     def import_formula_sheet(self, path, apply=False, file_name=None,
@@ -244,14 +251,19 @@ class QaDocBatch(models.Model):
         """
         self.ensure_one()
         book = formula_sheet.load(path)
-        # 草稿单（还没批次）：先从成分表认出是哪一套配方，建批次并挂上
+        # 草稿单（还没批次）：先从成分表认出是哪一套配方；只有真落库（apply）才建批次，
+        # 预览（dry run）不许改动数据——预览跑一次就多一个批次是事故
+        choice = {}
         if not self.batch_id:
-            self._bind_draft_batch(book, lot_no=lot_no, production_date=production_date)
+            choice = self._draft_choice(book)
+            if apply:
+                self._bind_draft_batch(choice, lot_no=lot_no, production_date=production_date)
         notes = list(book["notes"])
-        product_code = naming.code_of(self.product_id.default_code) or (
-            self.product_id.default_code or ""
-        )
-        flavor_code = naming.code_of(self.flavor_code) or (self.flavor_code or "")
+        product_code = (naming.code_of(self.product_id.default_code)
+                        or (self.product_id.default_code or "")
+                        or naming.code_of(choice.get("product_raw") or ""))
+        flavor_code = (naming.code_of(self.flavor_code) or (self.flavor_code or "")
+                       or (choice.get("flavor_code") or ""))
 
         def same(a, b):
             """两个编号算不算同一套（只放宽「同一串多了个后缀」，如 HU-72165-2B）。"""

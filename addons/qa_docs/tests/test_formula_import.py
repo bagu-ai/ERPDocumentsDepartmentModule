@@ -158,6 +158,19 @@ class TestFormulaImport(TransactionCase):
         self.assertEqual(draft.flavor_code, "SS-99003-1")
         self.assertEqual(len(summary["variants"]), 2)
 
+    def test_draft_dry_run_creates_nothing(self):
+        """预览（dry run）不许建批次/绑单——预览跑一次就多一个批次是事故。"""
+        draft = self.env["qa.doc.batch"].create({"flavor_name": "Apple 香"})
+        path = self._make_file()
+        try:
+            summary = draft.import_formula_sheet(path, apply=False, file_name="成分表.xlsx",
+                                                 lot_no="261204-002")
+        finally:
+            os.remove(path)
+        self.assertEqual(len(summary["variants"]), 2)
+        self.assertFalse(draft.batch_id)
+        self.assertFalse(self.env["qa.batch"].search([("lot_no", "=", "261204-002")]))
+
     def test_draft_order_refuses_multiple_recipes(self):
         """草稿单 + 成分表里有多套配方 → 停下来让人填香精编号，别乱认。"""
         draft = self.env["qa.doc.batch"].create({})

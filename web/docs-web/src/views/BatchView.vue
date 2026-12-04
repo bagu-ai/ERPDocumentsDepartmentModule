@@ -1170,7 +1170,6 @@ onMounted(() => {
                 配方成分 → 客户版 / 海关版两份 docx；基础料那几行按「色素成分填写」来，没填就照模板
               </span>
               <div class="spacer" />
-              <el-button size="small" @click="baseDialog = true">色素成分填写</el-button>
               <el-button size="small" type="primary" :loading="pctRunning" :disabled="!current" @click="runPct([])">填客户版 + 海关版</el-button>
             </div>
             <div class="card-body">

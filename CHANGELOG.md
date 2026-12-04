@@ -19,6 +19,18 @@
 
 ## 1. 版本历史
 
+### [20.0.1.114.0] — 2026-12-05 — 外观词表补「胶囊 / 软胶囊 / 滴丸」
+
+- 青绿色胶囊 之前翻不出来（形状词表没有"胶囊"），只有颜色+粉末/颗粒能翻
+- 补 capsule / soft capsule / dropping pill；实测 青绿色胶囊 → Green Color capsule、白色粉末 → White Color powder
+
+### [20.0.1.113.0] — 2026-12-05 — 外观/制表人中文填写，英文版自动英文化
+
+- 新增 services/text_en.py：姓名（括号写法 > 登记表 > 系统参数 qa_docs.name_en）与外观（msds 词表）转英文
+- MSDS 的 _name_en 与 CoA 的 _person_en 都走它；CoA 中文外观也自动转（青绿色胶囊 → Green Color round pellet）
+- 登记表内置：李国澳/李国奥→Guoao,Li、张展豪→Zhanhao,Zhang；也可在参数 qa_docs.name_en 写 JSON 扩充
+- 填 MSDS 页制表人提示可写「李国澳(Guoao,Li)」
+
 ### [20.0.1.112.0] — 2026-12-05 — 修 MSDS 填写页占位符没替换（页面只有空壳）
 
 - GET 页占了 1,123 字节但 __WORK__/__ROWS__ 原样输出：用了 %(dict) 而模板是 __X__ 占位

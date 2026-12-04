@@ -1002,6 +1002,11 @@ def _name_en(name: str) -> str:
     n = (name or "").strip()
     if not n or n.isascii():
         return n
+    from ..text_en import name_en as _registered
+
+    hit = _registered(n)
+    if hit:
+        return hit
     if n in _NAME_EN:
         return _NAME_EN[n]
     for cn, en in _NAME_EN.items():
@@ -1236,7 +1241,8 @@ _APPEARANCE_EN = [
     ("褐色", "brown"), ("棕色", "brown"), ("灰色", "grey"), ("黑色", "black"),
     ("无色", "colorless"), ("多彩", "multi-colored"),
     ("圆球形", "round pellet"), ("圆球", "round pellet"), ("球形", "spherical pellet"),
-    ("胶囊形", "capsule-shaped"), ("颗粒状", "granular"), ("颗粒", "granule"),
+    ("胶囊形", "capsule-shaped"), ("软胶囊", "soft capsule"), ("胶囊", "capsule"),
+    ("滴丸", "dropping pill"), ("颗粒状", "granular"), ("颗粒", "granule"),
     ("粉末状", "powder"), ("粉末", "powder"), ("片状", "flake"), ("液体", "liquid"),
     ("膏状", "paste"), ("规则", "regular"), ("不规则", "irregular"),
     ("光滑", "smooth"), ("有光泽", "glossy"), ("均匀", "uniform"), ("表面", "surface"),
@@ -1252,8 +1258,8 @@ _APPEARANCE_COLOR_EN = {
     "off-white", "milky white", "white", "light yellow", "yellow", "orange",
     "red", "blue", "purple", "brown", "grey", "black", "colorless", "multi-colored",
 }
-_APPEARANCE_SHAPE_CN = ("圆球形", "圆球", "球形", "胶囊形", "颗粒状", "颗粒",
-                        "粉末状", "粉末", "片状", "液体", "膏状")
+_APPEARANCE_SHAPE_CN = ("圆球形", "圆球", "球形", "胶囊形", "胶囊", "软胶囊", "滴丸",
+                        "颗粒状", "颗粒", "粉末状", "粉末", "片状", "液体", "膏状")
 _APPEARANCE_COLOR_CN = tuple(cn for cn, en in _APPEARANCE_EN if en in _APPEARANCE_COLOR_EN)
 _APPEARANCE_SHAPE_EN = "round pellet"
 _APPEARANCE_SHAPE_CN_ADD = "圆球"

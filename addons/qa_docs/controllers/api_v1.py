@@ -1261,7 +1261,8 @@ class QaDocsApi(http.Controller):
             ("msds_appearance", "外观", "颜色 + 剂型", work.msds_appearance or "", "如 青绿色胶囊"),
             ("msds_ph", "pH 值", "", work.msds_ph or "", "如 7.1"),
             ("msds_cap_mg", "单粒胶囊重", "mg", work.msds_cap_mg or "", "如 21.61"),
-            ("msds_maker", "制表人", "", work.msds_maker or "", "如 李国澳"),
+            ("msds_maker", "制表人", "", work.msds_maker or "",
+             "如 李国澳；要英文写法可写 李国澳(Guoao,Li)"),
             ("msds_date", "制表日期", "", work.msds_date or "", "如 2026.11.26"),
         ]
         rows = []
@@ -2832,7 +2833,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.112.0",
+            "module_version": "20.0.1.114.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

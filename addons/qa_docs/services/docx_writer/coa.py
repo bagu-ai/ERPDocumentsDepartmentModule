@@ -235,6 +235,11 @@ def _person_en(name):
     n = (name or "").strip()
     if not n or n.isascii():
         return n
+    from ..text_en import name_en as _registered
+
+    hit = _registered(n)
+    if hit:
+        return hit
     return _NAME_EN.get(n, n)
 
 
@@ -291,6 +296,13 @@ def normalize(data, template):
     for k in ("appearance", "odor", "description"):
         v = _txt(out.get(k))
         if v:
+            from ..text_en import appearance_en as _app_en
+            from ..text_en import has_cjk as _has_cjk
+
+            if k == "appearance" and _has_cjk(v):
+                converted = _app_en(v)
+                if converted and not _has_cjk(converted):
+                    v = converted
             out[k] = v[:1].upper() + v[1:]
     return out
 

@@ -1053,13 +1053,22 @@ def _write_section16(doc, sign: dict | None, warns: list[str]) -> None:
             warns.append("制表日期「%s」认不出（写 2026.11.26 这种），照今天印" % when)
     stamp = "%04d.%02d.%02d." % (day.year, day.month, day.day)
 
+    # 两行（制表人 / 制表日期）用同一段前导空白，否则一个贴着竖线、一个缩进去，
+    # 打印出来就是「Signature: …」比「2026.12.04.」靠右一截（用户截图里就是没对齐）。
+    lead = ""
+    date_par = None
+    for r in tbl.rows:
+        if _norm_lbl(r.cells[0].text).rstrip(":：") in ("制表日期", "dateofissue"):
+            lead = re.match(r"^[\s\u3000]*", r.cells[-1].text or "").group(0)
+            date_par = r.cells[-1].paragraphs[0]
+            break
+
     for r in tbl.rows:
         lab = _norm_lbl(r.cells[0].text).rstrip(":：")
         cell = r.cells[-1]
         if lab in ("制表日期", "dateofissue"):
             # 模板那格前面带个全角空格（「　2026.10.21.」），照它留着：抹掉以后日期会贴到
             # 格子左边的竖线上，看着像糊掉了一个字（用户截图里那道影子就是这个）。
-            lead = re.match(r"^[\s\u3000]*", cell.text or "").group(0)
             _set_para(cell.paragraphs[0], lead + stamp)
             _drop_empty_runs(cell.paragraphs[0])
         elif lab in ("制表人", "preparedby") and by:
@@ -1076,8 +1085,18 @@ def _write_section16(doc, sign: dict | None, warns: list[str]) -> None:
             if prefix.startswith("Signature") and not name.isascii():
                 warns.append("英文 MSDS 的制表人「%s」没有登记英文名，先照中文印；"
                              "要英文化就在 src/msds.py 的 _NAME_EN 里加一行" % by)
-            _set_para(cell.paragraphs[0], prefix + name)
-            _drop_empty_runs(cell.paragraphs[0])
+            par = cell.paragraphs[0]
+            if date_par is not None:
+                # 两格的段落缩进照齐：模板里日期那格带首行缩进，签名那格不带，
+                # 光补空格还是会差一截（用户截图里 Signature 比日期靠右）
+                pf, dpf = par.paragraph_format, date_par.paragraph_format
+                pf.left_indent = dpf.left_indent
+                pf.first_line_indent = dpf.first_line_indent
+                pf.right_indent = dpf.right_indent
+                if dpf.alignment is not None:
+                    pf.alignment = dpf.alignment
+            _set_para(par, lead + prefix + name)
+            _drop_empty_runs(par)
 
 
 def fill(template: Path, rows: list[MsdsRow], out_path: Path,

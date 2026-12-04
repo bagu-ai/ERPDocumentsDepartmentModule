@@ -140,7 +140,7 @@ const pcts = computed(() => (current.value && current.value.pcts) || [])
 // 模块还没升级时，新接口不存在（拿回来的是 HTML）——别只报「登录过期」误导人
 function hintOf(e) {
   if (e && e.code === 'unauthorized') {
-    return '接口读不到：模块可能还没升级到 20.0.1.11.0，重启 ERP 后再用这一块。'
+    return '登录状态过期或后端刚重启：按 Ctrl+F5 刷新页面再试一次；还不行就重新登录。'
   }
   return (e && e.message) || ''
 }

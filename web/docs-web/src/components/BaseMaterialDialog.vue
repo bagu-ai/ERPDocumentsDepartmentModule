@@ -54,7 +54,7 @@ async function load() {
   } catch (e) {
     ElMessage.error(
       e && e.code === 'unauthorized'
-        ? '接口读不到：模块可能还没升级到 20.0.1.11.0，重启 ERP 后再用这个窗口。'
+        ? '登录状态过期或后端刚重启：按 Ctrl+F5 刷新页面再试一次；还不行就重新登录。'
         : e.message || '读不到基础料'
     )
   } finally {

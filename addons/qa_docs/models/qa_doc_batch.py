@@ -219,10 +219,13 @@ class QaDocBatch(models.Model):
 
     def _bind_draft_batch(self, choice, lot_no=None, production_date=None):
         """真落库时才建批次并挂上（预览不会走到这里）。"""
-        product, _created = self.resolve_product(
+        # 产品/批次是系统按成分表自动补的主数据：资料部录入员没有 product/qa.batch 的建权，
+        # 这里用 sudo 建（不给用户开产品/生产批次的写权限，也不让他们手建）
+        sudo = self.sudo()
+        product, _created = sudo.resolve_product(
             choice.get("product_raw") or choice.get("flavor_code") or ""
         )
-        Batch = self.env["qa.batch"]
+        Batch = sudo.env["qa.batch"]
         batch = Batch.find_batch("capsule", product.id, lot_no, production_date)
         if not batch:
             batch = Batch.create({

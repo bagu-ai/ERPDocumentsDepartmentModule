@@ -999,7 +999,6 @@ onMounted(() => {
           <div class="card" v-if="activeStep === 'check'">
             <div class="card-head">
               <h2>① 成分表与核对</h2>
-              <span class="muted">数据库里的配方成分 × 启用中的禁用清单，按 CAS 号 → 中文名 → 英文名 → 名称包含 → 高相似度 逐条比</span>
               <div class="spacer" />
               <div class="step-actions">
                 <el-button type="primary" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
@@ -1013,7 +1012,6 @@ onMounted(() => {
                 <div class="imported-bar" v-if="hasFormula">
                   <span class="imported-dot">✓</span>
                   <span>成分表已导入：<b>{{ formulaText }}</b></span>
-                  <span class="muted" style="font-size: 12px">配方已进库，可以跑成分核对或直接走 ②</span>
                   <div class="spacer" />
                   <el-button size="small" @click="pickFormula">重新导入</el-button>
                 </div>
@@ -1086,7 +1084,7 @@ onMounted(() => {
               </div>
 
               <div class="records-block">
-                <div class="draft-head">两张记录表（图二带出批号/生产日期，图一带出粒径/单粒重；第④步出 CoA 就用它们）</div>
+                <div class="draft-head">两张记录表</div>
                 <div class="coa-drop-row">
                   <div class="coa-drop-col">
                     <div class="muted" style="font-size: 12px; margin-bottom: 4px">图一 · 胶囊检测记录表</div>
@@ -1130,18 +1128,13 @@ onMounted(() => {
                   <el-button size="small" type="primary" :loading="coaRunning" @click="runCoa">填这份 CoA</el-button>
                 </div>
                 <div class="muted" style="font-size: 12px; margin-top: 6px">
-                  <span v-if="coaRunning">两张记录表放齐了，正在认（PP-OCR）并回填批号 / 生产日期 / 粒径 / 单粒重…</span>
+                  <span v-if="coaRunning">正在认（PP-OCR）…</span>
                   <span v-else-if="coa" class="coa-done">认完了，该有的都到了 —— 批号 {{ coa.lot || '—' }} · 签发 {{ coa.issue || '—' }} · {{ coa.file ? coa.file.name : '' }}</span>
-                  <span v-else-if="coaLabFile && coaIdentFile">两张都放好了，马上自动认</span>
-                  <span v-else>两张都拖进来就自动认；也可以点右边的「填这份 CoA」</span>
                 </div>
                 <div v-if="coaRunning" class="muted" style="margin-top: 8px">正在认两张记录表（PP-OCR）、填 CoA…</div>
               </div>
               <div v-if="!screens.length" class="screen-empty">
-                <div>这张作业单还没跑过成分核对。</div>
-                <div class="muted">
-                  跑一遍会读配方里客户版/海关版的全部成分行逐条比对，两种口径各出一份 Excel（海关核对 / 客户RU核对），结论回写到第①步。
-                </div>
+                <div>还没跑过成分核对。</div>
                 <el-button size="small" type="primary" :loading="screening" @click="runScreen(['customer', 'customs'])">跑成分核对</el-button>
               </div>
               <div v-else class="screen-grid">
@@ -1207,9 +1200,7 @@ onMounted(() => {
           <div class="card" v-if="activeStep === 'pct'">
             <div class="card-head">
               <h2>② PCT（产品成分分析表）</h2>
-              <span class="muted">
-                配方成分 → 客户版 / 海关版两份 docx；在第①步点「填 PCT」一次出两份（基础料用「色素成分填写」，没填就照模板）
-              </span>
+
             </div>
             <div class="card-body">
               <div v-if="!pcts.length" class="screen-empty">
@@ -1273,7 +1264,6 @@ onMounted(() => {
           <div class="card" v-if="activeStep === 'msds'">
             <div class="card-head">
               <h2>③ MSDS（安全技术说明书）</h2>
-              <span class="muted">一次出四份：客户版 / 海关版 × 中文 / 英文。组分取②基础料 + 配方，分类与毒性查 ECHA（有缓存），第 2 部分按 CLP 加和</span>
             </div>
             <div class="card-body">
               <div class="msds-grid">
@@ -1307,14 +1297,12 @@ onMounted(() => {
                 </div>
               </div>
               <div class="msds-actions">
-                <span class="muted" style="font-size: 11.5px">填了才改，没填的照模板；四份用同一套数</span>
                 <div class="spacer" />
                 <el-button size="small" type="primary" :loading="msdsRunning" @click="runMsds">填四份 MSDS</el-button>
               </div>
               <div v-if="msdsRunning" class="muted" style="margin-top: 8px">正在查 ECHA（分类 + 卷宗毒性，查过会走缓存）、填四份…</div>
               <div v-if="!msds.length" class="screen-empty" style="margin-top: 8px">
                 <div>还没出过 MSDS。</div>
-                <div class="muted">上面几个数填好后点「填四份 MSDS」；ECHA 查不到的写「无分类 / 无数据」，不猜。</div>
               </div>
               <div v-else class="msds-list">
                 <div class="screen-block" v-for="rec in msds" :key="rec.id">
@@ -1340,12 +1328,10 @@ onMounted(() => {
           <div class="card" v-if="activeStep === 'coa'">
             <div class="card-head">
               <h2>④ CoA（分析证书）</h2>
-              <span class="muted">两张记录表 → 一份英文 CoA；图二管身份/包装/日期，图一管压力值、粒径、粒重等指标</span>
             </div>
             <div class="card-body">
               <div v-if="!coa" class="screen-empty" style="margin-top: 8px">
                 <div>还没出过 CoA。</div>
-                <div class="muted">两张记录表在第①步导入（顺带把批号 / 生产日期 / 粒径 / 单粒重带出来）；这里只出文件与下载。</div>
               </div>
               <div v-else class="screen-block" style="margin-top: 10px">
                 <div class="screen-head">
@@ -1371,7 +1357,6 @@ onMounted(() => {
           <div class="card" v-if="activeStep === 'tds'">
             <div class="card-head">
               <h2>⑤ TDS（技术数据表）</h2>
-              <span class="muted">上传一份 CoA（docx）→ 客户版 / 海关版两份；批号与质检取 CoA，组分取基础料 + 配方</span>
             </div>
             <div class="card-body">
               <div v-if="coa" class="imported-bar" style="margin-bottom: 10px">
@@ -1392,7 +1377,6 @@ onMounted(() => {
               <div v-if="tdsRunning" class="muted" style="margin-top: 8px">正在填 TDS（读 CoA、写质检、换组分）…</div>
               <div v-if="!tds.length" class="screen-empty" style="margin-top: 8px">
                 <div>还没出过 TDS。</div>
-                <div class="muted">需要一份 CoA：拖进来就行；填的时候会核对编号（CoA 上的编号跟作业单对不上会拦下）。</div>
               </div>
               <div v-else class="screen-grid" style="padding: 8px 0 0">
                 <div class="screen-block" v-for="rec in tds" :key="rec.id">
@@ -1543,9 +1527,6 @@ onMounted(() => {
         @file="onFormulaFile"
         @invalid="() => ElMessage.error('成分表要 .xlsx 或 .xlsm 文件')"
       />
-      <div class="muted" style="margin-top: 8px; font-size: 12px">
-        也可以先在资源管理器/微信里复制文件，再 Ctrl+V 粘贴进来（取剪贴板里的第一个文件）。
-      </div>
       <template #footer>
         <el-button @click="formulaDialog.visible = false">取消</el-button>
       </template>

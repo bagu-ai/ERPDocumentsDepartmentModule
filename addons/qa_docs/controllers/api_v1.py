@@ -39,20 +39,8 @@ PAGE_SIZE_MAX = 200
 # --------------------------------------------------------------------------- #
 # 基础设施
 # --------------------------------------------------------------------------- #
-CHOOSE_PAGE = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>__TITLE__</title><style>
-body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#222}
-.card{max-width:820px;margin:0 auto;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:24px}
-h2{margin:0 0 4px}.hint{color:#777;font-size:13px;margin-bottom:18px}
-.item{display:block;text-decoration:none;color:inherit;border:1px solid #dfe3e8;border-radius:9px;padding:14px 16px;margin:10px 0;transition:.15s}
-.item:hover{border-color:#7c4dff;box-shadow:0 2px 8px rgba(124,77,255,.15)}
-.item .t{font-size:15px;font-weight:600;color:#2a3342}
-.item .d{font-size:12px;color:#7b8594;margin-top:4px}
-a.back{color:#7c4dff;font-size:13px}
-</style></head><body><div class="card">
-<h2>__TITLE__</h2><div class="hint">作业单：__WORK__ · 选一项进入</div>
-__ITEMS__
-<div style="margin-top:16px"><a class="back" href="/web#id=__ID__&amp;model=qa.doc.batch&amp;view_type=form">返回作业单</a></div>
-</div></body></html>"""
+CHOOSE_PAGE = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>__TITLE__</title><style>\nbody{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#222}\n.card{max-width:820px;margin:0 auto;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:24px}\nh2{margin:0 0 4px}.hint{color:#777;font-size:13px;margin-bottom:18px}\n.item{display:block;text-decoration:none;color:inherit;border:1px dashed #cfd6df;border-radius:9px;padding:16px;margin:10px 0;transition:.15s;cursor:pointer;background:#fbfcfd}\n.item:hover{border-color:#7c4dff;box-shadow:0 2px 8px rgba(124,77,255,.15)}\n.item.over{border-color:#7c4dff;border-style:solid;background:#f6f2ff}\n.item .t{font-size:15px;font-weight:600;color:#2a3342}\n.item .d{font-size:12px;color:#7b8594;margin-top:4px}\n.item .drop{font-size:12px;color:#7c4dff;margin-top:6px}\n#msg{margin-top:12px;font-size:13px}.ok{color:#1a7f37}.err{color:#c62828}\na.back{color:#7c4dff;font-size:13px}\n.row{display:flex;align-items:center;gap:10px;margin:10px 0 4px}\n.row label{font-size:13px;color:#555}\n</style></head><body><div class="card">\n<h2>__TITLE__</h2><div class="hint">作业单：__WORK__ · 把文件直接拖到下面卡片上，或点卡片进入上传页</div>\n__EXTRA__\n__ITEMS__\n<div id="msg"></div>\n<div style="margin-top:16px"><a class="back" href="/web#id=__ID__&amp;model=qa.doc.batch&amp;view_type=form">返回作业单</a></div>\n</div>\n<script>\n(function(){\n  var BACK = "/web#id=__ID__&model=qa.doc.batch&view_type=form";\n  var msg = document.getElementById("msg");\n  document.querySelectorAll(".item").forEach(function(el){\n    var link = el.getAttribute("data-link") || "";\n    el.addEventListener("click", function(ev){ if (ev.target.tagName !== "INPUT") { window.location.href = link; } });\n    var up = el.getAttribute("data-upload");\n    if (!up) { return; }\n    el.addEventListener("dragover", function(e){ e.preventDefault(); el.classList.add("over"); });\n    el.addEventListener("dragleave", function(){ el.classList.remove("over"); });\n    el.addEventListener("drop", async function(e){\n      e.preventDefault(); el.classList.remove("over");\n      var f = e.dataTransfer.files && e.dataTransfer.files[0];\n      if (!f) { return; }\n      await upload(f);\n    });\n    async function upload(f){\n      var fd = new FormData(); fd.append("file", f);\n      var mk = document.getElementById("market"); if (mk) { fd.append("market", mk.value); }\n      msg.className = ""; msg.textContent = "正在上传并执行…";\n      try {\n        var res = await fetch(up, { method:"POST", body: fd, credentials:"same-origin" });\n        var data = await res.json().catch(function(){ return {}; });\n        if (data.ok) {\n          msg.className = "ok";\n          msg.textContent = "成功：" + JSON.stringify(data.data || {}).slice(0, 160);\n          setTimeout(function(){ window.location.href = BACK; }, 1200);\n        } else {\n          msg.className = "err";\n          msg.textContent = "失败：" + ((data.error && data.error.message) || res.status);\n        }\n      } catch (err) { msg.className = "err"; msg.textContent = "网络错误：" + err; }\n    }\n  });\n})();\n</script></body></html>'
+
 
 MSDS_PAGE = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <title>MSDS 第9部分</title><style>
@@ -1405,29 +1393,47 @@ class QaDocsApi(http.Controller):
         work = request.env["qa.doc.batch"].browse(work_id).exists()
         if not work:
             raise UserError("作业单不存在或已删除。")
+        # 每一项：(标题, 说明, 上传页链接, 直接上传的接口或空, 提示行)
         if group == "docs":
             title = "① 成分表 / 记录表"
+            extra = ""
             items = [
-                ("拖拽导入成分表", "导入配方表（xlsx），保存后才有配方成分",
-                 "/qa/docs/upload/batch/%d?kind=formula" % work.id),
-                ("拖两张记录表", "检测记录表 + 标识记录表：带出批号/生产日期并出 CoA",
-                 "/qa/docs/upload/batch/%d?kind=coa" % work.id),
+                ("拖拽导入成分表", "把 xlsx 直接拖到这张卡片上，或点进去上传",
+                 "/qa/docs/upload/batch/%d?kind=formula" % work.id,
+                 "/api/v1/docs/batches/%d/formula/import" % work.id,
+                 "支持拖入 .xlsx"),
+                ("拖两张记录表", "检测记录表 + 标识记录表：带出批号/生产日期并出 CoA（两张要成对，点进去传）",
+                 "/qa/docs/upload/batch/%d?kind=coa" % work.id, "", ""),
             ]
         else:
             title = "① 色素成分（基础料）"
+            extra = ('<div class="row"><label>识图写到哪一版</label>'
+                     '<select id="market" style="padding:6px 8px;border:1px solid #ccd2da;border-radius:6px">'
+                     '<option value="customer">客户版</option><option value="customs">海关版</option>'
+                     '</select></div>')
             items = [
-                ("识图填色素成分", "拖图或 Ctrl+V 粘贴，OCR 认出行并写入基础料",
-                 "/qa/docs/upload/batch/%d?kind=base" % work.id),
+                ("识图填色素成分", "把色素成分的图拖到这张卡片上，或点进去上传/粘贴",
+                 "/qa/docs/upload/batch/%d?kind=base" % work.id,
+                 "/api/v1/docs/batches/%d/base/import" % work.id,
+                 "支持拖入图片 / xlsx"),
                 ("手填 / 改色素成分", "打开基础料列表逐行改（主要成分 / 英文名 / CAS / 浓度%）",
-                 "/qa/docs/base/prepare/%d" % work.id),
+                 "/qa/docs/base/prepare/%d" % work.id, "", ""),
                 ("补英文名 / CAS", "按成分表同名原料 + 内置对照表把英文名和 CAS 补上",
-                 "/qa/docs/base/enrich/%d" % work.id),
+                 "/qa/docs/base/enrich/%d" % work.id, "", ""),
             ]
-        cards = "".join(
-            '<a class="item" href="%s"><div class="t">%s</div><div class="d">%s</div></a>'
-            % (url, label, desc) for label, desc, url in items
-        )
-        html = CHOOSE_PAGE.replace("__TITLE__", title).replace("__WORK__", work.name or "").replace("__ITEMS__", cards).replace("__ID__", str(work.id))
+        cards = []
+        for label, desc, url, upload, od in items:
+            attrs = ' data-link="%s"' % url
+            if upload:
+                attrs += ' data-upload="%s"' % upload
+            hint = ('<div class="drop">%s</div>' % od) if od else ""
+            cards.append('<div class="item"%s><div class="t">%s</div><div class="d">%s</div>%s</div>'
+                         % (attrs, label, desc, hint))
+        html = (CHOOSE_PAGE.replace("__TITLE__", title)
+                .replace("__WORK__", work.name or "")
+                .replace("__EXTRA__", extra)
+                .replace("__ITEMS__", "".join(cards))
+                .replace("__ID__", str(work.id)))
         return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8")])
 
     @http.route("/qa/docs/base/prepare/<int:work_id>", type="http", auth="user", methods=["GET"])
@@ -2980,7 +2986,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.123.0",
+            "module_version": "20.0.1.124.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

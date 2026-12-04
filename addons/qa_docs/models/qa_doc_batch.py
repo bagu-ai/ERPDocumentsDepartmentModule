@@ -633,7 +633,8 @@ class QaDocBatch(models.Model):
             if mfg and not batch.production_date:
                 upd["production_date"] = mfg
             if upd:
-                batch.write(upd)
+                # 批次是系统按记录表补的主数据：录入员没有 qa.batch 写权，这里走 sudo
+                batch.sudo().write(upd)
         wupd = {}
         if not (self.particle_size or "").strip():
             # 「3.50±0.10mm,≥95.00」取开头那个名义值（不能取到公差的 0.10mm）

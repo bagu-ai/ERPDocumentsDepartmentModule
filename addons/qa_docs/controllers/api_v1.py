@@ -950,7 +950,7 @@ class QaDocsApi(http.Controller):
         if "production_date" in data and prod_date:
             bvals["production_date"] = prod_date
         if bvals and work.batch_id:
-            work.batch_id.write(bvals)
+            work.batch_id.sudo().write(bvals)
         return self._ser_work(work, with_steps=True)
 
     @http.route(API + "/batches/blank", type="http", auth="user", methods=["POST"], csrf=False)
@@ -1976,7 +1976,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.34.0",
+            "module_version": "20.0.1.35.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

@@ -298,9 +298,29 @@ class QaDocMsds(models.Model):
         hz_res = None
         if self.hazard_json:
             hz_res = _FakeHazard(self.hazard_json).result(self.lang)
+        work = self.work_id
+        maker = ((work.msds_maker or "").strip() if work else "")
+        make_day = (str(work.msds_date or "") if work else "")
         res = msds.fill(template, rows, msds.Path(path), hazard_res=hz_res,
                         tox=self.tox or {}, ident={"code": self.product_code or "",
-                                                   "flavor": self.flavor or ""})
+                                                   "flavor": self.flavor or ""},
+                        sign={"by": maker, "date": make_day} if (maker or make_day) else None)
+        # 下载这条路也要印页眉编码（生成时有、重新填时漏了就会"同一个名字两个版本不一样"）
+        scope_cn = "海关" if self.scope == "customs" else "客户"
+        header_line = naming.header_text(
+            "MSDS", self.product_code or "",
+            naming.day8(work.prod_date) if work else "",
+            naming.batch_of(work.lot_no if work else ""),
+            scope_cn, self.lang,
+        )
+        try:
+            from docx import Document as _DocxDocument
+
+            stamped = _DocxDocument(path)
+            if naming.stamp(stamped, "MSDS", header_line):
+                stamped.save(path)
+        except Exception:  # noqa: BLE001
+            pass
         with open(path, "rb") as fh:
             data = fh.read()
         try:

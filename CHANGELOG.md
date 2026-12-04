@@ -19,6 +19,12 @@
 
 ## 1. 版本历史
 
+### [20.0.1.58.0] — 2026-12-04 — MSDS 下载也印页眉编码（含制表人/日期）
+
+- 现象：磁盘上生成的 MSDS 页眉有「编码：MSDS-…」，页面「下载 docx」拿到的没有
+- 原因：下载走 `export_bytes()` 重新填表，没调 `naming.stamp()`，也没带制表人/制表日期
+- 修：export_bytes 填完补 stamp + sign；与生成路径同源（header_text / file_name）
+
 ### [20.0.1.57.0] — 2026-12-04 — 修：点「填四份 MSDS」HTTP 500
 
 - 现象：POST /batches/<id>/msds → 500，前端提示「后端处理出错（HTTP 500）」

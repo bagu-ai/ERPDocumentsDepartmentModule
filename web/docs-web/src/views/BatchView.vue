@@ -33,6 +33,27 @@ const baseDialog = ref(false) // 「色素成分填写」窗口
 const tdsRunning = ref(false)
 const coaRunning = ref(false)
 const msdsRunning = ref(false)
+// 草稿单（还没批次）：第①步要先收批号/生产日期，导入成分表时顺手把批次建出来
+const draftForm = reactive({
+  lot_no: '',
+  production_date: '',
+  flavor_code: '',
+  flavor_name: '',
+  particle_size: '',
+  unit_weight: '',
+})
+
+function fillDraftForm() {
+  const w = current.value || {}
+  Object.assign(draftForm, {
+    lot_no: '',
+    production_date: '',
+    flavor_code: w.flavor_code || '',
+    flavor_name: w.flavor_name || '',
+    particle_size: w.particle_size || '',
+    unit_weight: w.unit_weight || '',
+  })
+}
 const msds = computed(() => (current.value && current.value.msds) || [])
 const msdsForm = reactive({ density: '', solubility: '', cap_mg: '', appearance: '', ph: '', maker: '' })
 const coaLabFile = ref(null)
@@ -303,6 +324,16 @@ async function savePct(rec) {
   }
 }
 
+async function createBlank() {
+  try {
+    const work = await api.blankBatch({})
+    ElMessage.success('新作业单已建立：把成分表拖进第①步就开始')
+    router.push({ name: 'batch-flow', params: { id: work.id } })
+  } catch (e) {
+    ElMessage.error(e.message || '建单失败')
+  }
+}
+
 async function onBaseSaved(payload) {
   if (payload && payload.work) current.value = payload.work
 }
@@ -317,7 +348,7 @@ async function onFormulaFile(file) {
   formulaDialog.visible = false
   importDialog.busy = true
   try {
-    const got = await api.importFormula(current.value.id, file, false)
+    const got = await api.importFormula(current.value.id, file, false, { ...draftForm })
     importDialog.file = file
     importDialog.summary = got.summary
     importDialog.visible = true
@@ -332,7 +363,7 @@ async function confirmImport() {
   if (!importDialog.file || !current.value) return
   importDialog.busy = true
   try {
-    const got = await api.importFormula(current.value.id, importDialog.file, true)
+    const got = await api.importFormula(current.value.id, importDialog.file, true, { ...draftForm })
     current.value = got.work
     const rows = (got.summary.variants || []).map((v) => v.market_label + ' ' + v.rows + ' 行')
     ElMessage.success('成分表已导入：' + rows.join('；'))
@@ -590,6 +621,11 @@ watch(
 )
 
 watch(
+  () => current.value && current.value.id,
+  () => fillDraftForm()
+)
+
+watch(
   () => activeStep.value === 'msds' && current.value && current.value.id,
   (on) => {
     if (on) fillMsdsForm()
@@ -610,9 +646,7 @@ onMounted(() => {
       desc="一个批次一张作业单，按 ①成分表与核对 → ②PCT → ③MSDS → ④CoA → ⑤TDS 五步推进；每一步留下结论与产物文件，缺哪一步一目了然。"
     >
       <el-button :icon="'Refresh'" @click="loadList()">刷新</el-button>
-      <el-button type="primary" :icon="'Plus'" @click="router.push({ name: 'batch-new' })">
-        {{ pendingCount ? '从批次开单（' + pendingCount + '）' : '新建作业单' }}
-      </el-button>
+      <el-button type="primary" :icon="'Plus'" @click="createBlank">新建作业单</el-button>
     </PageHeader>
 
     <div class="stat-grid" v-if="!isFlow">
@@ -766,6 +800,48 @@ onMounted(() => {
               <el-button size="small" :loading="screening" @click="runScreen(['customer', 'customs'])">重跑客户版 + 海关版</el-button>
             </div>
             <div class="card-body">
+              <div class="draft-box">
+                <div class="draft-head">
+                  {{ current && !current.batch ? '先建这张单：填好香精编号，把成分表拖进来' : '作业单参数' }}
+                </div>
+                <div class="draft-row">
+                  <div class="draft-field" v-if="current && !current.batch">
+                    <span class="muted">批号</span>
+                    <el-input v-model="draftForm.lot_no" size="small" placeholder="如 261126-001" />
+                  </div>
+                  <div class="draft-field" v-if="current && !current.batch">
+                    <span class="muted">生产日期</span>
+                    <el-date-picker v-model="draftForm.production_date" type="date" value-format="YYYY-MM-DD" placeholder="选日期" size="small" style="width: 100%" />
+                  </div>
+                  <div class="draft-field">
+                    <span class="muted">香精编号</span>
+                    <el-input v-model="draftForm.flavor_code" size="small" placeholder="如 SS-102398-5(客户)" />
+                  </div>
+                  <div class="draft-field">
+                    <span class="muted">香精名称</span>
+                    <el-input v-model="draftForm.flavor_name" size="small" placeholder="如 Cherry 香" />
+                  </div>
+                  <div class="draft-field">
+                    <span class="muted">粒径</span>
+                    <el-input v-model="draftForm.particle_size" size="small" placeholder="如 3.50mm" />
+                  </div>
+                  <div class="draft-field">
+                    <span class="muted">单粒重</span>
+                    <el-input v-model="draftForm.unit_weight" size="small" placeholder="如 21.00±1.50mg" />
+                  </div>
+                </div>
+                <FileDropZone
+                  accept=".xlsx,.xlsm"
+                  :disabled="importDialog.busy"
+                  hint="把成分表 xlsx 拖到这里，或点这里选文件"
+                  :sub="current && !current.batch
+                    ? '填了香精编号就按它挑配方；成分表里只有一套时也能自动认'
+                    : '按这张单的香精编号挑配方块'"
+                  :active-paste="true"
+                  @file="onFormulaFile"
+                  @invalid="() => ElMessage.error('成分表要 .xlsx 文件')"
+                />
+              </div>
               <div v-if="!screens.length" class="screen-empty">
                 <div>这张作业单还没跑过成分核对。</div>
                 <div class="muted">
@@ -1386,4 +1462,8 @@ onMounted(() => {
 .rail-concl { font-size: 11px; line-height: 14px; }
 .card-head h2 { font-size: 13.5px; }
 @media (max-width: 1280px) { .screen-grid { grid-template-columns: 1fr; } }
+.draft-box { border: 1px dashed #9db9ea; background: #f7faff; border-radius: 6px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.draft-head { font-size: 13px; font-weight: 600; color: #24303f; }
+.draft-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.draft-field { display: flex; flex-direction: column; gap: 3px; min-width: 200px; }
 </style>

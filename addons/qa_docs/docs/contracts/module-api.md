@@ -169,6 +169,13 @@
 ### POST /batches/&lt;id&gt;/conclude
 定论：**五步全部完成或跳过**才允许收口。少哪几步 → 422「还有 N 步没做完，不能定论：① …」；成功后作业单状态按步骤推导（全 done/skip → `done`）。返回 `{result:{state, steps, artifacts}, work:{…}}`。
 
+### POST /batches/blank
+开一张**空白作业单**（没有批次：`batch_id` 为空），前端「新建作业单」按钮直接调它，不弹任何表单。
+可选 `flavor_name` / `flavor_code` / `particle_size` / `unit_weight` / `note`；返回 `work`。
+之后第①步导入成分表时（`POST /batches/<id>/formula/import` 多带 `lot_no` / `production_date`），
+后端从成分表认出**唯一一套**配方（产品 + 香精编号）→ 建 `qa.batch` 并挂到这张单（`_bind_draft_batch`）；
+成分表里有多套配方 → 422「认不准用哪一套」，不猜。
+
 ### GET /pending-batches
 还没开作业单的**胶囊批次**（`qa.batch.batch_type = capsule` 且没有 `qa.doc.batch`）：产品 / 批号 / 生产日期都是批次上现成的，资料部认领即可，不再手打一遍。
 查询参数 `q`（批号 / 产品编号 / 品名，子串、不区分大小写）；返回 `{total, items:[{id, name, lot_no, production_date, qty, state, state_label, product:{id,name,code}}]}`（最多 100 条）。

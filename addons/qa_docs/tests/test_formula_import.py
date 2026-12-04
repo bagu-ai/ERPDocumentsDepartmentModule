@@ -139,6 +139,41 @@ class TestFormulaImport(TransactionCase):
         ]
         return _write_book(rows)
 
+    def test_draft_order_binds_batch(self):
+        """草稿单（还没批次）导入成分表：自动认产品 + 香精编号，建批次挂上。"""
+        draft = self.env["qa.doc.batch"].create({"flavor_name": "Apple 香"})
+        self.assertFalse(draft.batch_id)
+        path = self._make_file()
+        try:
+            summary = draft.import_formula_sheet(
+                path, apply=True, file_name="成分表.xlsx",
+                lot_no="261204-001", production_date="2026-12-04",
+            )
+        finally:
+            os.remove(path)
+        self.assertTrue(draft.batch_id)
+        self.assertEqual(draft.product_id.default_code, "HU-99003-1")
+        self.assertEqual(draft.lot_no, "261204-001")
+        self.assertEqual(str(draft.prod_date), "2026-12-04")
+        self.assertEqual(draft.flavor_code, "SS-99003-1")
+        self.assertEqual(len(summary["variants"]), 2)
+
+    def test_draft_order_refuses_multiple_recipes(self):
+        """草稿单 + 成分表里有多套配方 → 停下来让人填香精编号，别乱认。"""
+        draft = self.env["qa.doc.batch"].create({})
+        rows = [
+            ["HU-99004-1 Apple胶囊", "SS-99004-1\n客户", "叶醇", "LEAF ALCOHOL", 1, "928-96-1", 1],
+            ["HU-99005-1 Cherry胶囊", "SS-99005-1\n客户", "叶醇", "LEAF ALCOHOL", 1, "928-96-1", 1],
+        ]
+        path = _write_book(rows)
+        try:
+            with self.assertRaises(UserError) as ctx:
+                draft.import_formula_sheet(path, apply=True, lot_no="1")
+        finally:
+            os.remove(path)
+        self.assertIn("认不准", str(ctx.exception))
+        self.assertFalse(draft.batch_id)
+
     def test_dry_run_writes_nothing(self):
         path = self._make_file()
         try:

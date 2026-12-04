@@ -39,8 +39,9 @@ class QaDocBatch(models.Model):
     _order = "id desc"
 
     name = fields.Char(compute="_compute_name", store=True, index=True)
+    # 空着 = 刚建好、还没认领批次的草稿单：第①步把成分表拖进来时自动建/挂批次
     batch_id = fields.Many2one(
-        "qa.batch", string="生产批次", required=True, ondelete="cascade", index=True
+        "qa.batch", string="生产批次", ondelete="cascade", index=True
     )
     product_id = fields.Many2one(
         related="batch_id.product_id", string="产品", store=True, index=True
@@ -89,7 +90,10 @@ class QaDocBatch(models.Model):
     @api.depends("batch_id.name", "lot_no")
     def _compute_name(self):
         for rec in self:
-            rec.name = "%s / %s" % (rec.batch_id.name or "?", rec.lot_no or "-")
+            if not rec.batch_id:
+                rec.name = "未命名作业单 #%s" % (rec.id or "")
+            else:
+                rec.name = "%s / %s" % (rec.batch_id.name or "?", rec.lot_no or "-")
 
     @api.depends("step_ids.state", "artifact_ids")
     def _compute_progress(self):
@@ -183,7 +187,50 @@ class QaDocBatch(models.Model):
         return product, True
 
     # ---- 成分表导入 ------------------------------------------------------ #
-    def import_formula_sheet(self, path, apply=False, file_name=None):
+    def _bind_draft_batch(self, book, lot_no=None, production_date=None):
+        """草稿单第一次导入成分表：认出这是哪个产品/哪套配方，建批次并挂上。
+
+        成分表里只有一套配方（一个产品 + 一个香精编号）就自动认；多套就停下来让人填香精编号——
+        认错了整张单都是别人的数据。
+        """
+        blocks = book["blocks"]
+        # 作业单上填了香精编号就只在这些块里认（成分表常常是整本配方目录）
+        flavor = naming.code_of(self.flavor_code) or (self.flavor_code or "")
+        if flavor:
+            matched = [b for b in blocks
+                       if naming.same_code(b.get("code") or "", flavor)]
+            if matched:
+                blocks = matched
+        groups = {}
+        for block in blocks:
+            key = (block.get("product_raw") or "", block.get("code") or "")
+            groups[key] = groups.get(key, 0) + 1
+        if not groups:
+            raise UserError("成分表里一块配方都没读出来，认不出这是哪个产品。")
+        if len(groups) > 1:
+            lines = "\n".join("· %s → %s（%d 行）" % (prod or "（无编号）", code or "（无编号）", n)
+                               for (prod, code), n in list(groups.items())[:8])
+            raise UserError(
+                "这张单还没有香精编号，成分表里有 %d 套配方，认不准用哪一套：\n\n%s\n\n"
+                "把成分表换成只有一套的，或先在作业单上填香精编号再导入。" % (len(groups), lines)
+            )
+        (product_raw, flavor_code), _n = next(iter(groups.items()))
+        product, _created = self.resolve_product(product_raw or flavor_code)
+        Batch = self.env["qa.batch"]
+        batch = Batch.find_batch("capsule", product.id, lot_no, production_date)
+        if not batch:
+            batch = Batch.create({
+                "batch_type": "capsule",
+                "product_id": product.id,
+                "lot_no": (lot_no or "").strip() or "-",
+                "production_date": production_date or fields.Date.today(),
+                "state": "running",
+            })
+        self.write({"batch_id": batch.id, "flavor_code": flavor_code or self.flavor_code})
+        return batch
+
+    def import_formula_sheet(self, path, apply=False, file_name=None,
+                             lot_no=None, production_date=None):
         """把调香师给的成分表读成配方行（客户版 / 海关版各一套）。
 
         挑块规则（照工作台 stages._pick_block 的口径，不替人猜）：
@@ -197,6 +244,9 @@ class QaDocBatch(models.Model):
         """
         self.ensure_one()
         book = formula_sheet.load(path)
+        # 草稿单（还没批次）：先从成分表认出是哪一套配方，建批次并挂上
+        if not self.batch_id:
+            self._bind_draft_batch(book, lot_no=lot_no, production_date=production_date)
         notes = list(book["notes"])
         product_code = naming.code_of(self.product_id.default_code) or (
             self.product_id.default_code or ""

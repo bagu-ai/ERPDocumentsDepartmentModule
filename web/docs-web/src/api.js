@@ -181,12 +181,20 @@ export const api = {
   pct: (id) => request(`/pct/${id}`),
   pctExport: (id) => request(`/pct/${id}/export`),
   // 成分表导入：预览（applyReview）与落库（apply）
-  importFormula: (id, file, apply) => {
+  importFormula: (id, file, apply, extra) => {
     const fd = new FormData()
     fd.append('file', file)
     if (apply) fd.append('apply', '1')
+    // 草稿单（还没批次）：这两项用来建批次
+    if (extra) {
+      for (const key of ['lot_no', 'production_date', 'flavor_code', 'flavor_name', 'particle_size', 'unit_weight']) {
+        if (extra[key]) fd.append(key, extra[key])
+      }
+    }
     return requestForm(`/batches/${id}/formula/import`, fd)
   },
+  // 开一张空白作业单（产品/批次等第①步导入成分表时自动认）
+  blankBatch: (body) => request('/batches/blank', { method: 'POST', body: body || {} }),
   // 基础料（色素）：现状、保存、清空、图片识别、Excel 导入
   base: (id) => request(`/batches/${id}/base`),
   saveBase: (id, body) => request(`/batches/${id}/base`, { method: 'POST', body }),

@@ -921,6 +921,20 @@ class QaDocsApi(http.Controller):
         result = work.conclude()
         return {"result": result, "work": self._ser_work(work, with_steps=True)}
 
+    @http.route(API + "/batches/blank", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_blank(self, **kw):
+        """开一张空白作业单：产品/批次等第①步导入成分表时自动认（不弹任何表单）。"""
+        data = body()
+        work = request.env["qa.doc.batch"].create({
+            "flavor_name": (data.get("flavor_name") or "").strip() or None,
+            "flavor_code": (data.get("flavor_code") or "").strip() or None,
+            "particle_size": (data.get("particle_size") or "").strip() or None,
+            "unit_weight": (data.get("unit_weight") or "").strip() or None,
+            "note": (data.get("note") or "").strip() or None,
+        })
+        return self._ser_work(work, with_steps=True)
+
     @http.route(API + "/pending-batches", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def pending_batches(self, **kw):
@@ -1231,8 +1245,22 @@ class QaDocsApi(http.Controller):
         path, file_name = self._save_upload(exts=(".xlsx", ".xlsm"))
         raw = (request.httprequest.form.get("apply") or "").strip().lower()
         apply = raw in ("1", "true", "yes", "on")
+        lot_no = (request.httprequest.form.get("lot_no") or "").strip() or None
+        prod_date = (request.httprequest.form.get("production_date") or "").strip() or None
+        # 第①步那张「作业单参数」卡：导入前先把香精编号/名称、粒径、单粒重写进作业单
+        params = {}
+        for key, fld in (("flavor_code", "flavor_code"), ("flavor_name", "flavor_name"),
+                         ("particle_size", "particle_size"), ("unit_weight", "unit_weight")):
+            val = (request.httprequest.form.get(key) or "").strip()
+            if val:
+                params[fld] = val
+        if params:
+            work.write(params)
         try:
-            summary = work.import_formula_sheet(path, apply=apply, file_name=file_name)
+            summary = work.import_formula_sheet(
+                path, apply=apply, file_name=file_name,
+                lot_no=lot_no, production_date=prod_date,
+            )
         except ValueError as exc:
             raise UserError(str(exc)) from exc
         finally:
@@ -1865,7 +1893,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.26.0",
+            "module_version": "20.0.1.27.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

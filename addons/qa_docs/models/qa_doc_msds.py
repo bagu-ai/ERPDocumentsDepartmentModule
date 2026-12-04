@@ -21,7 +21,7 @@ from odoo.tools import config as odoo_config
 
 from ..services import echa, toxlib
 from ..services import hazard as hz
-from ..services.docx_writer import msds
+from ..services.docx_writer import msds, naming
 
 MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -201,8 +201,12 @@ class QaDocMsds(models.Model):
                     pass
                 buf.write(data)
                 sha = hashlib.sha256(data).hexdigest()
-                file_name = "MSDS-%s-%s-%s.docx" % (code, dict(SCOPES)[scope],
-                                                    {"ch": "CH", "en": "EN"}[lang_key])
+                # 文件名叫法跟 PCT / TDS 对齐：MSDS-<编号>-<生产日期>-<批次>-<KH|HG>-<CH|EN>[-报关资料].docx
+                scope_cn = "海关" if scope == "customs" else "客户"
+                file_name = naming.file_stem(
+                    "MSDS", code, naming.day8(work.prod_date),
+                    naming.batch_of(work.lot_no), scope_cn, lang_key,
+                ) + ".docx"
                 stem = re.sub(r"[^\w.\-]+", "-", file_name)
                 dirname = os.path.join(odoo_config["data_dir"], "qa_docs", "msds")
                 path = os.path.join(dirname, stem)

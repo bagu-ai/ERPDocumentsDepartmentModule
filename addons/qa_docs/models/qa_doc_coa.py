@@ -84,6 +84,22 @@ class QaDocCoa(models.Model):
         for rec in self:
             rec.name = "CoA / %s" % (rec.work_id.name or "?")
 
+    def action_view_doc(self):
+        """浏览器里看 CoA 文档（转 PDF）。"""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/coa/%d/view" % self.id, "target": "self"}
+
+    def action_view_lab(self):
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/coa/%d/image/lab" % self.id, "target": "self"}
+
+    def action_view_ident(self):
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/coa/%d/image/ident" % self.id, "target": "self"}
+
     def action_open_edit(self):
         """审核工作台 → 打开原单（那里可逐格改值并重出 docx）。"""
         self.ensure_one()

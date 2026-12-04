@@ -952,10 +952,12 @@ onMounted(() => {
               <h2>① 成分表与核对</h2>
               <span class="muted">数据库里的配方成分 × 启用中的禁用清单，按 CAS 号 → 中文名 → 英文名 → 名称包含 → 高相似度 逐条比</span>
               <div class="spacer" />
-              <el-button size="small" type="primary" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
-              <el-button size="small" type="primary" @click="baseDialog = true">色素成分填写</el-button>
-              <el-button size="small" type="primary" :loading="pctRunning" @click="runPct([])">填 PCT</el-button>
-              <el-button size="small" type="primary" :loading="screening" @click="runScreen(['customer', 'customs'])">成分核对</el-button>
+              <div class="step-actions">
+                <el-button type="primary" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
+                <el-button type="primary" @click="baseDialog = true">色素成分填写</el-button>
+                <el-button type="primary" :loading="pctRunning" @click="runPct([])">填 PCT</el-button>
+                <el-button type="primary" :loading="screening" @click="runScreen(['customer', 'customs'])">成分核对</el-button>
+              </div>
             </div>
             <div class="card-body">
               <div class="draft-box">
@@ -1727,6 +1729,10 @@ onMounted(() => {
 .rail-concl { font-size: 11px; line-height: 14px; }
 .card-head h2 { font-size: 13.5px; }
 @media (max-width: 1280px) { .screen-grid { grid-template-columns: 1fr; } }
+.step-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.step-actions .el-button { height: 34px; min-width: 116px; padding: 0 16px; font-size: 13.5px; font-weight: 600; border-radius: 6px; box-shadow: 0 2px 6px rgba(47, 111, 208, 0.28); }
+.step-actions .el-button:hover { box-shadow: 0 3px 10px rgba(47, 111, 208, 0.38); transform: translateY(-1px); }
+.step-actions .el-button + .el-button { margin-left: 0; }
 .param-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; align-items: end; margin: 8px 0 4px; }
 .param-field { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
 .param-save { display: flex; align-items: end; }

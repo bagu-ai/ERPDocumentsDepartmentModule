@@ -1060,9 +1060,13 @@ onMounted(() => {
                     <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaIdentFile">{{ coaIdentFile.name }}</div>
                   </div>
                 </div>
-                <div class="coa-actions">
+                <div class="coa-issue-row">
                   <span class="muted" style="font-size: 12px">签发日期（选填，不填就印今天）</span>
                   <el-date-picker v-model="coaIssue" type="date" value-format="YYYY-MM-DD" placeholder="选日期" size="small" style="width: 150px" />
+                  <span v-if="coaIssue" class="coa-issue-hit">已选 {{ coaIssue }}</span>
+                  <span v-else-if="coa && coa.issue" class="coa-issue-hit">这份印的 {{ coa.issue }}</span>
+                </div>
+                <div class="coa-actions">
                   <div class="spacer" />
                   <el-button size="small" type="primary" :loading="coaRunning" @click="runCoa">填这份 CoA</el-button>
                 </div>
@@ -1726,7 +1730,9 @@ onMounted(() => {
 .flow-nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 0 4px; }
 .coa-drop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .coa-drop-col { min-width: 0; }
-.coa-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.coa-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.coa-issue-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.coa-issue-hit { font-size: 12px; color: #1f5b34; background: #f0f9f2; border: 1px solid #b7dfc2; border-radius: 4px; padding: 1px 7px; }
 @media (max-width: 1100px) { .coa-drop-row { grid-template-columns: 1fr; } }
 .msds-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
 .msds-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

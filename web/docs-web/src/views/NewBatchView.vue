@@ -32,7 +32,6 @@ async function loadPending() {
     const got = await api.pendingBatches({ q: pendingQuery.value })
     pending.value = got.items || []
     if (picked.value && !pending.value.some((b) => b.id === picked.value.id)) picked.value = null
-    if (!pending.value.length && !pendingQuery.value) mode.value = 'manual'
   } catch (e) {
     ElMessage.error(e.message || '读不到待开单批次')
   } finally {
@@ -95,8 +94,8 @@ onMounted(loadPending)
     <div class="card entry">
       <div class="card-head">
         <el-radio-group v-model="mode" size="small">
-          <el-radio-button label="pick">从已有批次开单</el-radio-button>
-          <el-radio-button label="manual">批次还没进 ERP：手工建</el-radio-button>
+          <el-radio-button value="pick">从已有批次开单</el-radio-button>
+          <el-radio-button value="manual">批次还没进 ERP：手工建</el-radio-button>
         </el-radio-group>
         <span class="muted">{{ mode === 'pick' ? '产品 / 批号 / 日期都是批次上现成的，只认领，不重填' : '填产品名、批号、日期，系统建批次并开单' }}</span>
       </div>
@@ -136,9 +135,15 @@ onMounted(loadPending)
             </el-table-column>
           </el-table>
           <div class="muted" style="font-size: 12px; margin-top: 6px">
-            共 {{ pending.length }} 个待开单批次；
-            <span v-if="picked">已选：{{ picked.name }} · {{ picked.product ? picked.product.code : '' }}</span>
-            <span v-else>还没选（在表里点一行）</span>
+            <template v-if="pending.length">
+              共 {{ pending.length }} 个待开单批次；
+              <span v-if="picked">已选：{{ picked.name }} · {{ picked.product ? picked.product.code : '' }}</span>
+              <span v-else>还没选（在表里点一行）</span>
+            </template>
+            <template v-else>
+              没有待开单的批次（都开过了）。
+              <el-button link type="primary" size="small" @click="mode = 'manual'">批次还没进 ERP？手工建</el-button>
+            </template>
           </div>
         </div>
 

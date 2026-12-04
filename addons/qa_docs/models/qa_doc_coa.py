@@ -146,8 +146,16 @@ class QaDocCoa(models.Model):
         payload = buf.getvalue()
         sha = hashlib.sha256(payload).hexdigest()
 
-        file_name = "COA-%s-%s.docx" % (self._safe(vals.get("product_code")),
-                                        self._safe(vals.get("lot")))
+        # 文件名与 PCT/TDS/MSDS 同一套：COA-<编号>-<生产日期8位>-<批次尾号>.docx
+        # （批号 201026-004 → 20261020-004；没日期/批次的老单退回 编号-批号）
+        coa_day = naming.day8(work.prod_date)
+        coa_batch = naming.batch_of(vals.get("lot") or work.lot_no)
+        if coa_day and coa_batch:
+            file_name = "COA-%s-%s-%s.docx" % (self._safe(vals.get("product_code")),
+                                               coa_day, self._safe(coa_batch))
+        else:
+            file_name = "COA-%s-%s.docx" % (self._safe(vals.get("product_code")),
+                                            self._safe(vals.get("lot")))
         dirname = os.path.join(odoo_config["data_dir"], "qa_docs", "coa")
         os.makedirs(dirname, exist_ok=True)
         path = os.path.join(dirname, file_name)

@@ -12,6 +12,7 @@ const routes = [
   { path: '/banlists', name: 'banlists', component: () => import('./views/BanlistView.vue'), meta: { title: '禁用清单' } },
   { path: '/formulas', name: 'formulas', component: () => import('./views/FormulaView.vue'), meta: { title: '配方成分' } },
   { path: '/batches', name: 'batches', component: () => import('./views/BatchView.vue'), meta: { title: '批次作业' } },
+  { path: '/batches/new', name: 'batch-new', component: () => import('./views/NewBatchView.vue'), meta: { title: '新建作业单' } },
   { path: '/batches/:id', name: 'batch', component: () => import('./views/BatchView.vue'), meta: { title: '批次作业' } },
   { path: '/batches/:id/flow', name: 'batch-flow', component: () => import('./views/BatchView.vue'), meta: { title: '作业流程' } },
   { path: '/:pathMatch(.*)*', redirect: '/' },

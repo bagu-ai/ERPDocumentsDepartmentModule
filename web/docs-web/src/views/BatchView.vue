@@ -610,9 +610,9 @@ onMounted(() => {
       desc="一个批次一张作业单，按 ①成分表与核对 → ②PCT → ③MSDS → ④CoA → ⑤TDS 五步推进；每一步留下结论与产物文件，缺哪一步一目了然。"
     >
       <el-button :icon="'Refresh'" @click="loadList()">刷新</el-button>
-      <el-button type="primary" :icon="'Plus'" @click="openCreate">
-            {{ pendingCount ? '从批次开单（' + pendingCount + '）' : '新建作业单' }}
-          </el-button>
+      <el-button type="primary" :icon="'Plus'" @click="router.push({ name: 'batch-new' })">
+        {{ pendingCount ? '从批次开单（' + pendingCount + '）' : '新建作业单' }}
+      </el-button>
     </PageHeader>
 
     <div class="stat-grid" v-if="!isFlow">

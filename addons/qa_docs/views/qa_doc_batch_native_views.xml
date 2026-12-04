@@ -29,6 +29,7 @@
                     <button name="action_upload_coa_page" type="object" string="① 拖两张记录表（带出批号/日期）" invisible="state not in ('draft', 'running')"/>
                     <button name="action_base_upload_page" type="object" string="① 拖拽识别色素成分" class="oe_highlight" invisible="state not in ('draft', 'running')"/>
                     <button name="action_prepare_base" type="object" string="① 手填/改色素成分（基础料）" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_enrich_base" type="object" string="① 补英文名/CAS" invisible="state not in ('draft', 'running')"/>
                     <button name="action_screen" type="object" string="① 成分核对" invisible="state not in ('draft', 'running')"/>
                     <button name="action_open_screens" type="object" string="查看核对明细" invisible="not screen_ids"/>
                     <button name="action_open_artifacts" type="object" string="查看产物文件" invisible="not artifact_ids"/>

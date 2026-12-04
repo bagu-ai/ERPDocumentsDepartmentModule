@@ -28,6 +28,25 @@ STEP_STATES = [
 ]
 
 
+# 常见载体 / 色素的英文名与 CAS（色素表里常只有中文名，先按这张表兜底）
+BASE_MATERIAL_REF = {
+    "琼脂": ("Agar", "9002-18-0"),
+    "洁冷胶": ("Gellan Gum", "71010-52-1"),
+    "洁净胶": ("Gellan Gum", "71010-52-1"),
+    "结冷胶": ("Gellan Gum", "71010-52-1"),
+    "柠檬黄": ("Tartrazine", "1934-21-0"),
+    "苋菜红": ("Amaranth", "915-67-3"),
+    "亮蓝": ("Erioglaucine Disodium Salt", "3844-45-9"),
+    "二氧化硅": ("Silicon Dioxide", "7631-86-9"),
+    "日落黄": ("Sunset Yellow FCF", "2783-94-0"),
+    "诱惑红": ("Allura Red AC", "25956-17-6"),
+    "胭脂红": ("Ponceau 4R", "2611-82-7"),
+    "山梨糖醇": ("Sorbitol", "50-70-4"),
+    "甘油": ("Glycerol", "56-81-5"),
+    "水": ("Water", "7732-18-5"),
+}
+
+
 def _binary_content(value):
     """Odoo 20 的 Binary 字段读出来是 BinaryValue；这里也兼容裸 bytes / base64 串。"""
     if not value:
@@ -398,6 +417,58 @@ class QaDocBatch(models.Model):
             "target": "current",
         }
 
+    def _base_name_lookup(self):
+        """中文名 → (英文名, CAS)：先查库里任何已填过的色素行（越用越全），再看这张单的成分表。"""
+        self.ensure_one()
+        out = {}
+        # 1) 库内已有基础料行（别人填过的照抄，最常见的就是琼脂/洁冷胶/色素这几个）
+        Line = self.env["qa.doc.base.line"].sudo()
+        for line in Line.search([("name_en", "!=", False), ("cas_no", "!=", False)], limit=500):
+            key = (line.name_cn or "").strip()
+            if key and key not in out:
+                out[key] = (line.name_en or "", line.cas_no or "")
+        # 2) 这张单的成分表原料行（香精部分）
+        formulas = self._ensure_formulas()
+        for formula in (formulas or {}).values():
+            for ing in formula.ingredient_ids:
+                key = (ing.material_name_cn or "").strip()
+                if key and key not in out:
+                    out[key] = (ing.material_name_en or "", ing.cas_no or "")
+        for name, pair in BASE_MATERIAL_REF.items():
+            out.setdefault(name, pair)
+        return out
+
+    def action_enrich_base(self):
+        """给基础料补英文名 / CAS（按成分表同名原料 + 许可添加剂名录）。"""
+        self.ensure_one()
+        lookup = self._base_name_lookup()
+        Additive = self.env["qa.doc.additive"].sudo()
+        Base = self.env["qa.doc.base"]
+        filled = 0
+        for market in ("customer", "customs"):
+            base = Base.find_for(self, market)
+            for line in base.line_ids:
+                vals = {}
+                hit = lookup.get((line.name_cn or "").strip())
+                if hit:
+                    if not line.name_en and hit[0]:
+                        vals["name_en"] = hit[0]
+                    if not line.cas_no and hit[1]:
+                        vals["cas_no"] = hit[1]
+                if not (vals.get("name_en") and vals.get("cas_no")):
+                    cas, basis, rec = Additive.cas_for(line.name_cn or "", line.name_en or "")
+                    if rec:
+                        if "name_en" not in vals and not line.name_en and rec.name_en:
+                            vals["name_en"] = rec.name_en
+                        if "cas_no" not in vals and not line.cas_no and cas:
+                            vals["cas_no"] = cas
+                if vals:
+                    line.write(vals)
+                    filled += len(vals)
+        if not filled:
+            raise UserError("没有可补的：英文名和 CAS 都齐了，或成分表/名录里查不到同名原料。")
+        return self.action_prepare_base()
+
     def _base_ocr_python(self, base_ocr):
         """外部 OCR 解释器：系统参数 qa_docs.ocr_python；没配就找一个装了 rapidocr 的。"""
         ICP = self.env["ir.config_parameter"].sudo()
@@ -455,6 +526,21 @@ class QaDocBatch(models.Model):
                           "pct": ratio, "cas": (r.get("cas") or "").strip()})
         if not clean:
             raise UserError("没认出成分行：%s" % (note or "换一张更清楚的图试试"))
+        # 英文名 / CAS 先照这张单成分表里同名的原料补；补不到的再查许可添加剂名录
+        lookup = self._base_name_lookup()
+        Additive = self.env["qa.doc.additive"].sudo()
+        for c in clean:
+            if c["en"] and c["cas"]:
+                continue
+            hit = lookup.get((c["cn"] or "").strip())
+            if hit:
+                c["en"] = c["en"] or hit[0]
+                c["cas"] = c["cas"] or hit[1]
+            if not (c["en"] and c["cas"]):
+                cas, basis, rec = Additive.cas_for(c["cn"], c["en"])
+                if rec:
+                    c["en"] = c["en"] or (rec.name_en or "")
+                    c["cas"] = c["cas"] or (cas or "")
         if apply:
             Base = self.env["qa.doc.base"]
             Base.save_rows(self, market, [

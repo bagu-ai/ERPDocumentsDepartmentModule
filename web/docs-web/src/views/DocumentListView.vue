@@ -10,6 +10,49 @@ const total = ref(0)
 const byStep = ref({})
 const byMarket = ref({})
 const query = reactive({ q: '', work_state: '', step_code: '', market: '', page: 1, page_size: 30 })
+const preview = reactive({ visible: false, loading: false, data: null, art: null })
+const downloading = ref(0)
+
+function toBlob(b64) {
+  const bin = atob(b64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes])
+}
+
+async function downloadArtifact(row) {
+  downloading.value = row.id
+  try {
+    const got = await api.artifactFile(row.id)
+    const url = URL.createObjectURL(toBlob(got.content_base64))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = got.file_name || row.file_name
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    ElMessage.success('已下载：' + (got.file_name || row.file_name))
+  } catch (e) {
+    ElMessage.error(e.message || '下载失败')
+  } finally {
+    downloading.value = 0
+  }
+}
+
+async function viewArtifact(row) {
+  preview.visible = true
+  preview.loading = true
+  preview.data = null
+  preview.art = row
+  try {
+    preview.data = await api.artifactPreview(row.id)
+  } catch (e) {
+    ElMessage.error(e.message || '预览失败')
+  } finally {
+    preview.loading = false
+  }
+}
 
 const STEPS = [
   { code: '', label: '全部' },
@@ -96,13 +139,21 @@ onMounted(load)
           <template #default="{ row }">{{ row.market_label || '通用' }}</template>
         </el-table-column>
         <el-table-column label="文件" min-width="330">
-          <template #default="{ row }"><span class="mono">{{ row.file_name }}</span></template>
+          <template #default="{ row }">
+            <el-link type="primary" class="mono" @click="viewArtifact(row)">{{ row.file_name }}</el-link>
+          </template>
         </el-table-column>
         <el-table-column label="大小" width="90" align="right">
           <template #default="{ row }">{{ (row.file_size / 1024).toFixed(1) }} KB</template>
         </el-table-column>
         <el-table-column label="生成时间" width="150">
           <template #default="{ row }"><span class="muted">{{ row.generated_at || '—' }}</span></template>
+        </el-table-column>
+        <el-table-column label="操作" width="150" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="viewArtifact(row)">查看</el-button>
+            <el-button link type="primary" size="small" :loading="downloading === row.id" @click="downloadArtifact(row)">下载</el-button>
+          </template>
         </el-table-column>
       </el-table>
       <div class="table-foot">
@@ -119,5 +170,36 @@ onMounted(load)
         />
       </div>
     </div>
+    <el-dialog v-model="preview.visible" :title="preview.art ? preview.art.file_name : '文件预览'" width="900px" top="6vh">
+      <div v-loading="preview.loading" style="max-height: 66vh; overflow: auto">
+        <template v-if="preview.data">
+          <div v-if="preview.data.kind === 'docx'">
+            <template v-for="(block, bi) in preview.data.blocks" :key="bi">
+              <p v-if="block.type === 'p'" style="margin: 4px 0">{{ block.text }}</p>
+              <table v-else-if="block.type === 'table'" style="border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12px">
+                <tr v-for="(tr, ri) in block.rows" :key="ri">
+                  <td v-for="(td, ci) in tr" :key="ci" style="border: 1px solid #d9dde3; padding: 3px 6px">{{ td }}</td>
+                </tr>
+              </table>
+            </template>
+          </div>
+          <div v-else-if="preview.data.kind === 'xlsx'">
+            <div v-for="sheet in preview.data.sheets" :key="sheet.name" style="margin-bottom: 14px">
+              <div style="font-weight: 600; margin-bottom: 4px">{{ sheet.name }}</div>
+              <table style="border-collapse: collapse; width: 100%; font-size: 12px">
+                <tr v-for="(tr, ri) in sheet.rows" :key="ri">
+                  <td v-for="(td, ci) in tr" :key="ci" style="border: 1px solid #d9dde3; padding: 3px 6px; white-space: nowrap">{{ td }}</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+          <div v-else class="muted">{{ preview.data.note || '这个类型暂不支持网页预览，直接下载打开。' }}</div>
+        </template>
+      </div>
+      <template #footer>
+        <el-button @click="preview.visible = false">关闭</el-button>
+        <el-button type="primary" :loading="!!downloading" @click="preview.art && downloadArtifact(preview.art)">下载</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>

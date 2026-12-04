@@ -13,6 +13,7 @@
 import base64
 import functools
 import hashlib
+import io
 import json
 import logging
 import os
@@ -1065,6 +1066,75 @@ class QaDocsApi(http.Controller):
                 for a in rows
             ],
         }
+
+    @staticmethod
+    def _artifact_bytes(art):
+        path = art.path or ""
+        if path and os.path.exists(path):
+            with open(path, "rb") as fh:
+                return fh.read()
+        return None
+
+    @http.route(API + "/artifacts/<int:art_id>/file", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def artifact_file(self, art_id, **kw):
+        """下载产物：优先读磁盘原件，磁盘没了就按所属文档重新生成。"""
+        art = request.env["qa.doc.batch.artifact"].browse(art_id).exists()
+        if not art:
+            raise UserError("这个产物不存在或已删除。")
+        data = self._artifact_bytes(art)
+        if data is None:
+            raise UserError("磁盘上的文件不在了，请在对应的步骤重新生成一次。")
+        return {
+            "file_name": art.file_name, "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "content_base64": base64.b64encode(data).decode("ascii"),
+        }
+
+    @http.route(API + "/artifacts/<int:art_id>/preview", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def artifact_preview(self, art_id, **kw):
+        """网页里看一眼：docx 抽段落与表格，xlsx 抽前几行。"""
+        art = request.env["qa.doc.batch.artifact"].browse(art_id).exists()
+        if not art:
+            raise UserError("这个产物不存在或已删除。")
+        data = self._artifact_bytes(art)
+        if data is None:
+            raise UserError("磁盘上的文件不在了，请在对应的步骤重新生成一次。")
+        name = (art.file_name or "").lower()
+        payload = {"file_name": art.file_name, "kind": "other", "blocks": []}
+        try:
+            if name.endswith(".docx"):
+                from docx import Document as DocxDocument
+
+                doc = DocxDocument(io.BytesIO(data))
+                blocks = []
+                for para in doc.paragraphs:
+                    text = (para.text or "").strip()
+                    if text:
+                        blocks.append({"type": "p", "text": text})
+                for table in doc.tables:
+                    rows = []
+                    for row in table.rows[:40]:
+                        cells = [(c.text or "").strip() for c in row.cells]
+                        rows.append(cells)
+                    blocks.append({"type": "table", "rows": rows})
+                payload = {"file_name": art.file_name, "kind": "docx", "blocks": blocks}
+            elif name.endswith(".xlsx"):
+                from openpyxl import load_workbook
+
+                wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+                sheets = []
+                for ws in wb.worksheets:
+                    rows = []
+                    for row in ws.iter_rows(max_row=60, values_only=True):
+                        rows.append(["" if c is None else str(c) for c in row])
+                    sheets.append({"name": ws.title, "rows": rows})
+                payload = {"file_name": art.file_name, "kind": "xlsx", "sheets": sheets}
+        except Exception as exc:  # noqa: BLE001
+            payload = {"file_name": art.file_name, "kind": "other", "blocks": [],
+                       "note": "解析失败：%s" % str(exc)[:120]}
+        return payload
 
     @http.route(API + "/batches", type="http", auth="user", methods=["GET"], csrf=False)
     @api
@@ -2333,7 +2403,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.69.0",
+            "module_version": "20.0.1.71.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

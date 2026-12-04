@@ -19,6 +19,16 @@
 
 ## 1. 版本历史
 
+### [20.0.1.71.0] — 2026-12-04 — 修预览 500：api_v1 漏 import io
+
+- /artifacts/<id>/preview 报「解析失败：name 'io' is not defined」，补 import io
+
+### [20.0.1.70.0] — 2026-12-04 — 文档台账可点开查看、可下载
+
+- 新增 `GET /artifacts/<id>/file`：返回文件名/大小/sha256/base64，前端直接存盘下载
+- 新增 `GET /artifacts/<id>/preview`：docx 抽段落与表格、xlsx 抽前 60 行，网页里直接看
+- 台账每行加「查看 / 下载」，文件名也可点；预览弹窗内可再下载
+
 ### [20.0.1.69.0] — 2026-12-04 — 文档台账按 PCT/MSDS/CoA/TDS/核对表 + 客户版/海关版细分
 
 - /artifacts 支持 step_code 与 market 过滤，并返回 by_step / by_market 计数

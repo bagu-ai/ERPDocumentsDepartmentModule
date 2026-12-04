@@ -1200,6 +1200,56 @@ class QaDocsApi(http.Controller):
             ],
         )
 
+    @http.route("/qa/docs/print/batch/<int:work_id>", type="http", auth="user", methods=["GET"])
+    def print_batch_pdf(self, work_id, **kw):
+        """作业单打印：QWeb HTML → LibreOffice 转 PDF（本机没有 wkhtmltopdf）。"""
+        import pathlib
+        import shutil
+        import subprocess
+        import tempfile
+
+        user = request.env.user
+        if not (
+            user.has_group("qa_docs.group_docs_user")
+            or user.has_group("qa_docs.group_docs_manager")
+            or user.has_group("base.group_system")
+        ):
+            raise AccessError("打印只对资料组开放。")
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("作业单不存在或已删除。")
+        html, _kind = request.env["ir.actions.report"]._render_qweb_html(
+            "qa_docs.report_qa_doc_batch", [work.id])
+        soffice = self._soffice_path()
+        if not soffice:
+            raise UserError("服务器没有 LibreOffice，无法转 PDF。")
+        tmpdir = tempfile.mkdtemp(prefix="qa_docs_print_")
+        try:
+            src = os.path.join(tmpdir, "print.html")
+            with open(src, "wb") as fh:
+                fh.write(html)
+            profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
+            os.makedirs(profile, exist_ok=True)
+            env = dict(os.environ)
+            ucrt = r"D:\odoo20\lo_ucrt"
+            if os.path.isdir(ucrt):
+                env["PATH"] = ucrt + os.pathsep + env.get("PATH", "")
+            cmd = [soffice, "--headless", "--norestore", "--nofirststartwizard",
+                   "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
+                   "--convert-to", "pdf", "--outdir", tmpdir, src]
+            proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env)
+            pdf_path = os.path.join(tmpdir, "print.pdf")
+            if not os.path.exists(pdf_path):
+                raise UserError("转 PDF 失败：%s" % (proc.stderr or b"")[:200].decode("utf-8", "ignore"))
+            with open(pdf_path, "rb") as fh:
+                payload = fh.read()
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        return request.make_response(payload, headers=[
+            ("Content-Type", "application/pdf"),
+            ("Content-Disposition", 'inline; filename="print-%s.pdf"' % (work.name or work.id)),
+        ])
+
     @http.route(API + "/artifacts/<int:art_id>/preview", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def artifact_preview(self, art_id, **kw):
@@ -2531,7 +2581,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.85.0",
+            "module_version": "20.0.1.86.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

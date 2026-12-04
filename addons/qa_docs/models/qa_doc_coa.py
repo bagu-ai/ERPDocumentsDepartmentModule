@@ -18,7 +18,7 @@ import re
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import config as odoo_config
+from odoo.tools import BinaryBytes, config as odoo_config
 
 from ..services import base_ocr, coa_ocr
 from ..services.docx_writer import coa, naming
@@ -240,15 +240,16 @@ class QaDocCoa(models.Model):
 
         rec = self.search([("work_id", "=", work.id)], limit=1) or self
         try:
+            # Odoo 20 的 Binary 字段只收 BinaryValue（不收裸 bytes）
             with open(lab_path, "rb") as fh:
-                lab_b64 = base64.b64encode(fh.read())
+                lab_bin = BinaryBytes(fh.read(), filename=os.path.basename(lab_path or ""))
             with open(ident_path, "rb") as fh:
-                ident_b64 = base64.b64encode(fh.read())
+                ident_bin = BinaryBytes(fh.read(), filename=os.path.basename(ident_path or ""))
         except OSError:
-            lab_b64 = ident_b64 = False
+            lab_bin = ident_bin = False
         vals_rec = {
             "work_id": work.id,
-            "lab_image": lab_b64, "ident_image": ident_b64,
+            "lab_image": lab_bin, "ident_image": ident_bin,
             "lab_name": os.path.basename(str(lab_name or lab_path)),
             "ident_name": os.path.basename(str(ident_name or ident_path)),
             "flavor": str(vals.get("description") or "").replace(" Capsule", "") or flavor,

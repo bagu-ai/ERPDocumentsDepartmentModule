@@ -160,14 +160,22 @@ class QaDocBatch(models.Model):
         # 用作业单编号做实体键：同一个批号可能开过两张单（如 B/2026/0002 与 B/2026/0007
         # 都是 261126-001），按批号当键会把两张单的事实混在一起
         entity_key = (self.name or "").strip() or (self.lot_no or "").strip() or str(self.id)
-        old = Fact.search([
-            ("entity_type", "=", "batch"), ("entity_key", "=", entity_key),
-            ("field_code", "=", field_code), ("variant", "=", variant),
-            ("state", "!=", "void"),
-        ])
+        # 两个唯一索引都要避开：key_uniq（entity_key）与 dim_uniq（product+batch+field+variant），
+        # 所以同批同字段的旧行（不管实体键写成什么）全都作废掉
+        same_field = [("field_code", "=", field_code), ("variant", "=", variant),
+                      ("state", "!=", "void")]
+        if self.batch_id:
+            # 维度唯一键 (product, batch, field, variant) 不区分 entity_type：
+            # 旧 pilot 的 test/document 类事实也占这个键，所以按 batch 全类型清掉
+            old = Fact.search([("batch_id", "=", self.batch_id.id)] + same_field)
+        else:
+            old = Fact.search([("entity_type", "=", "batch"),
+                               ("entity_key", "=", entity_key)] + same_field)
         revision = max(old.mapped("revision") or [0]) + 1
         if old:
             old.write({"state": "void"})
+            # 唯一索引只排除 state=void：先把作废落库再插新值，否则同一事务里会撞维度唯一键
+            self.env.flush_all()
         return Fact.create({
             "entity_type": "batch", "entity_key": entity_key,
             "product_id": self.product_id.id or False,
@@ -219,6 +227,15 @@ class QaDocBatch(models.Model):
             Screen.run_for_work(self, market)
         self._apply_screen_conclusion()
         return True
+
+    def action_print_pdf(self):
+        """打印作业单（QWeb → LibreOffice 转 PDF；本机没有 wkhtmltopdf）。"""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_url",
+            "url": "/qa/docs/print/batch/%d" % self.id,
+            "target": "self",
+        }
 
     def action_pct(self):
         self.ensure_one()

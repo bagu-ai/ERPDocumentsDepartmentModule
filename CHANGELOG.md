@@ -19,6 +19,14 @@
 
 ## 1. 版本历史
 
+### [20.0.1.86.0] — 2026-12-05 — 打印作业单改走 LibreOffice 转 PDF（无 wkhtmltopdf）
+
+- winget 无 wkhtmltopdf 包、GitHub release 资产 404（项目已归档），本机装不了 PDF 引擎
+- 新增 `GET /qa/docs/print/batch/<id>`：QWeb 渲染 HTML → LibreOffice 转 PDF → 直接返回（带资料组校验）
+- 作业单表单按钮改为「打印作业单（PDF）」（object 方法 act_url）
+- CoA 生成时把两张记录表原图存库（lab_image/ident_image，Odoo 20 需 BinaryBytes）；work 1 已重跑补齐
+- 修复事实写入撞唯一键：qa_doc_fact_dim_uniq 不看 entity_type，按 batch 清旧值并 flush；旧 pilot 的 test/document 类事实也一并作废
+
 ### [20.0.1.85.0] — 2026-12-05 — 清理旧菜单 / SPA 下线 / 审核工作台 + 组件归属
 
 - 资料模块菜单只留五步作业相关（批次作业/新建/成分核对/文档台账/待核汇总/CoA/审核工作台/配方与成分/禁用清单/字段注册/文档模板）；旧 pilot 菜单下线（数据保留）

@@ -1587,13 +1587,73 @@ class QaDocsApi(http.Controller):
             "work": self._ser_work(work, with_steps=True),
         }
 
+    COA_FIELDS = (
+        ("product_code", "产品编号", "PRODUCT CODE"),
+        ("lot", "生产批次", "LOT NUMBER"),
+        ("description", "品名（香型 + 剂型）", "DESCRIPTION"),
+        ("appearance", "外观（颜色 + 剂型）", "Appearance (Visual)"),
+        ("odor", "气味", "Odor (Olfactory)"),
+        ("mfg", "生产日期", "Manufacturing Date"),
+        ("exp", "有效期", "Expiry Date"),
+        ("retest", "复检日期", "Retest Date"),
+        ("shelf_life", "保质期", "Shelf Life"),
+        ("packaging", "包装规格", "Packaging"),
+        ("click_avg", "压力值均值", "Average Resistance To Click(N)"),
+        ("click_spec", "压力值范围", "Resistance To Click · 规格列"),
+        ("click_rate", "压力值合格率%", "Resistance To Click · 实测列"),
+        ("break_spec", "压陷量范围", "Breakage · 规格列"),
+        ("break_result", "压陷量实测", "Breakage · 实测列"),
+        ("diameter_avg", "粒径均值", "Average Diameter(mm)"),
+        ("diameter_spec", "粒径范围", "Diameter · 规格列"),
+        ("diameter_rate", "粒径合格率%", "Diameter · 实测列"),
+        ("weight_spec", "单粒重范围", "Single Weight · 规格列"),
+        ("weight_result", "单粒重实测", "Single Weight · 实测列"),
+        ("shape_spec", "粒形规格", "Shape · 规格列"),
+        ("shape_result", "粒形实测", "Shape · 实测列"),
+        ("issue", "签发日期", "Issue Date"),
+        ("lister", "制表人", "Lister"),
+        ("audit", "审核人", "Audit"),
+    )
+    _COA_SOURCE = {"lab": "图一", "ident": "图二", "calc": "推算"}
+
+    @classmethod
+    def _coa_rows(cls, rec):
+        """「CoA 上印什么」那张表：值 + 从哪儿来（记录表项 ↔ CoA 行）。"""
+        vals = rec.values or {}
+        trace = rec.trace or {}
+        rows = []
+        for key, item_label, line_label in cls.COA_FIELDS:
+            if key not in vals:
+                continue
+            rows.append({
+                "key": key,
+                "item": item_label,
+                "line": line_label,
+                "value": s(vals.get(key)),
+                "source": cls._COA_SOURCE.get(trace.get(key), "手填"),
+            })
+        return rows
+
+    @http.route(API + "/coa/<int:coa_id>/values", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def coa_values(self, coa_id, **kw):
+        """存「CoA 上印什么」表里改过的值，并按新值重出一份 docx。"""
+        rec = request.env["qa.doc.coa"].browse(coa_id).exists()
+        if not rec:
+            raise UserError("这份 CoA 不存在或无权访问。")
+        data = body()
+        rec.update_values(data.get("values") or {})
+        return {"coa": self._ser_coa(rec, with_values=True), "rows": self._coa_rows(rec)}
+
     @http.route(API + "/coa/<int:coa_id>", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def coa_detail(self, coa_id, **kw):
         rec = request.env["qa.doc.coa"].browse(coa_id).exists()
         if not rec:
             raise UserError("这份 CoA 不存在或无权访问。")
-        return self._ser_coa(rec, with_values=True)
+        payload = self._ser_coa(rec, with_values=True)
+        payload["rows"] = self._coa_rows(rec)
+        return payload
 
     @http.route(API + "/coa/<int:coa_id>/export", type="http", auth="user", methods=["GET"], csrf=False)
     @api
@@ -2108,7 +2168,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.61.0",
+            "module_version": "20.0.1.62.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

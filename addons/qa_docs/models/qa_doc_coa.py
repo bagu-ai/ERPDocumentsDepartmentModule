@@ -236,6 +236,48 @@ class QaDocCoa(models.Model):
         else:
             Artifact.create(vals)
 
+    def update_values(self, patch):
+        """人在「CoA 上印什么」那张表里改的值：存回 values，并按新值重出一份 docx。"""
+        self.ensure_one()
+        vals = dict(self.values or {})
+        for key, value in (patch or {}).items():
+            vals[key] = "" if value is None else str(value).strip()
+        doc, _filled, _missing = coa.fill(TEMPLATE, vals)
+        work = self.work_id
+        day = naming.day8(work.prod_date)
+        batch = naming.batch_of(vals.get("lot") or work.lot_no)
+        if day and batch:
+            file_name = "COA-%s-%s-%s.docx" % (self._safe(vals.get("product_code")),
+                                               day, self._safe(batch))
+        else:
+            file_name = "COA-%s-%s.docx" % (self._safe(vals.get("product_code")),
+                                            self._safe(vals.get("lot")))
+        naming.stamp(doc, "COA", naming.header_text(
+            "COA", vals.get("product_code") or "", day, batch, ""))
+        buf = io.BytesIO()
+        doc.save(buf)
+        payload = buf.getvalue()
+        sha = hashlib.sha256(payload).hexdigest()
+        dirname = os.path.join(odoo_config["data_dir"], "qa_docs", "coa")
+        os.makedirs(dirname, exist_ok=True)
+        path = os.path.join(dirname, file_name)
+        with open(path, "wb") as fh:
+            fh.write(payload)
+        self.write({
+            "values": vals,
+            "product_code": vals.get("product_code"),
+            "lot": vals.get("lot"),
+            "issue": vals.get("issue"),
+            "flavor": str(vals.get("description") or "").replace(" Capsule", "") or self.flavor,
+            "file_name": file_name, "file_size": len(payload),
+            "file_sha256": sha, "file_path": path,
+            "state": "done", "run_at": fields.Datetime.now(),
+        })
+        self._store_attachment(payload, file_name)
+        self._store_artifact(sha)
+        work._apply_coa_conclusion()
+        return self
+
     def export_bytes(self):
         """按库里存的值重填一份（不依赖磁盘上那份还在不在）。"""
         self.ensure_one()

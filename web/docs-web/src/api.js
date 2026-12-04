@@ -177,6 +177,8 @@ export const api = {
     return requestForm(`/batches/${id}/coa`, fd)
   },
   coaExport: (id) => request(`/coa/${id}/export`),
+  coaDetail: (id) => request(`/coa/${id}`),
+  coaSaveValues: (id, values) => request(`/coa/${id}/values`, { method: 'POST', body: { values } }),
   // ③ MSDS：一次出四份（客户/海关 × 中/英），第 9 部分那几个数随请求带
   runMsds: (id, fields) => request(`/batches/${id}/msds`, { method: 'POST', body: fields || {} }),
   msdsExport: (id) => request(`/msds/${id}/export`),

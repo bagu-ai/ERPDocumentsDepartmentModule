@@ -618,6 +618,7 @@ async function runCoa() {
   try {
     const got = await api.runCoa(current.value.id, coaLabFile.value, coaIdentFile.value, coaIssue.value)
     current.value = got.work
+    await loadCoaRows()
     ElMessage.success('CoA 填好了：' + (got.coa && got.coa.file ? got.coa.file.name : ''))
     coaLabFile.value = null
     coaIdentFile.value = null
@@ -627,6 +628,42 @@ async function runCoa() {
     ElMessage.error(hintOf(e) || '这份 CoA 没填成')
   } finally {
     coaRunning.value = false
+  }
+}
+
+const coaRows = ref([])
+const coaDraft = reactive({})
+const coaSaving = ref(false)
+
+async function loadCoaRows() {
+  const rec = coa.value
+  if (!rec) {
+    coaRows.value = []
+    return
+  }
+  try {
+    const detail = await api.coaDetail(rec.id)
+    coaRows.value = detail.rows || []
+    Object.keys(coaDraft).forEach((k) => delete coaDraft[k])
+    for (const row of coaRows.value) coaDraft[row.key] = row.value
+  } catch (e) {
+    coaRows.value = []
+  }
+}
+
+async function saveCoaValues() {
+  const rec = coa.value
+  if (!rec) return
+  coaSaving.value = true
+  try {
+    const got = await api.coaSaveValues(rec.id, { ...coaDraft })
+    current.value = { ...current.value, coa: got.coa }
+    coaRows.value = got.rows || []
+    ElMessage.success('已按新值重出 CoA：' + (got.coa && got.coa.file ? got.coa.file.name : ''))
+  } catch (e) {
+    ElMessage.error(e.message || '保存失败')
+  } finally {
+    coaSaving.value = false
   }
 }
 
@@ -827,6 +864,13 @@ watch(
 watch(
   () => current.value && current.value.id,
   () => fillDraftForm()
+)
+
+watch(
+  () => activeStep.value === 'coa' && current.value && current.value.id,
+  (on) => {
+    if (on) loadCoaRows()
+  }
 )
 
 watch(
@@ -1348,6 +1392,29 @@ onMounted(() => {
                 <div class="hint" v-if="coa.missing && coa.missing.length">没认到：{{ coa.missing.join('、') }}</div>
                 <div class="hint" v-for="w in coa.warnings" :key="w">{{ w }}</div>
                 <div class="screen-foot"><div class="spacer" /><span class="muted">{{ coa.run_at || '' }}</span></div>
+
+                <div class="coa-edit-head">
+                  <b>CoA 上印什么</b>
+                  <span class="muted">改哪一格就以哪一格为准；存下会按新值重出一份</span>
+                  <div class="spacer" />
+                  <el-button size="small" type="primary" :loading="coaSaving" @click="saveCoaValues">存下</el-button>
+                </div>
+                <el-table :data="coaRows" size="small" max-height="420" empty-text="这份 CoA 还没有可编辑的值">
+                  <el-table-column label="记录表上那一项" width="190" prop="item" />
+                  <el-table-column label="CoA 上的行" min-width="240" prop="line" />
+                  <el-table-column label="印上去的值" min-width="300">
+                    <template #default="{ row }">
+                      <el-input v-model="coaDraft[row.key]" size="small" />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="从哪儿来" width="90" align="center">
+                    <template #default="{ row }">
+                      <el-tag size="small" :type="row.source === '图一' ? 'warning' : row.source === '图二' ? 'success' : 'info'" effect="light">
+                        {{ row.source }}
+                      </el-tag>
+                    </template>
+                  </el-table-column>
+                </el-table>
               </div>
             </div>
           </div>
@@ -1736,6 +1803,7 @@ onMounted(() => {
 .coa-drop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .coa-drop-col { min-width: 0; }
 .coa-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.coa-edit-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .coa-picked { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; }
 .coa-thumb { width: 54px; height: 40px; object-fit: cover; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
 .coa-done { color: #1f7b3f; font-weight: 600; }

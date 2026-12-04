@@ -801,42 +801,20 @@ onMounted(() => {
             </div>
             <div class="card-body">
               <div class="draft-box">
-                <div class="draft-head">
-                  {{ current && !current.batch ? '先建这张单：填好香精编号，把成分表拖进来' : '作业单参数' }}
-                </div>
-                <div class="draft-row">
-                  <div class="draft-field" v-if="current && !current.batch">
-                    <span class="muted">批号</span>
-                    <el-input v-model="draftForm.lot_no" size="small" placeholder="如 261126-001" />
-                  </div>
-                  <div class="draft-field" v-if="current && !current.batch">
-                    <span class="muted">生产日期</span>
-                    <el-date-picker v-model="draftForm.production_date" type="date" value-format="YYYY-MM-DD" placeholder="选日期" size="small" style="width: 100%" />
-                  </div>
-                  <div class="draft-field">
-                    <span class="muted">香精编号</span>
-                    <el-input v-model="draftForm.flavor_code" size="small" placeholder="如 SS-102398-5(客户)" />
-                  </div>
-                  <div class="draft-field">
-                    <span class="muted">香精名称</span>
-                    <el-input v-model="draftForm.flavor_name" size="small" placeholder="如 Cherry 香" />
-                  </div>
-                  <div class="draft-field">
-                    <span class="muted">粒径</span>
-                    <el-input v-model="draftForm.particle_size" size="small" placeholder="如 3.50mm" />
-                  </div>
-                  <div class="draft-field">
-                    <span class="muted">单粒重</span>
-                    <el-input v-model="draftForm.unit_weight" size="small" placeholder="如 21.00±1.50mg" />
-                  </div>
+                <div class="draft-head">先把成分表拖进来，产品与香精编号从表里认</div>
+                <div class="auto-row">
+                  <span class="auto-item"><span class="muted">产品</span><b>{{ current && current.product ? current.product.name : '导入后自动带出' }}</b></span>
+                  <span class="auto-item"><span class="muted">香精编号</span><b>{{ current && current.flavor_code ? current.flavor_code : '导入后自动带出' }}</b></span>
+                  <span class="auto-item"><span class="muted">批号</span><b>{{ current && current.lot_no ? current.lot_no : '两张记录表带你出' }}</b></span>
+                  <span class="auto-item"><span class="muted">生产日期</span><b>{{ current && current.prod_date ? current.prod_date : '两张记录表带你出' }}</b></span>
+                  <span class="auto-item"><span class="muted">粒径</span><b>{{ current && current.particle_size ? current.particle_size : '记录表带你出' }}</b></span>
+                  <span class="auto-item"><span class="muted">单粒重</span><b>{{ current && current.unit_weight ? current.unit_weight : '记录表带你出' }}</b></span>
                 </div>
                 <FileDropZone
                   accept=".xlsx,.xlsm"
                   :disabled="importDialog.busy"
-                  hint="把成分表 xlsx 拖到这里，或点这里选文件"
-                  :sub="current && !current.batch
-                    ? '填了香精编号就按它挑配方；成分表里只有一套时也能自动认'
-                    : '按这张单的香精编号挑配方块'"
+                  hint="把成分表 xlsx 拖到这里，或点这里选文件（Ctrl+V 也行）"
+                  sub="含「汇总 / 成分明细 / 最终」三张表，直接用，程序不改它"
                   :active-paste="true"
                   @file="onFormulaFile"
                   @invalid="() => ElMessage.error('成分表要 .xlsx 文件')"
@@ -1464,6 +1442,7 @@ onMounted(() => {
 @media (max-width: 1280px) { .screen-grid { grid-template-columns: 1fr; } }
 .draft-box { border: 1px dashed #9db9ea; background: #f7faff; border-radius: 6px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
 .draft-head { font-size: 13px; font-weight: 600; color: #24303f; }
-.draft-row { display: flex; gap: 12px; flex-wrap: wrap; }
-.draft-field { display: flex; flex-direction: column; gap: 3px; min-width: 200px; }
+.auto-row { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; }
+.auto-item { display: inline-flex; align-items: baseline; gap: 5px; }
+.auto-item .muted { font-size: 11.5px; }
 </style>

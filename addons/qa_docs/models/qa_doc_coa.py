@@ -165,6 +165,8 @@ class QaDocCoa(models.Model):
             rec = self.create(vals_rec)
         rec._store_attachment(payload, file_name)
         rec._store_artifact(sha)
+        # 批号/生产日期/粒径/单粒重：两张记录表认出来的直接回填，作业单上不用人再填
+        work._fill_from_coa(vals)
         work._apply_coa_conclusion()
         return {
             "coa": self._as_result(rec, vals, missing, lab_sheet, ident_sheet, trace, file_name),

@@ -4,7 +4,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 from ..services import formula_sheet
-from ..services.docx_writer import naming
+from ..services.docx_writer import coa, naming
 
 MARKET_LABEL_TDS = {"customer": "客户版", "customs": "海关版"}
 SCOPES_MSDS = [("customer", "客户版"), ("customs", "海关版")]
@@ -583,6 +583,38 @@ class QaDocBatch(models.Model):
             if warns:
                 vals["note"] = "\n".join(warns[:20])
             step.write(vals)
+
+    def _fill_from_coa(self, vals):
+        """两张记录表认出来的批号/生产日期/粒径/单粒重回填作业单——这些不用人再手填。
+
+        口径（用户 2026-12-05）：新建作业单那里不再让人填这些，导完成分表 + 两张记录表就该有。
+        批号/生产日期写在批次上（空着或是占位「-」才写，不覆盖上游已有的值）；
+        粒径/单粒重写在作业单上（空着才写）。
+        """
+        self.ensure_one()
+        batch = self.batch_id
+        if batch:
+            upd = {}
+            lot = (vals.get("lot") or "").strip()
+            if lot and (not batch.lot_no or batch.lot_no in ("-", "0")):
+                upd["lot_no"] = lot
+            mfg = coa.parse_day(vals.get("mfg") or "")
+            if mfg and not batch.production_date:
+                upd["production_date"] = mfg
+            if upd:
+                batch.write(upd)
+        wupd = {}
+        if not (self.particle_size or "").strip():
+            # 「3.50±0.10mm,≥95.00」取开头那个名义值（不能取到公差的 0.10mm）
+            m = re.match(r"\s*(\d+(?:\.\d+)?)", vals.get("diameter_spec") or "")
+            if m:
+                wupd["particle_size"] = "%.2fmm" % float(m.group(1))
+        if not (self.unit_weight or "").strip():
+            spec = (vals.get("weight_spec") or "").strip()
+            if spec and spec != "-":
+                wupd["unit_weight"] = spec if "mg" in spec else spec + "mg"
+        if wupd:
+            self.write(wupd)
 
     def _apply_coa_conclusion(self):
         """把 CoA 的结果压成一行写进第④步。"""

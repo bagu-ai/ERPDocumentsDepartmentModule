@@ -140,3 +140,46 @@ class TestCoaFill(TransactionCase):
         self.assertIn("product_code", missing2)
         self.assertIn("lot", missing2)
         self.assertIn("description", missing2)
+
+
+class TestCoaFillback(TransactionCase):
+    """两张记录表认出来的批号 / 生产日期 / 粒径 / 单粒重：回填到作业单与批次。"""
+
+    def test_fill_from_coa(self):
+        product = self.env["product.product"].create(
+            {"name": "HU-99013-1", "default_code": "HU-99013-1"}
+        )
+        batch = self.env["qa.batch"].create({
+            "batch_type": "capsule", "product_id": product.id,
+            "lot_no": "-", "state": "running",
+        })
+        work = self.env["qa.doc.batch"].create({"batch_id": batch.id})
+        self.assertFalse(work.particle_size)
+        work._fill_from_coa({
+            "lot": "261126-001",
+            "mfg": "26 Nov, 2026",
+            "diameter_spec": "3.50±0.10mm,≥95.00",
+            "weight_spec": "21.00±1.50",
+        })
+        self.assertEqual(batch.lot_no, "261126-001")
+        self.assertEqual(str(batch.production_date), "2026-11-26")
+        self.assertEqual(work.particle_size, "3.50mm")
+        self.assertEqual(work.unit_weight, "21.00±1.50mg")
+
+    def test_keeps_existing_values(self):
+        product = self.env["product.product"].create(
+            {"name": "HU-99014-1", "default_code": "HU-99014-1"}
+        )
+        batch = self.env["qa.batch"].create({
+            "batch_type": "capsule", "product_id": product.id,
+            "lot_no": "261201-777", "production_date": "2026-12-01", "state": "running",
+        })
+        work = self.env["qa.doc.batch"].create({
+            "batch_id": batch.id, "particle_size": "3.00mm", "unit_weight": "19.00±1.00mg",
+        })
+        work._fill_from_coa({"lot": "261126-001", "mfg": "26 Nov, 2026",
+                             "diameter_spec": "3.50±0.10mm", "weight_spec": "21.00±1.50"})
+        self.assertEqual(batch.lot_no, "261201-777")
+        self.assertEqual(str(batch.production_date), "2026-12-01")
+        self.assertEqual(work.particle_size, "3.00mm")
+        self.assertEqual(work.unit_weight, "19.00±1.00mg")

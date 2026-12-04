@@ -170,6 +170,9 @@
 定论：**五步全部完成或跳过**才允许收口。少哪几步 → 422「还有 N 步没做完，不能定论：① …」；成功后作业单状态按步骤推导（全 done/skip → `done`）。返回 `{result:{state, steps, artifacts}, work:{…}}`。
 
 ### POST /batches/blank
+> 20.0.1.29.0 起：新建作业单**不再要求人填批号 / 生产日期 / 香精编号 / 粒径 / 单粒重**。
+> 产品与香精编号由第①步成分表自动认；批号、生产日期、粒径、单粒重由④ CoA 的两张记录表认出来后回填（`qa.doc.batch._fill_from_coa()`，批次上已有值不覆盖）。
+
 开一张**空白作业单**（没有批次：`batch_id` 为空），前端「新建作业单」按钮直接调它，不弹任何表单。
 可选 `flavor_name` / `flavor_code` / `particle_size` / `unit_weight` / `note`；返回 `work`。
 之后第①步导入成分表时（`POST /batches/<id>/formula/import` 多带 `lot_no` / `production_date`），

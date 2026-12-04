@@ -26,6 +26,7 @@
             <form string="作业单">
                 <header>
                     <button name="action_upload_formula_page" type="object" string="① 拖拽导入成分表" class="oe_highlight" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_upload_coa_page" type="object" string="① 拖两张记录表（带出批号/日期）" invisible="state not in ('draft', 'running')"/>
                     <button name="action_screen" type="object" string="① 成分核对" invisible="state not in ('draft', 'running')"/>
                     <button name="action_pct" type="object" string="② 出 PCT" invisible="state not in ('draft', 'running')"/>
                     <button name="action_msds" type="object" string="③ 出 MSDS" invisible="state not in ('draft', 'running')"/>
@@ -44,8 +45,8 @@
                         <group string="产品与批次">
                             <field name="batch_id" options="{'no_create': True}"/>
                             <field name="product_id" readonly="1"/>
-                            <field name="lot_no" readonly="1"/>
-                            <field name="prod_date" readonly="1"/>
+                            <field name="lot_no" readonly="1" help="由「拖两张记录表」里的图二自动带出"/>
+                            <field name="prod_date" readonly="1" help="由「拖两张记录表」里的图二自动带出"/>
                         </group>
                         <group string="资料参数（可改）">
                             <field name="trade_name" placeholder="默认为产品编号"/>

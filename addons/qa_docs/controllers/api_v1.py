@@ -1269,7 +1269,7 @@ class QaDocsApi(http.Controller):
         kind = (kw.get("kind") or "formula").strip()
         if kind == "coa":
             action_url = "/api/v1/docs/batches/%d/coa" % work.id
-            title = "④ 拖两张记录表进来 → 出 CoA"
+            title = "拖两张记录表进来：带出批号/生产日期 + 出 CoA"
             extra = ""
             inputs = ("<input type=file name=lab accept='image/*'>"
                       "<input type=file name=ident accept='image/*'>")
@@ -2630,7 +2630,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.98.0",
+            "module_version": "20.0.1.99.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

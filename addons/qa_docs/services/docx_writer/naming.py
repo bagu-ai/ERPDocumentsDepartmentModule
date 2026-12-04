@@ -82,6 +82,18 @@ def same_code(a, b) -> bool:
     return x == y or code_base(x) == code_base(y)
 
 
+def doc_code_of(trade_name, fallback) -> str:
+    """文件名/页眉用的编号：作业单上手填了「商品名或俗名」就用它（取里面的编号串），否则用兜底值。"""
+    text = str(trade_name or "").strip()
+    if text:
+        code = code_of(text)
+        if code:
+            return code
+        # 没编号就整串当名字，空格/斜杠换成 - 免得文件名炸
+        return re.sub(r"[\s/\\:*?\"<>|]+", "-", text).strip("-")
+    return str(fallback or "").strip()
+
+
 def scope_tag(scope) -> str:
     """口径 → 客户 KH / 海关 HG。"""
     return "HG" if str(scope or "").strip() in ("海关", "HG", "hg") else "KH"

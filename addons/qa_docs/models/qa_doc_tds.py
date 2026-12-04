@@ -135,7 +135,7 @@ class QaDocTds(models.Model):
                 % (coa_name or os.path.basename(str(coa_path)), "；".join(coa.warnings))
             )
         product = work.product_id
-        code = (
+        code = naming.doc_code_of(work.trade_name, "") or (
             naming.code_of(product.default_code)
             or naming.code_of(work.flavor_code)
             or product.default_code

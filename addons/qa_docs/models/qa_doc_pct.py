@@ -104,7 +104,10 @@ class QaDocPct(models.Model):
         code_flavor = (work.flavor_code or "").strip()
         # 页眉/文件名/表里「商品名或俗名」都是同一串：随货记录表上的产品编号
         # （与工作台 _doc_parts 一致；工作台真产物那格印的就是 HU-72164-2，不是香精编号）
-        doc_code = naming.code_of(code_product) or naming.code_of(code_flavor) or code_product or code_flavor
+        doc_code = naming.doc_code_of(
+            work.trade_name,
+            naming.code_of(code_product) or naming.code_of(code_flavor) or code_product or code_flavor,
+        )
         # 「商品名或俗名」可以手改（作业单上填了就用它）；文件名/页眉仍用编号
         ident = {
             "product": (work.trade_name or "").strip() or doc_code,

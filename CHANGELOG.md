@@ -19,6 +19,12 @@
 
 ## 1. 版本历史
 
+### [20.0.1.75.0] — 2026-12-04 — LibreOffice 转 PDF 打通（补 UCRT + 固定 profile）
+
+- 本机 System32 缺 api-ms-win-crt-*（UCRT），soffice 启动报 0xC0000135：把一套 UCRT 放在 D:\odoo20\lo_ucrt，调用时塞 PATH
+- 转换时固定 -env:UserInstallation=<data_dir>/qa_docs/lo_profile，避免无桌面会话建不了用户配置
+- 实测：COA docx → PDF 216,021 B（Writer 导出）
+
 ### [20.0.1.74.0] — 2026-12-04 — 修 PDF 接口 500（ir.config_parameter 取参数写法）
 
 - Odoo 20 的 ir.config_parameter 没有 get_param：改成 search([(key,=,…)]).value

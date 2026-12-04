@@ -1111,6 +1111,7 @@ class QaDocsApi(http.Controller):
     @api
     def artifact_pdf(self, art_id, **kw):
         """docx/xlsx → PDF（LibreOffice 无头转换，按 sha256 缓存），网页里 1:1 看版式。"""
+        import pathlib
         import shutil
         import subprocess
         import tempfile
@@ -1140,9 +1141,20 @@ class QaDocsApi(http.Controller):
             src = os.path.join(tmpdir, "src" + suffix)
             with open(src, "wb") as fh:
                 fh.write(data)
-            cmd = [soffice, "--headless", "--norestore", "--convert-to", "pdf",
-                   "--outdir", tmpdir, src]
-            proc = subprocess.run(cmd, capture_output=True, timeout=180)
+            profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
+            os.makedirs(profile, exist_ok=True)
+            cmd = [
+                soffice, "--headless", "--norestore", "--nofirststartwizard",
+                "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
+                "--convert-to", "pdf", "--outdir", tmpdir, src,
+            ]
+            # 这台机器的 System32 缺 api-ms-win-crt-*（UCRT），LibreOffice 起不来：
+            # 把一份 UCRT 放在 D:\odoo20\lo_ucrt，调用时塞进 PATH 即可，不用管理员权限
+            env = dict(os.environ)
+            ucrt = r"D:\odoo20\lo_ucrt"
+            if os.path.isdir(ucrt):
+                env["PATH"] = ucrt + os.pathsep + env.get("PATH", "")
+            proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env)
             out_pdf = os.path.join(tmpdir, "src.pdf")
             if not os.path.exists(out_pdf):
                 raise UserError("转 PDF 失败：%s" % (proc.stderr or proc.stdout or b"")[:200].decode("utf-8", "ignore"))
@@ -2487,7 +2499,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.74.0",
+            "module_version": "20.0.1.75.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

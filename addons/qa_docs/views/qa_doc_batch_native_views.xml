@@ -55,6 +55,18 @@
                             <field name="unit_weight"/>
                         </group>
                     </group>
+                    <group string="① 导入成分表（选文件 → 点导入）" col="4" invisible="state == 'void'">
+                        <field name="import_file" filename="import_filename"/>
+                        <field name="import_filename" invisible="1"/>
+                        <field name="import_lot"/>
+                        <field name="import_date"/>
+                        <button name="action_import_inline" type="object" string="导入" class="oe_highlight" colspan="2"/>
+                    </group>
+                    <group string="④ CoA 两张记录表上传" col="4" invisible="state == 'void'">
+                        <field name="lab_upload" filename="import_filename"/>
+                        <field name="ident_upload"/>
+                        <button name="action_coa_inline" type="object" string="识别并出 CoA" class="oe_highlight" colspan="2"/>
+                    </group>
                     <notebook>
                         <page string="步骤" name="steps">
                             <field name="step_ids" readonly="1">

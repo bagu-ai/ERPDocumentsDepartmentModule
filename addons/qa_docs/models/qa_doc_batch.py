@@ -1,3 +1,4 @@
+import base64
 import re
 
 from odoo import api, fields, models
@@ -25,6 +26,18 @@ STEP_STATES = [
     ("rerun", "需重跑"),
     ("skip", "不适用"),
 ]
+
+
+def _binary_content(value):
+    """Odoo 20 的 Binary 字段读出来是 BinaryValue；这里也兼容裸 bytes / base64 串。"""
+    if not value:
+        return b""
+    content = getattr(value, "content", None)
+    if content is not None:
+        return content
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    return base64.b64decode(value)
 
 
 class QaDocBatch(models.Model):
@@ -69,6 +82,13 @@ class QaDocBatch(models.Model):
     )
     step_ids = fields.One2many("qa.doc.batch.step", "work_id", string="作业步骤")
     base_ids = fields.One2many("qa.doc.base", "work_id", string="基础料（色素）")
+    # ---- 就地上传（不依赖弹窗向导） ---------------------------------------- #
+    import_file = fields.Binary(string="成分表（xlsx）", attachment=True)
+    import_filename = fields.Char()
+    import_lot = fields.Char(string="导入时填的批号")
+    import_date = fields.Date(string="导入时填的生产日期")
+    lab_upload = fields.Binary(string="图一：胶囊检测记录表", attachment=True)
+    ident_upload = fields.Binary(string="图二：标识管理记录表", attachment=True)
     screen_ids = fields.One2many("qa.doc.screen", "work_id", string="成分核对记录")
     pct_ids = fields.One2many("qa.doc.pct", "work_id", string="产品成分分析表")
     tds_ids = fields.One2many("qa.doc.tds", "work_id", string="技术数据表")
@@ -226,6 +246,60 @@ class QaDocBatch(models.Model):
         for market in ("customer", "customs"):
             Screen.run_for_work(self, market)
         self._apply_screen_conclusion()
+        return True
+
+    def action_import_inline(self):
+        """表单里选好成分表后点「导入」：直接读字段落库，不弹向导。"""
+        self.ensure_one()
+        if not self.import_file:
+            raise UserError("先在「① 导入成分表」里选一份 xlsx。")
+        import os as _os
+        import tempfile as _tmp
+
+        suffix = _os.path.splitext(self.import_filename or "")[1] or ".xlsx"
+        fd, path = _tmp.mkstemp(suffix=suffix)
+        _os.close(fd)
+        try:
+            with open(path, "wb") as fh:
+                fh.write(_binary_content(self.import_file))
+            self.import_formula_sheet(
+                path, apply=True, file_name=self.import_filename,
+                lot_no=self.import_lot or None,
+                production_date=str(self.import_date) if self.import_date else None,
+            )
+            self.write({"import_file": False})
+        finally:
+            try:
+                _os.remove(path)
+            except OSError:
+                pass
+        return True
+
+    def action_coa_inline(self):
+        """表单里传两张记录表后点「出 CoA」：直接跑，不弹向导。"""
+        self.ensure_one()
+        if not (self.lab_upload and self.ident_upload):
+            raise UserError("两张记录表都要上传。")
+        import os as _os
+        import tempfile as _tmp
+
+        tmpdir = _tmp.mkdtemp(prefix="qa_doc_coa_inline_")
+        paths = []
+        try:
+            lab_path = _os.path.join(tmpdir, "lab.jpg")
+            ident_path = _os.path.join(tmpdir, "ident.jpg")
+            for path, value in ((lab_path, self.lab_upload), (ident_path, self.ident_upload)):
+                with open(path, "wb") as fh:
+                    fh.write(_binary_content(value))
+                paths.append(path)
+            self.env["qa.doc.coa"].run_for_work(self, lab_path, ident_path,
+                                                lab_name="lab.jpg", ident_name="ident.jpg")
+        finally:
+            for path in paths:
+                try:
+                    _os.remove(path)
+                except OSError:
+                    pass
         return True
 
     def action_print_pdf(self):

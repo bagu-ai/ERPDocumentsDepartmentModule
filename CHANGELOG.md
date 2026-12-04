@@ -19,6 +19,13 @@
 
 ## 1. 版本历史
 
+### [20.0.1.87.0] — 2026-12-05 — 上传改成表单就地做（不再依赖弹窗向导）
+
+- 现象：点「① 导入成分表」没弹出向导（动作/视图服务端都正常，客户端没开窗）
+- 改成就地：表单顶部两块 —— 「① 导入成分表」选 xlsx + 批号/生产日期 + 导入按钮；「④ CoA 两张记录表上传」两个文件 + 识别并出 CoA
+- 新字段 import_file/import_filename/import_lot/import_date/lab_upload/ident_upload + action_import_inline/action_coa_inline
+- 向导仍保留（接口路径不受影响）
+
 ### [20.0.1.86.0] — 2026-12-05 — 打印作业单改走 LibreOffice 转 PDF（无 wkhtmltopdf）
 
 - winget 无 wkhtmltopdf 包、GitHub release 资产 404（项目已归档），本机装不了 PDF 引擎

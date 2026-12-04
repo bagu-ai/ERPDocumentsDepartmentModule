@@ -102,6 +102,7 @@ class QaDocBatch(models.Model):
     )
     step_ids = fields.One2many("qa.doc.batch.step", "work_id", string="作业步骤")
     base_ids = fields.One2many("qa.doc.base", "work_id", string="基础料（色素）")
+    formula_candidates = fields.Json(string="成分表候选块")
     # ---- 就地上传（不依赖弹窗向导） ---------------------------------------- #
     import_file = fields.Binary(string="成分表（xlsx）", attachment=True)
     import_filename = fields.Char()
@@ -827,7 +828,7 @@ class QaDocBatch(models.Model):
             raise UserError("成分表里一块配方都没读出来，认不出这是哪个产品。")
         if len(groups) > 1:
             # 全量候选留给调用方（网页上可搜索/点选），报错里只列前 8 条
-            self._formula_groups = [
+            self.formula_candidates = [
                 {"product": prod or "", "code": code or "", "rows": n}
                 for (prod, code), n in groups.items()
             ]

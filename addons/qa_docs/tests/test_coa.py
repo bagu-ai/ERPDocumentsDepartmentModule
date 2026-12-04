@@ -142,6 +142,16 @@ class TestCoaFill(TransactionCase):
         self.assertIn("description", missing2)
 
 
+class TestCoaNeedsBatch(TransactionCase):
+    """记录表识别要先有批次（成分表导入过），否则报错指到第①步。"""
+
+    def test_requires_batch(self):
+        work = self.env["qa.doc.batch"].create({})
+        with self.assertRaises(Exception) as ctx:
+            self.env["qa.doc.coa"].run_for_work(work, "/tmp/a.png", "/tmp/b.png")
+        self.assertIn("先在①" if False else "成分表", str(ctx.exception))
+
+
 class TestCoaFillback(TransactionCase):
     """两张记录表认出来的批号 / 生产日期 / 粒径 / 单粒重：回填到作业单与批次。"""
 

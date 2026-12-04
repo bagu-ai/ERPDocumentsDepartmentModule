@@ -820,6 +820,43 @@ onMounted(() => {
                   @invalid="() => ElMessage.error('成分表要 .xlsx 文件')"
                 />
               </div>
+
+              <div class="records-block">
+                <div class="draft-head">两张记录表（图二带出批号/生产日期，图一带出粒径/单粒重；第④步出 CoA 就用它们）</div>
+                <div class="coa-drop-row">
+                  <div class="coa-drop-col">
+                    <div class="muted" style="font-size: 12px; margin-bottom: 4px">图一 · 胶囊检测记录表</div>
+                    <FileDropZone
+                      accept=".png,.jpg,.jpeg,.bmp,.webp"
+                      :disabled="coaRunning"
+                      hint="把检测记录表的照片拖到这里"
+                      sub="压力值 / 粒径 / 10粒平均 / 压陷量 / 粒形 / 颜色"
+                      @file="onCoaLab"
+                      @invalid="() => ElMessage.error('图一要图片（png / jpg / bmp / webp）')"
+                    />
+                    <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaLabFile">{{ coaLabFile.name }}</div>
+                  </div>
+                  <div class="coa-drop-col">
+                    <div class="muted" style="font-size: 12px; margin-bottom: 4px">图二 · 标识管理记录表</div>
+                    <FileDropZone
+                      accept=".png,.jpg,.jpeg,.bmp,.webp"
+                      :disabled="coaRunning"
+                      hint="把标识管理记录表的照片拖到这里"
+                      sub="产品编号 / 生产批次 / 生产日期 / 包装规格 / 保质期"
+                      @file="onCoaIdent"
+                      @invalid="() => ElMessage.error('图二要图片（png / jpg / bmp / webp）')"
+                    />
+                    <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaIdentFile">{{ coaIdentFile.name }}</div>
+                  </div>
+                </div>
+                <div class="coa-actions">
+                  <span class="muted" style="font-size: 12px">签发日期（选填，不填就印今天）</span>
+                  <el-date-picker v-model="coaIssue" type="date" value-format="YYYY-MM-DD" placeholder="选日期" size="small" style="width: 150px" />
+                  <div class="spacer" />
+                  <el-button size="small" type="primary" :loading="coaRunning" @click="runCoa">填这份 CoA</el-button>
+                </div>
+                <div v-if="coaRunning" class="muted" style="margin-top: 8px">正在认两张记录表（PP-OCR）、填 CoA…</div>
+              </div>
               <div v-if="!screens.length" class="screen-empty">
                 <div>这张作业单还没跑过成分核对。</div>
                 <div class="muted">
@@ -1025,42 +1062,9 @@ onMounted(() => {
               <span class="muted">两张记录表 → 一份英文 CoA；图二管身份/包装/日期，图一管压力值、粒径、粒重等指标</span>
             </div>
             <div class="card-body">
-              <div class="coa-drop-row">
-                <div class="coa-drop-col">
-                  <div class="muted" style="font-size: 12px; margin-bottom: 4px">图一 · 胶囊检测记录表</div>
-                  <FileDropZone
-                    accept=".png,.jpg,.jpeg,.bmp,.webp"
-                    :disabled="coaRunning"
-                    hint="把检测记录表的照片拖到这里"
-                    sub="压力值 / 粒径 / 10粒平均 / 压陷量 / 粒形 / 颜色"
-                    @file="onCoaLab"
-                    @invalid="() => ElMessage.error('图一要图片（png / jpg / bmp / webp）')"
-                  />
-                  <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaLabFile">{{ coaLabFile.name }}</div>
-                </div>
-                <div class="coa-drop-col">
-                  <div class="muted" style="font-size: 12px; margin-bottom: 4px">图二 · 标识管理记录表</div>
-                  <FileDropZone
-                    accept=".png,.jpg,.jpeg,.bmp,.webp"
-                    :disabled="coaRunning"
-                    hint="把标识管理记录表的照片拖到这里"
-                    sub="产品编号 / 生产批次 / 生产日期 / 包装规格 / 保质期"
-                    @file="onCoaIdent"
-                    @invalid="() => ElMessage.error('图二要图片（png / jpg / bmp / webp）')"
-                  />
-                  <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaIdentFile">{{ coaIdentFile.name }}</div>
-                </div>
-              </div>
-              <div class="coa-actions">
-                <span class="muted" style="font-size: 12px">签发日期（选填，不填就印今天）</span>
-                <el-date-picker v-model="coaIssue" type="date" value-format="YYYY-MM-DD" placeholder="选日期" size="small" style="width: 150px" />
-                <div class="spacer" />
-                <el-button size="small" type="primary" :loading="coaRunning" @click="runCoa">填这份 CoA</el-button>
-              </div>
-              <div v-if="coaRunning" class="muted" style="margin-top: 8px">正在认两张记录表（PP-OCR）、填 CoA…</div>
               <div v-if="!coa" class="screen-empty" style="margin-top: 8px">
                 <div>还没出过 CoA。</div>
-                <div class="muted">两张记录表都拖进来，点「填这份 CoA」；编号会跟作业单核对，对不上会拦下。</div>
+                <div class="muted">两张记录表在第①步导入（顺带把批号 / 生产日期 / 粒径 / 单粒重带出来）；这里只出文件与下载。</div>
               </div>
               <div v-else class="screen-block" style="margin-top: 10px">
                 <div class="screen-head">
@@ -1442,6 +1446,7 @@ onMounted(() => {
 @media (max-width: 1280px) { .screen-grid { grid-template-columns: 1fr; } }
 .draft-box { border: 1px dashed #9db9ea; background: #f7faff; border-radius: 6px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
 .draft-head { font-size: 13px; font-weight: 600; color: #24303f; }
+.records-block { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .auto-row { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; }
 .auto-item { display: inline-flex; align-items: baseline; gap: 5px; }
 .auto-item .muted { font-size: 11.5px; }

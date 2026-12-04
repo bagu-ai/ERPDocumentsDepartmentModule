@@ -78,6 +78,11 @@ class QaDocCoa(models.Model):
                      lab_name=None, ident_name=None):
         """两张记录表图 → 一份 CoA（落库 + 附件 + 产物登记）。"""
         work.ensure_one()
+        if not work.batch_id:
+            raise UserError(
+                "这张单还没有产品和香精编号：先在第①步导入成分表（产品从表里认），"
+                "再拖这两张记录表——批号/生产日期要记到批次上。"
+            )
         for label, path in (("图一", lab_path), ("图二", ident_path)):
             if not path or not os.path.exists(str(path)):
                 raise UserError("%s没收到：请把两张记录表的图片都放上来。" % label)

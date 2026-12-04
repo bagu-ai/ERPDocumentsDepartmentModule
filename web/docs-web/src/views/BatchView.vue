@@ -940,7 +940,7 @@ onMounted(() => {
             v-for="item in items"
             :key="item.id"
             class="list-item"
-            :class="{ active: current && current.id === item.id }"
+            :class="{ active: current && current.id === item.id, 'is-void': item.state === 'void' }"
             @click="select(item.id)"
           >
             <div class="list-top">
@@ -1732,6 +1732,9 @@ onMounted(() => {
 .list-filters { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .list-item { padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; margin-bottom: 8px; }
 .list-item:hover { border-color: #93b4f8; }
+.list-item.is-void { background: #f2f3f5; opacity: 0.72; }
+.list-item.is-void:hover { background: #eceef1; opacity: 0.85; }
+.list-item.is-void .list-top strong { text-decoration: line-through; }
 .list-item.active { border-color: var(--brand); background: var(--brand-soft); }
 .list-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
 .list-sub { color: var(--ink-3); font-size: 11.5px; line-height: 17px; }

@@ -141,6 +141,11 @@ class QaDocCoa(models.Model):
             doc, vals, missing = coa.fill(TEMPLATE, data)
         except ValueError as exc:
             raise UserError("CoA 填不了：%s" % exc) from exc
+        # 页眉编码：跟 PCT/TDS/MSDS 一样加一行「Code：COA-…」（CoA 不分客户/海关与语言）
+        coa_day = naming.day8(work.prod_date)
+        coa_batch = naming.batch_of(vals.get("lot") or work.lot_no)
+        naming.stamp(doc, "COA", naming.header_text(
+            "COA", vals.get("product_code") or "", coa_day, coa_batch, ""))
         buf = io.BytesIO()
         doc.save(buf)
         payload = buf.getvalue()
@@ -148,8 +153,6 @@ class QaDocCoa(models.Model):
 
         # 文件名与 PCT/TDS/MSDS 同一套：COA-<编号>-<生产日期8位>-<批次尾号>.docx
         # （批号 201026-004 → 20261020-004；没日期/批次的老单退回 编号-批号）
-        coa_day = naming.day8(work.prod_date)
-        coa_batch = naming.batch_of(vals.get("lot") or work.lot_no)
         if coa_day and coa_batch:
             file_name = "COA-%s-%s-%s.docx" % (self._safe(vals.get("product_code")),
                                                coa_day, self._safe(coa_batch))
@@ -239,6 +242,13 @@ class QaDocCoa(models.Model):
         if not self.values:
             raise UserError("这份 CoA 库里没存填进去的值，重新跑一次第④步再来下载。")
         doc, _vals, _missing = coa.fill(TEMPLATE, dict(self.values))
+        # 下载这条路也要页眉编码（与生成时同源）
+        vals = dict(self.values or {})
+        work = self.work_id
+        naming.stamp(doc, "COA", naming.header_text(
+            "COA", vals.get("product_code") or self.product_code or "",
+            naming.day8(work.prod_date) if work else "",
+            naming.batch_of(vals.get("lot") or (work.lot_no if work else "")), ""))
         buf = io.BytesIO()
         doc.save(buf)
         return self.file_name or "COA.docx", buf.getvalue()

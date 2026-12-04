@@ -55,17 +55,6 @@
                             <field name="unit_weight"/>
                         </group>
                     </group>
-                    <group string="① 导入成分表（把 xlsx 拖进下面的框，或点「添加文件」）" invisible="state == 'void'">
-                        <field name="import_attachment_ids" widget="many2many_binary" options="{'accepted_file_extensions': '.xlsx,.xls'}"/>
-                        <field name="import_lot"/>
-                        <field name="import_date"/>
-                        <button name="action_import_inline" type="object" string="导入成分表" class="oe_highlight" colspan="2"/>
-                    </group>
-                    <group string="④ CoA 两张记录表（图一 + 图二，各拖一张图）" invisible="state == 'void'">
-                        <field name="lab_attachment_ids" widget="many2many_binary" options="{'accepted_file_extensions': '.jpg,.jpeg,.png'}"/>
-                        <field name="ident_attachment_ids" widget="many2many_binary" options="{'accepted_file_extensions': '.jpg,.jpeg,.png'}"/>
-                        <button name="action_coa_inline" type="object" string="识别并出 CoA" class="oe_highlight" colspan="2"/>
-                    </group>
                     <notebook>
                         <page string="步骤" name="steps">
                             <field name="step_ids" readonly="1">

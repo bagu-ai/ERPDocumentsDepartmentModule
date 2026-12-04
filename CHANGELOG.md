@@ -19,6 +19,12 @@
 
 ## 1. 版本历史
 
+### [20.0.1.103.0] — 2026-12-05 — 色素成分支持拖拽/粘贴识图（OCR）
+
+- 用户一直用拖图/粘贴识图来填色素成分，之前只有手填表单
+- 新增按钮「① 拖拽识别色素成分」→ 独立页（kind=base）：拖图片或 xlsx，也可 Ctrl+V 粘贴截图，选客户版/海关版 → OCR 认出行写入基础料
+- 新接口 POST /api/v1/docs/batches/<id>/base/import（file + market）；work.import_base_file() 图片走 base_ocr，xlsx 走 parse_base_sheet
+
 ### [20.0.1.102.0] — 2026-12-05 — 出 PCT 前先填色素成分（基础料）
 
 - 用户问：不填色素成分，PCT 怎么填

@@ -398,6 +398,51 @@ class QaDocBatch(models.Model):
             "target": "current",
         }
 
+    def import_base_file(self, path, market="customer", apply=True):
+        """识图/表 → 色素成分行：图片走 OCR，xlsx 走表格解析；整版替换这一市场的基础料。"""
+        self.ensure_one()
+        from ..services import base_ocr
+
+        name = (path or "").lower()
+        if name.endswith((".xlsx", ".xlsm", ".xls")):
+            rows, note = base_ocr.parse_base_sheet(path)
+        else:
+            interpreter = self._ocr_python() if hasattr(self, "_ocr_python") else None
+            data = base_ocr.read_base_any(path, interpreter)
+            rows = [r for r in (data.get("rows") or []) if (r.get("sec") or "") in ("", "客户", "海关", None)]
+            if not rows:
+                rows = data.get("rows") or []
+            note = data.get("note") or ""
+        clean = []
+        for r in rows:
+            cn = (r.get("cn") or "").strip()
+            pct = r.get("pct")
+            try:
+                ratio = float(str(pct).replace("%", "").strip())
+            except (TypeError, ValueError):
+                continue
+            if not cn:
+                continue
+            clean.append({"cn": cn, "en": (r.get("en") or "").strip(),
+                          "pct": ratio, "cas": (r.get("cas") or "").strip()})
+        if not clean:
+            raise UserError("没认出成分行：%s" % (note or "换一张更清楚的图试试"))
+        if apply:
+            Base = self.env["qa.doc.base"]
+            Base.save_rows(self, market, [
+                {"cn": c["cn"], "en": c["en"], "cas": c["cas"], "pct": c["pct"]}
+                for c in clean
+            ], source="ocr", note=note[:120])
+        return {"rows": len(clean), "note": note, "market": market,
+                "lines": clean}
+
+    def action_base_upload_page(self):
+        """打开「色素成分」拖拽/粘贴识图页。"""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/upload/batch/%d?kind=base" % self.id,
+                "target": "self"}
+
     def action_prepare_base(self):
         """「填写色素成分」：确保客户版/海关版各有一条基础料记录，然后打开编辑页。"""
         self.ensure_one()

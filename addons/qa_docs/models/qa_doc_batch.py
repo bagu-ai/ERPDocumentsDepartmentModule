@@ -687,11 +687,40 @@ class QaDocBatch(models.Model):
                 vals["note"] = "\n".join(warns)
             step.write(vals)
 
+    def _auto_progress(self):
+        """按"这一步到底出了什么"自动推进步骤状态：有产物→进行中；该有的都齐了→已完成。
+
+        原来的坑：文件都生成出来了，五步栏还全是「未开始」，人以为没跑。
+        只往上推（todo→running→done），不覆盖人手动点的 done / skip。
+        """
+        self.ensure_one()
+        have = {
+            "check": bool(self.screen_ids),
+            "pct": bool(self.pct_ids),
+            "msds": bool(self.msds_ids),
+            "coa": bool(self.coa_ids),
+            "tds": bool(self.tds_ids),
+        }
+        done_when = {
+            "check": len(self.screen_ids.mapped("market")) >= 2,
+            "pct": len(self.pct_ids.mapped("market")) >= 2,
+            "msds": len(self.msds_ids) >= 4,
+            "coa": len(self.coa_ids) >= 1,
+            "tds": len(self.tds_ids.mapped("market")) >= 2,
+        }
+        for step in self.step_ids:
+            if step.state in ("done", "skip"):
+                continue
+            want = "done" if done_when.get(step.code) else ("running" if have.get(step.code) else False)
+            if want and want != step.state:
+                step.write({"state": want, "updated_at": fields.Datetime.now()})
+
     def _sync_state(self):
         """整体状态由步骤推出：全完成→已完成；有进展→进行中；否则草稿。"""
         for rec in self:
             if rec.state == "void":
                 continue
+            rec._auto_progress()
             total = len(rec.step_ids)
             done = len(rec.step_ids.filtered(lambda r: r.state in ("done", "skip")))
             touched = len(rec.step_ids.filtered(lambda r: r.state != "todo"))

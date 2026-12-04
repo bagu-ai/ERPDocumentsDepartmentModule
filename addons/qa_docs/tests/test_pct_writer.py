@@ -233,11 +233,11 @@ class TestPctRender(PctFileCleanup):
         self.assertEqual(art.file_name, rec.file_name)
         self.assertEqual(art.file_sha256, rec.file_sha256)
 
-        # 步骤结论写了、状态不替人点
+        # 步骤结论写了；出了产物就自动「进行中」（20.0.1.36.0：状态跟着产物走，不让人以为没跑）
         step = self.work.step_ids.filtered(lambda s: s.code == "pct")
         self.assertIn("基础料 10%", step.conclusion)
         self.assertIn("香精 90%", step.conclusion)
-        self.assertEqual(step.state, "todo")
+        self.assertEqual(step.state, "running")
 
         # 重跑覆盖，不留第二条
         again = self.env["qa.doc.pct"].run_for_work(self.work, "customer")

@@ -137,9 +137,20 @@ def parse_tokens(tokens) -> dict:
             if 0 < v <= 100:
                 pcts.append((t, [m]))
                 bare = True
-        if len(pcts) < 2:          # 只有一个零散小数：不像表格，别乱认
+        # 只有一个零散小数时，若旁边有像名字的字块，也当成一行（截图常常只有两三行）
+        if not pcts:
             pcts = []
             bare = False
+        elif len(pcts) == 1:
+            one = pcts[0][0]
+            near_name = any(
+                not _SKIP_NAME.match(o["t"]) and abs(o["cy"] - one["cy"]) <= tol
+                and o["x1"] <= one["x0"] + 8
+                for o in plain
+            )
+            if not near_name and len(plain) > 2:
+                pcts = []
+                bare = False
     labels.sort()
 
     def sec_of(cy):

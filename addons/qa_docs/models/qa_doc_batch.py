@@ -382,6 +382,21 @@ class QaDocBatch(models.Model):
                 "url": "/qa/docs/upload/batch/%d?kind=formula" % self.id,
                 "target": "self"}
 
+    def action_open_coa(self):
+        """查看 / 审核这张单已经生成的 CoA（两张记录表一传就自动生成）。"""
+        self.ensure_one()
+        coa = self.env["qa.doc.coa"].search([("work_id", "=", self.id)], limit=1)
+        if not coa:
+            raise UserError("还没有 CoA：先点「① 拖两张记录表」，两张图传完就会自动出。")
+        return {
+            "type": "ir.actions.act_window",
+            "name": "CoA · %s" % (self.name or ""),
+            "res_model": "qa.doc.coa",
+            "res_id": coa.id,
+            "view_mode": "form",
+            "target": "current",
+        }
+
     def action_upload_coa_page(self):
         """打开独立的拖拽上传页（两张记录表）。"""
         self.ensure_one()

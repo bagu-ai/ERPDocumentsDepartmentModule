@@ -304,6 +304,9 @@
                     <button name="action_view_doc" type="object" string="查看 CoA 文档" class="oe_highlight"/>
                     <button name="action_view_lab" type="object" string="看图一（检测记录表）"/>
                     <button name="action_view_ident" type="object" string="看图二（标识记录表）"/>
+                    <button name="action_download_doc" type="object" string="下载 CoA（docx）"/>
+                    <button name="action_download_lab" type="object" string="下载图一"/>
+                    <button name="action_download_ident" type="object" string="下载图二"/>
                     <button name="action_save_values" type="object" string="存下（按新值重出）"/>
                 </header>
                 <sheet>

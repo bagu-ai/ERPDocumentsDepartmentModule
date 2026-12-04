@@ -1345,6 +1345,44 @@ class QaDocsApi(http.Controller):
         if art:
             return self.artifact_view(art.id)
         raise UserError("找不到这份 CoA 的产物记录；到「查看产物文件」里看。")
+    @http.route("/qa/docs/download/coa/<int:coa_id>", type="http", auth="user", methods=["GET"])
+    def coa_download(self, coa_id, **kw):
+        """下载 CoA 原文件（docx）。"""
+        coa = request.env["qa.doc.coa"].browse(coa_id).exists()
+        if not coa:
+            raise UserError("CoA 不存在或已删除。")
+        path = coa.file_path
+        if not path or not os.path.exists(path):
+            raise UserError("CoA 文件不在磁盘上了，请重新上传两张记录表生成。")
+        with open(path, "rb") as fh:
+            data = fh.read()
+        name = coa.file_name or os.path.basename(path)
+        ascii_name = re.sub(r"[^A-Za-z0-9._-]+", "_", name) or "coa.docx"
+        from urllib.parse import quote
+        cd = "attachment; filename=\"%s\"; filename*=UTF-8''%s" % (ascii_name, quote(name))
+        return request.make_response(data, headers=[
+            ("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+            ("Content-Disposition", cd),
+        ])
+
+    @http.route("/qa/docs/download/coa/<int:coa_id>/image/<string:which>", type="http", auth="user", methods=["GET"])
+    def coa_download_image(self, coa_id, which, **kw):
+        """下载两张记录表原图。"""
+        coa = request.env["qa.doc.coa"].browse(coa_id).exists()
+        if not coa:
+            raise UserError("CoA 不存在或已删除。")
+        if which == "lab":
+            data, name = coa.lab_image, coa.lab_name or "lab.png"
+        else:
+            data, name = coa.ident_image, coa.ident_name or "ident.png"
+        raw = _binary_content_bytes(data)
+        if not raw:
+            raise UserError("这张图没存下来，请重新上传记录表。")
+        ascii_name = re.sub(r"[^A-Za-z0-9._-]+", "_", name) or "image"
+        return request.make_response(raw, headers=[
+            ("Content-Type", "application/octet-stream"),
+            ("Content-Disposition", "attachment; filename=\"%s\"" % ascii_name),
+        ])
     @http.route("/qa/docs/view/artifact/<int:art_id>", type="http", auth="user", methods=["GET"])
     def artifact_view(self, art_id, **kw):
         """在浏览器里直接看产物：转成 PDF 内联返回（docx/xlsx 都走这条路）。"""
@@ -2872,7 +2910,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.119.0",
+            "module_version": "20.0.1.120.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

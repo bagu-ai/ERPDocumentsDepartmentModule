@@ -90,6 +90,22 @@ class QaDocCoa(models.Model):
         return {"type": "ir.actions.act_url",
                 "url": "/qa/docs/coa/%d/view" % self.id, "target": "self"}
 
+    def action_download_doc(self):
+        """下载 CoA 原文件（docx）。"""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/download/coa/%d" % self.id, "target": "self"}
+
+    def action_download_lab(self):
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/download/coa/%d/image/lab" % self.id, "target": "self"}
+
+    def action_download_ident(self):
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/download/coa/%d/image/ident" % self.id, "target": "self"}
+
     def action_view_lab(self):
         self.ensure_one()
         return {"type": "ir.actions.act_url",

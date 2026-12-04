@@ -925,6 +925,34 @@ class QaDocsApi(http.Controller):
         result = work.conclude()
         return {"result": result, "work": self._ser_work(work, with_steps=True)}
 
+    @http.route(API + "/batches/<int:work_id>/params", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_params(self, work_id, **kw):
+        """手填/改作业单参数：香型、香精编号、粒径、单粒重、批号、生产日期。
+
+        正常应由成分表与两张记录表自动带出；这一步是给人补/改的口子（PCT 报「还差…」时用）。
+        """
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        data = body()
+        wvals = {}
+        for key in ("flavor_name", "flavor_code", "particle_size", "unit_weight"):
+            if key in data:
+                wvals[key] = (data.get(key) or "").strip() or None
+        if wvals:
+            work.write(wvals)
+        bvals = {}
+        lot = (data.get("lot_no") or "").strip()
+        if "lot_no" in data and lot and lot != "-":
+            bvals["lot_no"] = lot
+        prod_date = (data.get("production_date") or "").strip()
+        if "production_date" in data and prod_date:
+            bvals["production_date"] = prod_date
+        if bvals and work.batch_id:
+            work.batch_id.write(bvals)
+        return self._ser_work(work, with_steps=True)
+
     @http.route(API + "/batches/blank", type="http", auth="user", methods=["POST"], csrf=False)
     @api
     def batch_blank(self, **kw):
@@ -1948,7 +1976,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.33.0",
+            "module_version": "20.0.1.34.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

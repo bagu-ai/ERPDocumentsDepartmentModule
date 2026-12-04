@@ -65,6 +65,39 @@ const pickList = computed(() => {
   return Array.from(map.values())
 })
 
+const paramDialog = reactive({
+  visible: false,
+  saving: false,
+  form: { flavor_name: '', flavor_code: '', particle_size: '', unit_weight: '', lot_no: '', production_date: '' },
+})
+
+function openParams() {
+  const w = current.value || {}
+  Object.assign(paramDialog.form, {
+    flavor_name: w.flavor_name || '',
+    flavor_code: w.flavor_code || '',
+    particle_size: w.particle_size || '',
+    unit_weight: w.unit_weight || '',
+    lot_no: w.lot_no && w.lot_no !== '-' ? w.lot_no : '',
+    production_date: w.prod_date || '',
+  })
+  paramDialog.visible = true
+}
+
+async function saveParams() {
+  if (!current.value) return
+  paramDialog.saving = true
+  try {
+    current.value = await api.saveParams(current.value.id, { ...paramDialog.form })
+    ElMessage.success('参数已保存')
+    paramDialog.visible = false
+  } catch (e) {
+    ElMessage.error(hintOf(e) || '保存失败')
+  } finally {
+    paramDialog.saving = false
+  }
+}
+
 const hasFormula = computed(() => {
   const f = current.value && current.value.formulas
   return !!(f && (f.customer || f.customs))
@@ -92,6 +125,14 @@ const draftForm = reactive({
 
 function fillDraftForm() {
   const w = current.value || {}
+  Object.assign(paramDialog.form, {
+    flavor_name: w.flavor_name || '',
+    flavor_code: w.flavor_code || '',
+    particle_size: w.particle_size || '',
+    unit_weight: w.unit_weight || '',
+    lot_no: w.lot_no && w.lot_no !== '-' ? w.lot_no : '',
+    production_date: w.prod_date || '',
+  })
   Object.assign(draftForm, {
     lot_no: '',
     production_date: '',
@@ -356,7 +397,10 @@ async function runPct(markets) {
     const done = (data.pcts || []).map((p) => p.market_label + ' ' + p.totals.grand_total + '%')
     ElMessage.success('PCT 填好了：' + done.join('；'))
   } catch (e) {
-    ElMessage.error(hintOf(e) || 'PCT 没填成')
+    const msg = hintOf(e) || 'PCT 没填成'
+    ElMessage.error(msg)
+    // 「还差香型/粒径/单粒重」这类：直接把填写窗口弹出来，不用人再去找入口
+    if (msg.includes('还差') || msg.includes('填齐')) openParams()
   } finally {
     pctRunning.value = false
   }
@@ -908,13 +952,34 @@ onMounted(() => {
                   <el-button size="small" @click="pickFormula">重新导入</el-button>
                 </div>
                 <div class="draft-head" v-else>先把成分表拖进来，产品与香精编号从表里认</div>
-                <div class="auto-row">
-                  <span class="auto-item"><span class="muted">产品</span><b>{{ current && current.product ? current.product.name : '导入后自动带出' }}</b></span>
-                  <span class="auto-item"><span class="muted">香精编号</span><b>{{ current && current.flavor_code ? current.flavor_code : '导入后自动带出' }}</b></span>
-                  <span class="auto-item"><span class="muted">批号</span><b>{{ lotText }}</b></span>
-                  <span class="auto-item"><span class="muted">生产日期</span><b>{{ current && current.prod_date ? current.prod_date : '两张记录表带你出' }}</b></span>
-                  <span class="auto-item"><span class="muted">粒径</span><b>{{ current && current.particle_size ? current.particle_size : '记录表带你出' }}</b></span>
-                  <span class="auto-item"><span class="muted">单粒重</span><b>{{ current && current.unit_weight ? current.unit_weight : '记录表带你出' }}</b></span>
+                <div class="param-grid">
+                  <label class="param-field">
+                    <span class="muted">香型</span>
+                    <el-input v-model="paramDialog.form.flavor_name" size="small" placeholder="如 Apricot 香" />
+                  </label>
+                  <label class="param-field">
+                    <span class="muted">香精编号</span>
+                    <el-input v-model="paramDialog.form.flavor_code" size="small" placeholder="如 SS-102549-1" />
+                  </label>
+                  <label class="param-field">
+                    <span class="muted">批号</span>
+                    <el-input v-model="paramDialog.form.lot_no" size="small" placeholder="待记录表带出" />
+                  </label>
+                  <label class="param-field">
+                    <span class="muted">生产日期</span>
+                    <el-date-picker v-model="paramDialog.form.production_date" type="date" value-format="YYYY-MM-DD" size="small" placeholder="选日期" style="width: 100%" />
+                  </label>
+                  <label class="param-field">
+                    <span class="muted">粒径</span>
+                    <el-input v-model="paramDialog.form.particle_size" size="small" placeholder="如 3.50mm" />
+                  </label>
+                  <label class="param-field">
+                    <span class="muted">单粒重</span>
+                    <el-input v-model="paramDialog.form.unit_weight" size="small" placeholder="如 21.00±1.50mg" />
+                  </label>
+                  <div class="param-save">
+                    <el-button size="small" type="primary" :loading="paramDialog.saving" @click="saveParams">保存参数</el-button>
+                  </div>
                 </div>
                 <FileDropZone
                   v-if="!hasFormula"
@@ -1308,6 +1373,36 @@ onMounted(() => {
       </div>
     </div>
 
+    <el-dialog v-model="paramDialog.visible" title="填写作业单参数" width="620px">
+      <div class="muted" style="font-size: 12px; margin-bottom: 12px">
+        这些正常由成分表 + 两张记录表自动带出；这里是手动补/改的入口（改完 PCT / MSDS / CoA / TDS 都会用新值重新出）。
+      </div>
+      <el-form label-width="92px" label-position="right">
+        <el-form-item label="香型">
+          <el-input v-model="paramDialog.form.flavor_name" placeholder="如 Cherry 香" />
+        </el-form-item>
+        <el-form-item label="香精编号">
+          <el-input v-model="paramDialog.form.flavor_code" placeholder="如 SS-102398-5" />
+        </el-form-item>
+        <el-form-item label="粒径">
+          <el-input v-model="paramDialog.form.particle_size" placeholder="如 3.50mm" />
+        </el-form-item>
+        <el-form-item label="单粒重">
+          <el-input v-model="paramDialog.form.unit_weight" placeholder="如 21.00±1.50mg" />
+        </el-form-item>
+        <el-form-item label="批号">
+          <el-input v-model="paramDialog.form.lot_no" placeholder="如 261126-001" />
+        </el-form-item>
+        <el-form-item label="生产日期">
+          <el-date-picker v-model="paramDialog.form.production_date" type="date" value-format="YYYY-MM-DD" placeholder="选日期" style="width: 100%" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="paramDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="paramDialog.saving" @click="saveParams">保存</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="pickDialog.visible" title="选这一批要做的配方" width="780px">
       <div class="muted" style="font-size: 12px; margin-bottom: 10px">
         这份成分表里读到 {{ pickDialog.blocks.length }} 块配方，按产品合成了 {{ pickList.length }} 套；点一行选中，客户版和海关版会一起导入。
@@ -1606,6 +1701,10 @@ onMounted(() => {
 .rail-concl { font-size: 11px; line-height: 14px; }
 .card-head h2 { font-size: 13.5px; }
 @media (max-width: 1280px) { .screen-grid { grid-template-columns: 1fr; } }
+.param-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; align-items: end; margin: 8px 0 4px; }
+.param-field { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
+.param-save { display: flex; align-items: end; }
+@media (max-width: 1100px) { .param-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .imported-bar { display: flex; align-items: center; gap: 8px; background: #f0f9f2; border: 1px solid #b7dfc2; color: #1f5b34; border-radius: 6px; padding: 8px 10px; font-size: 13px; }
 .imported-dot { width: 18px; height: 18px; border-radius: 50%; background: #2fa05a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
 .draft-box { border: 1px dashed #9db9ea; background: #f7faff; border-radius: 6px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }

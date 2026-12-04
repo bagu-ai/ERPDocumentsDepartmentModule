@@ -1473,14 +1473,10 @@ class QaDocsApi(http.Controller):
         elif kind == "coa":
             action_url = "/api/v1/docs/batches/%d/coa" % work.id
             title = "拖两张记录表进来：带出批号/生产日期 + 出 CoA"
-            extra = ""
-            inputs = ("<input type=file name=lab accept='image/*'>"
-                      "<input type=file name=ident accept='image/*'>")
+            # 两张图都从上面的拖拽区进（先放图一、再放图二），这里不再放重复的"选择文件"行
             fields = """
-              <div class="row"><label>图一（胶囊检测记录表）</label>
-                <input type="file" id="lab" accept="image/*"></div>
-              <div class="row"><label>图二（标识管理记录表）</label>
-                <input type="file" id="ident" accept="image/*"></div>"""
+              <div class="row"><label>说明</label>
+                <span style="font-size:12px;color:#777">先把检测记录表（图一）拖进上面的框，再拖标识记录表（图二）；两张齐了按钮才可点。生成后回作业单查看。</span></div>"""
         else:
             action_url = "/api/v1/docs/batches/%d/formula/import" % work.id
             title = "① 把成分表（xlsx）拖进来 → 导入"
@@ -2833,7 +2829,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.116.0",
+            "module_version": "20.0.1.117.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

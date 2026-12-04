@@ -102,6 +102,24 @@ async function saveParams() {
   }
 }
 
+const baseFilled = computed(() => {
+  const b = (current.value && current.value.base) || {}
+  return !!(b.customer && b.customs)
+})
+
+function switchStep(code) {
+  if (code !== 'check' && !baseFilled.value) {
+    const b = (current.value && current.value.base) || {}
+    const missing = []
+    if (!b.customer) missing.push('客户版')
+    if (!b.customs) missing.push('海关版')
+    ElMessage.warning('先把「色素成分」填上（' + missing.join('、') + '），再进下一步')
+    activeStep.value = 'check'
+    return
+  }
+  activeStep.value = code
+}
+
 const hasFormula = computed(() => {
   const f = current.value && current.value.formulas
   return !!(f && (f.customer || f.customs))
@@ -938,7 +956,7 @@ onMounted(() => {
                   :key="st.code"
                   class="rail-step"
                   :class="{ active: activeStep === st.code, done: st.state === 'done' }"
-                  @click="activeStep = st.code"
+                  @click="switchStep(st.code)"
                 >
                   <div class="rail-top">
                     <span class="rail-seq">{{ st.seq }}</span>

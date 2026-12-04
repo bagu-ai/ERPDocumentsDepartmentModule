@@ -832,6 +832,10 @@ class QaDocsApi(http.Controller):
             "formula_customs": m2o(work.formula_customs_id),
             "msds_date": d(work.msds_date),
             "msds_maker": s(work.msds_maker),
+            "base": {
+                "customer": bool(request.env["qa.doc.base"].find_for(work, "customer").line_ids),
+                "customs": bool(request.env["qa.doc.base"].find_for(work, "customs").line_ids),
+            },
             "formulas": {
                 "customer": self._ser_formula_brief(work.formula_customer_id),
                 "customs": self._ser_formula_brief(work.formula_customs_id),
@@ -2005,6 +2009,16 @@ class QaDocsApi(http.Controller):
             raise UserError("批次作业单不存在或无权访问。")
         data = body()
         market = (data.get("market") or "").strip()
+        # 色素成分（基础料）必须两版都填过才让出 PCT/进下一步
+        Base = request.env["qa.doc.base"]
+        missing_base = [m for m in ("customer", "customs")
+                        if not Base.find_for(work, m).line_ids]
+        if missing_base:
+            raise UserError(
+                "「色素成分」还没填（%s）：先在第①步点「色素成分填写」把基础料那几行填上，"
+                "两版都填了才出 PCT。"
+                % "、".join("客户版" if m == "customer" else "海关版" for m in missing_base)
+            )
         recs = []
         Pct = request.env["qa.doc.pct"]
         if market:
@@ -2050,7 +2064,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.48.0",
+            "module_version": "20.0.1.49.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

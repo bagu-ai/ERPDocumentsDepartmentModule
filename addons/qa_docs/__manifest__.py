@@ -1,6 +1,6 @@
 {
     "name": "QA Docs 品管资料",
-    "version": "20.0.1.87.0",
+    "version": "20.0.1.88.0",
     "category": "Quality",
     "summary": "品管资料：素材→事实→规则→投影→文档，含判定与限值快照",
     "author": "QA Team",
@@ -18,6 +18,12 @@
         "views/product_views.xml",
         "views/menus.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "qa_docs/static/src/js/drop_binary_field.js",
+            "qa_docs/static/src/xml/drop_binary_field.xml",
+        ],
+    },
     "installable": True,
     "application": False,
 }

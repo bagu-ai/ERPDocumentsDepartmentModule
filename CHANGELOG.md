@@ -19,6 +19,12 @@
 
 ## 1. 版本历史
 
+### [20.0.1.88.0] — 2026-12-05 — 成分表/记录表支持拖动上传
+
+- 新增字段控件 qa_drop_file：继承 Odoo 标准 binary 控件，加 HTML5 drag & drop（拖进来自动读文件并写字段）
+- 应用：① 导入成分表（xlsx）、④ 图一/图二两张记录表
+- 静态资源：static/src/js/drop_binary_field.js + static/src/xml/drop_binary_field.xml（web.assets_backend）
+
 ### [20.0.1.87.0] — 2026-12-05 — 上传改成表单就地做（不再依赖弹窗向导）
 
 - 现象：点「① 导入成分表」没弹出向导（动作/视图服务端都正常，客户端没开窗）

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="qa_docs.DropBinaryField" t-inherit="web.BinaryField" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('w-100')][hasclass('d-inline-flex')]" position="attributes">
+            <attribute name="t-on-dragover.prevent.stop">onDragOver</attribute>
+            <attribute name="t-on-dragleave.prevent.stop">onDragLeave</attribute>
+            <attribute name="t-on-drop.prevent.stop">onDrop</attribute>
+            <attribute name="t-att-class">{"o_qa_drop_over": this.dropState.dragging}</attribute>
+        </xpath>
+        <xpath expr="//label[hasclass('o_select_file_button')]" position="attributes">
+            <attribute name="t-on-dragover.prevent.stop">onDragOver</attribute>
+            <attribute name="t-on-dragleave.prevent.stop">onDragLeave</attribute>
+            <attribute name="t-on-drop.prevent.stop">onDrop</attribute>
+            <attribute name="t-att-class">{"o_select_file_button w-100 o_input o_qa_drop_over": this.dropState.dragging}</attribute>
+        </xpath>
+    </t>
+</templates>

@@ -143,7 +143,7 @@ function fillDraftForm() {
   })
 }
 const msds = computed(() => (current.value && current.value.msds) || [])
-const msdsForm = reactive({ density: '', solubility: '', cap_mg: '', appearance: '', ph: '', maker: '' })
+const msdsForm = reactive({ density: '', solubility: '', cap_mg: '', appearance: '', ph: '', maker: '', date: '' })
 const coaLabFile = ref(null)
 const coaIdentFile = ref(null)
 const coaIssue = ref('')
@@ -518,6 +518,7 @@ function fillMsdsForm() {
     appearance: w.msds_appearance || '',
     ph: w.msds_ph || '',
     maker: w.msds_maker || '',
+    date: w.msds_date || '',
   })
 }
 
@@ -1215,6 +1216,10 @@ onMounted(() => {
                 <div class="msds-field">
                   <span class="muted">制表人</span>
                   <el-input v-model="msdsForm.maker" size="small" placeholder="如 李国澳" />
+                </div>
+                <div class="msds-field">
+                  <span class="muted">制表日期</span>
+                  <el-date-picker v-model="msdsForm.date" type="date" value-format="YYYY-MM-DD" size="small" placeholder="不填印今天" style="width: 100%" />
                 </div>
               </div>
               <div class="msds-actions">

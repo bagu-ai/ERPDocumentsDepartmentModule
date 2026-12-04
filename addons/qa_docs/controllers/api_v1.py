@@ -829,6 +829,8 @@ class QaDocsApi(http.Controller):
             "unit_weight": s(work.unit_weight),
             "formula_customer": m2o(work.formula_customer_id),
             "formula_customs": m2o(work.formula_customs_id),
+            "msds_date": d(work.msds_date),
+            "msds_maker": s(work.msds_maker),
             "formulas": {
                 "customer": self._ser_formula_brief(work.formula_customer_id),
                 "customs": self._ser_formula_brief(work.formula_customs_id),
@@ -1431,6 +1433,9 @@ class QaDocsApi(http.Controller):
             "ph": "msds_ph",
             "maker": "msds_maker",
         }
+        if "date" in data:
+            raw = str(data.get("date") or "").strip()
+            vals["msds_date"] = raw or None
         vals = {}
         for key, fld in mapping.items():
             if key in data:
@@ -2044,7 +2049,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.42.0",
+            "module_version": "20.0.1.43.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

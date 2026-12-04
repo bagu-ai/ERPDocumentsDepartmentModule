@@ -176,7 +176,8 @@ class TestCoaFillback(TransactionCase):
         self.assertEqual(work.particle_size, "3.50mm")
         self.assertEqual(work.unit_weight, "21.00±1.50mg")
 
-    def test_keeps_existing_values(self):
+    def test_records_win_but_spec_keeps(self):
+        """批号/生产日期以记录表为准（覆盖）；粒径/单粒重已有值不覆盖（那是这一批的规格，可手改）。"""
         product = self.env["product.product"].create(
             {"name": "HU-99014-1", "default_code": "HU-99014-1"}
         )
@@ -189,7 +190,7 @@ class TestCoaFillback(TransactionCase):
         })
         work._fill_from_coa({"lot": "261126-001", "mfg": "26 Nov, 2026",
                              "diameter_spec": "3.50±0.10mm", "weight_spec": "21.00±1.50"})
-        self.assertEqual(batch.lot_no, "261201-777")
-        self.assertEqual(str(batch.production_date), "2026-12-01")
+        self.assertEqual(batch.lot_no, "261126-001")
+        self.assertEqual(str(batch.production_date), "2026-11-26")
         self.assertEqual(work.particle_size, "3.00mm")
         self.assertEqual(work.unit_weight, "19.00±1.00mg")

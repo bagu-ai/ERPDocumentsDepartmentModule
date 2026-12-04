@@ -192,7 +192,8 @@ class QaDocMsds(models.Model):
                 result = msds.fill(template, rows, msds.Path(tmp_path),
                                    hazard_res=hazard_res, physical=physical,
                                    tox=tox, ident={"code": code, "flavor": flavor},
-                                   sign={"by": maker} if maker else None)
+                                   sign={"by": maker or "",
+                                         "date": str(work.msds_date or "")} if (maker or work.msds_date) else None)
                 with open(tmp_path, "rb") as fh:
                     data = fh.read()
                 try:

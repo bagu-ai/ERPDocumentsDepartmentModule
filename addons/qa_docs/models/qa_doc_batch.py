@@ -77,6 +77,7 @@ class QaDocBatch(models.Model):
     msds_appearance = fields.Char(string="外观")
     msds_ph = fields.Char(string="pH值")
     msds_maker = fields.Char(string="制表人")
+    msds_date = fields.Date(string="MSDS 制表日期", help="第 16 部分印的那个日期；空着就印今天")
     artifact_ids = fields.One2many("qa.doc.batch.artifact", "work_id", string="产物文件")
     step_done_count = fields.Integer(compute="_compute_progress")
     step_total = fields.Integer(compute="_compute_progress")
@@ -664,11 +665,13 @@ class QaDocBatch(models.Model):
         batch = self.batch_id.sudo()
         if batch:
             upd = {}
+            # 记录表是实物记录：批号和「生产日期」以它为准（覆盖自动建单时的占位日期——
+            # 否则会出现「批号 201026-004 + 生产日期今天」这种对不上的组合）
             lot = (vals.get("lot") or "").strip()
-            if lot and (not batch.lot_no or batch.lot_no in ("-", "0")):
+            if lot:
                 upd["lot_no"] = lot
             mfg = coa.parse_day(vals.get("mfg") or "")
-            if mfg and not batch.production_date:
+            if mfg:
                 upd["production_date"] = mfg
             if upd:
                 batch.write(upd)

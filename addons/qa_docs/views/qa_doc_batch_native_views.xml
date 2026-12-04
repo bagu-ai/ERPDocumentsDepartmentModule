@@ -27,6 +27,7 @@
                 <header>
                     <button name="action_upload_formula_page" type="object" string="① 拖拽导入成分表" class="oe_highlight" invisible="state not in ('draft', 'running')"/>
                     <button name="action_upload_coa_page" type="object" string="① 拖两张记录表（带出批号/日期）" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_prepare_base" type="object" string="① 填写色素成分（基础料）" invisible="state not in ('draft', 'running')"/>
                     <button name="action_screen" type="object" string="① 成分核对" invisible="state not in ('draft', 'running')"/>
                     <button name="action_open_screens" type="object" string="查看核对明细" invisible="not screen_ids"/>
                     <button name="action_open_artifacts" type="object" string="查看产物文件" invisible="not artifact_ids"/>
@@ -402,4 +403,50 @@
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_qa_doc_coa_list')}), (0, 0, {'view_mode': 'form', 'view_id': ref('view_qa_doc_coa_review')})]"/>
     </record>
     <menuitem id="menu_docs_review" name="审核工作台" parent="menu_docs_root" action="action_qa_doc_coa_review" sequence="7"/>
+    <!-- 色素成分（基础料） -->
+    <record id="view_qa_doc_base_list" model="ir.ui.view">
+        <field name="name">qa.doc.base.list</field>
+        <field name="model">qa.doc.base</field>
+        <field name="arch" type="xml">
+            <list create="false">
+                <field name="market"/>
+                <field name="line_count"/>
+                <field name="total_ratio"/>
+                <field name="source"/>
+                <field name="note"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_base_form" model="ir.ui.view">
+        <field name="name">qa.doc.base.form</field>
+        <field name="model">qa.doc.base</field>
+        <field name="arch" type="xml">
+            <form create="false">
+                <sheet>
+                    <div class="oe_title">
+                        <h2>色素成分（基础料）· <field name="work_id" readonly="1"/></h2>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="market"/>
+                            <field name="source"/>
+                            <field name="total_ratio"/>
+                        </group>
+                        <group>
+                            <field name="note"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <list editable="bottom">
+                            <field name="seq"/>
+                            <field name="name_cn"/>
+                            <field name="name_en"/>
+                            <field name="cas_no"/>
+                            <field name="ratio"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
 </odoo>

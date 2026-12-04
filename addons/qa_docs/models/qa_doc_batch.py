@@ -398,8 +398,36 @@ class QaDocBatch(models.Model):
             "target": "current",
         }
 
+    def action_prepare_base(self):
+        """「填写色素成分」：确保客户版/海关版各有一条基础料记录，然后打开编辑页。"""
+        self.ensure_one()
+        Base = self.env["qa.doc.base"]
+        for market in ("customer", "customs"):
+            if not Base.find_for(self, market):
+                Base.create({"work_id": self.id, "market": market, "source": "manual"})
+        return {
+            "type": "ir.actions.act_window",
+            "name": "色素成分（基础料）· %s" % (self.name or ""),
+            "res_model": "qa.doc.base",
+            "view_mode": "list,form",
+            "domain": [("work_id", "=", self.id)],
+            "context": {"default_work_id": self.id},
+            "target": "current",
+        }
+
     def action_pct(self):
         self.ensure_one()
+        Base = self.env["qa.doc.base"]
+        missing = [
+            label for market, label in (("customer", "客户版"), ("customs", "海关版"))
+            if not Base.find_for(self, market).line_ids
+        ]
+        if missing:
+            raise UserError(
+                "先把色素成分填了，再出 PCT：缺 %s 的基础料。\n\n"
+                "点「填写色素成分（基础料）」→ 在那条记录里逐行填 主要成分 / 英文名 / CAS / 浓度%。"
+                % "、".join(missing)
+            )
         Pct = self.env["qa.doc.pct"]
         for market in ("customer", "customs"):
             Pct.run_for_work(self, market)

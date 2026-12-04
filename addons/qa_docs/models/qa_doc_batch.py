@@ -293,6 +293,16 @@ class QaDocBatch(models.Model):
             return bool(re.match(re.escape(product_code) + r"(?![0-9])", block_product or ""))
 
         if force_product or force_code:
+            if force_product and self.batch_id and self.product_id:
+                want = naming.base_code(naming.code_of(force_product) or force_product)
+                have = naming.base_code(self.product_id.default_code or "")
+                if want and have and want != have:
+                    raise UserError(
+                        "这张单的产品是「%s」，您选的是「%s」那一块——不是同一个产品。\n\n"
+                        "要开另一个产品的单，请回批次页点「新建作业单」。"
+                        % (self.product_id.display_name or self.product_id.default_code,
+                           force_product)
+                    )
             picked = [
                 b for b in book["blocks"]
                 if (not force_product or (b.get("product_raw") or "") == force_product)

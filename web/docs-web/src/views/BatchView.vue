@@ -873,7 +873,10 @@ onMounted(() => {
             </div>
             <div class="card-body">
               <div class="draft-box">
-                <div class="draft-head">先把成分表拖进来，产品与香精编号从表里认</div>
+                <div class="draft-head" v-if="current && current.formulas && (current.formulas.customer || current.formulas.customs)">
+                  配方已导入：客户版 {{ current.formulas.customer ? current.formulas.customer.rows + ' 行' : '—' }} / 海关版 {{ current.formulas.customs ? current.formulas.customs.rows + ' 行' : '—' }}（再拖一份就整份替换）
+                </div>
+                <div class="draft-head" v-else>先把成分表拖进来，产品与香精编号从表里认</div>
                 <div class="auto-row">
                   <span class="auto-item"><span class="muted">产品</span><b>{{ current && current.product ? current.product.name : '导入后自动带出' }}</b></span>
                   <span class="auto-item"><span class="muted">香精编号</span><b>{{ current && current.flavor_code ? current.flavor_code : '导入后自动带出' }}</b></span>

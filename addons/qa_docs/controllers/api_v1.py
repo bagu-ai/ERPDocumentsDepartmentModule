@@ -826,6 +826,10 @@ class QaDocsApi(http.Controller):
             "unit_weight": s(work.unit_weight),
             "formula_customer": m2o(work.formula_customer_id),
             "formula_customs": m2o(work.formula_customs_id),
+            "formulas": {
+                "customer": self._ser_formula_brief(work.formula_customer_id),
+                "customs": self._ser_formula_brief(work.formula_customs_id),
+            },
             "operator": m2o(work.operator_id),
             "note": s(work.note),
             "step_done_count": work.step_done_count,
@@ -1325,6 +1329,20 @@ class QaDocsApi(http.Controller):
         apply = raw in (True, 1, "1", "true", "yes", "on")
         result = work.fill_missing_cas(apply=apply)
         return {"result": result, "work": self._ser_work(work, with_steps=True)}
+
+    @staticmethod
+    def _ser_formula_brief(rec):
+        """配方在作业单上的摘要：哪一版、多少行（界面显示已导入用）。"""
+        if not rec:
+            return None
+        return {
+            "id": rec.id,
+            "name": s(rec.name),
+            "variant": rec.variant,
+            "variant_label": selection(rec, "variant"),
+            "rows": len(rec.ingredient_ids),
+            "flavor_code": s(rec.flavor_code),
+        }
 
     # ---- ③ MSDS --------------------------------------------------------- #
     @staticmethod
@@ -1930,7 +1948,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.31.0",
+            "module_version": "20.0.1.32.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

@@ -1448,10 +1448,10 @@ class QaDocsApi(http.Controller):
             "ph": "msds_ph",
             "maker": "msds_maker",
         }
+        vals = {}
         if "date" in data:
             raw = str(data.get("date") or "").strip()
             vals["msds_date"] = raw or None
-        vals = {}
         for key, fld in mapping.items():
             if key in data:
                 vals[fld] = (str(data.get(key) or "").strip() or None)
@@ -2078,7 +2078,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.56.0",
+            "module_version": "20.0.1.57.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

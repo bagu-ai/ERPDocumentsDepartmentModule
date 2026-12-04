@@ -1029,19 +1029,33 @@ class QaDocsApi(http.Controller):
         """文档台账里的"批次产物"：所有生成的 docx/xlsx，作废单的也留着（标作废）。"""
         Art = request.env["qa.doc.batch.artifact"]
         args = request.httprequest.args
-        domain = []
+        base = []
         state = (args.get("work_state") or "").strip()
         if state:
-            domain.append(("work_id.state", "=", state))
+            base.append(("work_id.state", "=", state))
         q = (args.get("q") or "").strip()
         if q:
-            domain += ["|", "|", ("file_name", "ilike", q),
-                       ("work_id.name", "ilike", q), ("work_id.lot_no", "ilike", q)]
+            base += ["|", "|", ("file_name", "ilike", q),
+                     ("work_id.name", "ilike", q), ("work_id.lot_no", "ilike", q)]
+        domain = list(base)
+        step = (args.get("step_code") or "").strip()
+        if step:
+            domain.append(("step_code", "=", step))
+        market = (args.get("market") or "").strip()
+        if market:
+            domain.append(("market", "=", market))
         page, limit, offset = paging(30)
         total = Art.search_count(domain)
+        # 分类计数（不受当前 step/market 筛选影响，方便页签显示条数）
+        by_step, by_market = {}, {}
+        for row in Art.search(base):
+            by_step[row.step_code] = by_step.get(row.step_code, 0) + 1
+            key = row.market or "none"
+            by_market[key] = by_market.get(key, 0) + 1
         rows = Art.search(domain, order="id desc", limit=limit, offset=offset)
         return {
             "total": total, "page": page, "page_size": limit,
+            "by_step": by_step, "by_market": by_market,
             "items": [
                 dict(self._ser_artifact(a),
                      work={"id": a.work_id.id, "name": s(a.work_id.name),
@@ -2319,7 +2333,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.68.0",
+            "module_version": "20.0.1.69.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

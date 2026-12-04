@@ -554,12 +554,22 @@ watch(
   }
 )
 
+const coaLabUrl = ref('')
+const coaIdentUrl = ref('')
+
+function setPreview(target, file) {
+  if (target.value) URL.revokeObjectURL(target.value)
+  target.value = file ? URL.createObjectURL(file) : ''
+}
+
 function onCoaLab(file) {
   coaLabFile.value = file || null
+  setPreview(coaLabUrl, file)
 }
 
 function onCoaIdent(file) {
   coaIdentFile.value = file || null
+  setPreview(coaIdentUrl, file)
 }
 
 async function runCoa() {
@@ -575,6 +585,8 @@ async function runCoa() {
     ElMessage.success('CoA 填好了：' + (got.coa && got.coa.file ? got.coa.file.name : ''))
     coaLabFile.value = null
     coaIdentFile.value = null
+    setPreview(coaLabUrl, null)
+    setPreview(coaIdentUrl, null)
   } catch (e) {
     ElMessage.error(hintOf(e) || '这份 CoA 没填成')
   } finally {
@@ -1045,7 +1057,13 @@ onMounted(() => {
                       @file="onCoaLab"
                       @invalid="() => ElMessage.error('图一要图片（png / jpg / bmp / webp）')"
                     />
-                    <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaLabFile">{{ coaLabFile.name }}</div>
+                    <div class="coa-picked" v-if="coaLabFile">
+                      <img :src="coaLabUrl" alt="" class="coa-thumb" />
+                      <div>
+                        <div>胶囊检测记录表 —— 认过了；再拖一张就重认</div>
+                        <div class="muted mono" style="font-size: 11px">{{ coaLabFile.name }}</div>
+                      </div>
+                    </div>
                   </div>
                   <div class="coa-drop-col">
                     <div class="muted" style="font-size: 12px; margin-bottom: 4px">图二 · 标识管理记录表</div>
@@ -1057,14 +1075,14 @@ onMounted(() => {
                       @file="onCoaIdent"
                       @invalid="() => ElMessage.error('图二要图片（png / jpg / bmp / webp）')"
                     />
-                    <div class="muted mono" style="font-size: 11.5px; margin-top: 4px" v-if="coaIdentFile">{{ coaIdentFile.name }}</div>
+                    <div class="coa-picked" v-if="coaIdentFile">
+                      <img :src="coaIdentUrl" alt="" class="coa-thumb" />
+                      <div>
+                        <div>标识管理记录表 —— 认过了；再拖一张就重认</div>
+                        <div class="muted mono" style="font-size: 11px">{{ coaIdentFile.name }}</div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div class="coa-issue-row">
-                  <span class="muted" style="font-size: 12px">签发日期（选填，不填就印今天）</span>
-                  <el-date-picker v-model="coaIssue" type="date" value-format="YYYY-MM-DD" placeholder="选日期" size="small" style="width: 150px" />
-                  <span v-if="coaIssue" class="coa-issue-hit">已选 {{ coaIssue }}</span>
-                  <span v-else-if="coa && coa.issue" class="coa-issue-hit">这份印的 {{ coa.issue }}</span>
                 </div>
                 <div class="coa-actions">
                   <div class="spacer" />
@@ -1072,6 +1090,7 @@ onMounted(() => {
                 </div>
                 <div class="muted" style="font-size: 12px; margin-top: 6px">
                   <span v-if="coaRunning">两张记录表放齐了，正在认（PP-OCR）并回填批号 / 生产日期 / 粒径 / 单粒重…</span>
+                  <span v-else-if="coa" class="coa-done">认完了，该有的都到了 —— 批号 {{ coa.lot || '—' }} · 签发 {{ coa.issue || '—' }} · {{ coa.file ? coa.file.name : '' }}</span>
                   <span v-else-if="coaLabFile && coaIdentFile">两张都放好了，马上自动认</span>
                   <span v-else>两张都拖进来就自动认；也可以点右边的「填这份 CoA」</span>
                 </div>
@@ -1731,7 +1750,10 @@ onMounted(() => {
 .coa-drop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .coa-drop-col { min-width: 0; }
 .coa-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.coa-issue-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.coa-picked { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; }
+.coa-thumb { width: 54px; height: 40px; object-fit: cover; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.coa-done { color: #1f7b3f; font-weight: 600; }
+.coa-issue-hit { font-size: 12px; color: #1f5b34; background: #f0f9f2; border: 1px solid #b7dfc2; border-radius: 4px; padding: 1px 7px; }
 .coa-issue-hit { font-size: 12px; color: #1f5b34; background: #f0f9f2; border: 1px solid #b7dfc2; border-radius: 4px; padding: 1px 7px; }
 @media (max-width: 1100px) { .coa-drop-row { grid-template-columns: 1fr; } }
 .msds-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }

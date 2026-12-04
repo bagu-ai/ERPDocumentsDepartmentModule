@@ -118,6 +118,11 @@ class QaDocCoa(models.Model):
                              diameter=work.particle_size or "", trace=trace)
         if issue:
             data["issue"] = issue
+        elif not data.get("issue"):
+            # 没让人选签发日期：用图上认到的「检测日期」，认不到再fallback 今天（writer 自己兜）
+            inspect = (lab_sheet.get("inspect_date") or ident_sheet.get("inspect_date") or "").strip()
+            if inspect:
+                data["issue"] = inspect
         if lister:
             data["lister"] = lister
         if audit:

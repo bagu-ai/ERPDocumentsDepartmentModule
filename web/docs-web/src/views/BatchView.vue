@@ -374,17 +374,14 @@ async function onFormulaFile(file) {
       ElMessage.error('这份成分表里没读到配方块')
       return
     }
-    if (blocks.length > 1) {
-      // 整本目录：先让人指定是哪一块（编号及英文品名 / 香精编号）
-      pickDialog.file = file
-      pickDialog.blocks = blocks
-      pickDialog.tab = blocks.some((b) => b.code) ? 'code' : 'product'
-      pickDialog.query = draftForm.flavor_code || ''
-      pickDialog.selected = null
-      pickDialog.visible = true
-      return
-    }
-    await previewImport(file, blocks[0])
+    // 不管几块，都先把「选配方」窗口打开：人得看见这份表里到底有什么、要做的是哪一块
+    pickDialog.file = file
+    pickDialog.blocks = blocks
+    pickDialog.tab = blocks.some((b) => b.code) ? 'code' : 'product'
+    pickDialog.query = draftForm.flavor_code || ''
+    if (blocks.length === 1) pickDialog.selected = blocks[0]
+    else pickDialog.selected = null
+    pickDialog.visible = true
   } catch (e) {
     ElMessage.error(hintOf(e).replace('这一块', '成分表导入') || '这份成分表没读成')
   } finally {

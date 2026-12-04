@@ -65,6 +65,22 @@ const pickList = computed(() => {
   return Array.from(map.values())
 })
 
+const hasFormula = computed(() => {
+  const f = current.value && current.value.formulas
+  return !!(f && (f.customer || f.customs))
+})
+const formulaText = computed(() => {
+  const f = (current.value && current.value.formulas) || {}
+  const c = f.customer ? f.customer.rows + ' 行' : '—'
+  const m = f.customs ? f.customs.rows + ' 行' : '—'
+  return '客户版 ' + c + ' / 海关版 ' + m
+})
+// 批号占位「-」不算真批号：显式说"等记录表带出"
+const lotText = computed(() => {
+  const lot = (current.value && current.value.lot_no) || ''
+  return lot && lot !== '-' ? lot : '待记录表带出'
+})
+
 const draftForm = reactive({
   lot_no: '',
   production_date: '',
@@ -812,7 +828,7 @@ onMounted(() => {
                 <h2 class="sheet-title">{{ current.product ? current.product.name : '—' }}</h2>
                 <div class="sheet-meta">
                   <span>批次 <b class="mono">{{ current.batch ? current.batch.name : '—' }}</b></span>
-                  <span>批号 <b class="mono">{{ current.lot_no || '—' }}</b></span>
+                  <span>批号 <b class="mono">{{ lotText }}</b></span>
                   <span>生产日期 <b>{{ current.prod_date || '—' }}</b></span>
                   <span v-if="current.flavor_code">香精 <b class="mono">{{ current.flavor_code }}</b> {{ current.flavor_name }}</span>
                   <span v-if="current.particle_size">粒径 <b>{{ current.particle_size }}</b></span>
@@ -847,7 +863,10 @@ onMounted(() => {
                     <span class="rail-label">{{ st.label }}</span>
                     <el-tag size="small" :type="stepTag(st.state)" effect="plain">{{ st.state_label }}</el-tag>
                   </div>
-                  <div class="rail-concl">{{ st.conclusion || '未填结论' }}</div>
+                  <div class="rail-concl">
+                    <span v-if="st.code === 'check' && hasFormula" style="color: #1f7a3d">配方 {{ formulaText }}</span>
+                    <span v-else>{{ st.conclusion || '未填结论' }}</span>
+                  </div>
                   <div class="rail-foot">
                     <span>{{ st.artifacts.length }} 个产物</span>
                     <span class="muted">{{ st.updated_at || '未更新' }}</span>
@@ -873,19 +892,24 @@ onMounted(() => {
             </div>
             <div class="card-body">
               <div class="draft-box">
-                <div class="draft-head" v-if="current && current.formulas && (current.formulas.customer || current.formulas.customs)">
-                  配方已导入：客户版 {{ current.formulas.customer ? current.formulas.customer.rows + ' 行' : '—' }} / 海关版 {{ current.formulas.customs ? current.formulas.customs.rows + ' 行' : '—' }}（再拖一份就整份替换）
+                <div class="imported-bar" v-if="hasFormula">
+                  <span class="imported-dot">✓</span>
+                  <span>成分表已导入：<b>{{ formulaText }}</b></span>
+                  <span class="muted" style="font-size: 12px">配方已进库，可以跑成分核对或直接走 ②</span>
+                  <div class="spacer" />
+                  <el-button size="small" @click="pickFormula">重新导入</el-button>
                 </div>
                 <div class="draft-head" v-else>先把成分表拖进来，产品与香精编号从表里认</div>
                 <div class="auto-row">
                   <span class="auto-item"><span class="muted">产品</span><b>{{ current && current.product ? current.product.name : '导入后自动带出' }}</b></span>
                   <span class="auto-item"><span class="muted">香精编号</span><b>{{ current && current.flavor_code ? current.flavor_code : '导入后自动带出' }}</b></span>
-                  <span class="auto-item"><span class="muted">批号</span><b>{{ current && current.lot_no ? current.lot_no : '两张记录表带你出' }}</b></span>
+                  <span class="auto-item"><span class="muted">批号</span><b>{{ lotText }}</b></span>
                   <span class="auto-item"><span class="muted">生产日期</span><b>{{ current && current.prod_date ? current.prod_date : '两张记录表带你出' }}</b></span>
                   <span class="auto-item"><span class="muted">粒径</span><b>{{ current && current.particle_size ? current.particle_size : '记录表带你出' }}</b></span>
                   <span class="auto-item"><span class="muted">单粒重</span><b>{{ current && current.unit_weight ? current.unit_weight : '记录表带你出' }}</b></span>
                 </div>
                 <FileDropZone
+                  v-if="!hasFormula"
                   accept=".xlsx,.xlsm"
                   :disabled="importDialog.busy"
                   hint="把成分表 xlsx 拖到这里，或点这里选文件（Ctrl+V 也行）"
@@ -1569,6 +1593,8 @@ onMounted(() => {
 .rail-concl { font-size: 11px; line-height: 14px; }
 .card-head h2 { font-size: 13.5px; }
 @media (max-width: 1280px) { .screen-grid { grid-template-columns: 1fr; } }
+.imported-bar { display: flex; align-items: center; gap: 8px; background: #f0f9f2; border: 1px solid #b7dfc2; color: #1f5b34; border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+.imported-dot { width: 18px; height: 18px; border-radius: 50%; background: #2fa05a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
 .draft-box { border: 1px dashed #9db9ea; background: #f7faff; border-radius: 6px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
 .draft-head { font-size: 13px; font-weight: 600; color: #24303f; }
 .records-block { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }

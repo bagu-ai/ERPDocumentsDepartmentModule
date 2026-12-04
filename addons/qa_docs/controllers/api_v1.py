@@ -451,6 +451,38 @@ class QaDocsApi(http.Controller):
         rows = Summary.search(domain, order="pending_count desc, document_id desc", limit=limit, offset=offset)
         return {"total": total, "page": page, "page_size": limit, "items": [ser_summary(r) for r in rows]}
 
+    @http.route(API + "/work-todos", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def work_todos(self, **kw):
+        """「待核汇总」的批次部分：还没走完五步的作业单 + 缺哪几步/缺哪些产物。"""
+        Work = request.env["qa.doc.batch"]
+        args = request.httprequest.args
+        items, total = [], 0
+        for work in Work.search([("active", "=", True), ("state", "!=", "void")], order="id desc"):
+            todo = work.step_ids.filtered(lambda s: s.state not in ("done", "skip"))
+            if not todo and work.state == "done":
+                continue
+            total += 1
+            if len(items) >= 60:
+                continue
+            items.append({
+                "id": work.id, "name": s(work.name), "state": work.state,
+                "state_label": selection(work, "state"),
+                "product": m2o(work.product_id), "lot_no": s(work.lot_no),
+                "step_done": work.step_done_count, "step_total": work.step_total,
+                "outstanding": [
+                    {"code": st.code, "label": selection(st, "code"), "state": st.state,
+                     "state_label": selection(st, "state")}
+                    for st in todo.sorted(lambda r: r.seq)
+                ],
+                "artifact_count": work.artifact_count,
+                "facts_pending": request.env["qa.doc.fact"].search_count([
+                    ("entity_key", "=", s(work.lot_no)), ("state", "=", "pending"),
+                ]) if work.lot_no else 0,
+                "updated_at": work.write_date and fields.Datetime.to_string(work.write_date) or "",
+            })
+        return {"total": total, "items": items}
+
     # ---- 字段注册 -------------------------------------------------------- #
     @http.route(API + "/fields", type="http", auth="user", methods=["GET"], csrf=False)
     @api
@@ -2262,7 +2294,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.66.0",
+            "module_version": "20.0.1.67.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

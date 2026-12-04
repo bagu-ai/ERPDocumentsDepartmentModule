@@ -11,6 +11,28 @@ const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
 const query = reactive({ q: '', state: '', page: 1, page_size: 20 })
+const tab = ref('work')
+const todos = ref([])
+const todoTotal = ref(0)
+
+async function loadTodos() {
+  loading.value = true
+  try {
+    const data = await api.workTodos()
+    todos.value = data.items || []
+    todoTotal.value = data.total || 0
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+function switchTab(name) {
+  tab.value = name
+  if (name === 'work') loadTodos()
+  else load()
+}
 
 async function load() {
   loading.value = true
@@ -35,16 +57,57 @@ function percent(row) {
 function stateTag(state) {
   return state === 'issued' ? 'success' : state === 'void' ? 'info' : 'warning'
 }
-onMounted(load)
+onMounted(() => {
+  loadTodos()
+})
 </script>
 
 <template>
   <div class="page">
     <PageHeader title="待核汇总" desc="以文档为单位汇总判定完成度；待测项与不合格项会在这里暴露，用于安排补测。">
-      <el-button :icon="'Refresh'" @click="load">刷新</el-button>
+      <el-button :icon="'Refresh'" @click="tab === 'work' ? loadTodos() : load()">刷新</el-button>
     </PageHeader>
 
-    <div class="card">
+        <el-radio-group :model-value="tab" size="small" style="margin-bottom: 10px" @change="switchTab">
+      <el-radio-button value="work">批次作业待核 {{ todoTotal }}</el-radio-button>
+      <el-radio-button value="docs">登记文档核对 {{ total }}</el-radio-button>
+    </el-radio-group>
+
+    <div class="card" v-if="tab === 'work'">
+      <el-table :data="todos" v-loading="loading" size="small" empty-text="没有还没走完的作业单">
+        <el-table-column label="作业单" min-width="230">
+          <template #default="{ row }">
+            <el-link type="primary" class="mono" @click="router.push(`/batches/${row.id}`)">{{ row.name }}</el-link>
+            <el-tag size="small" :type="stateTag(row.state)" effect="light" style="margin-left: 6px">{{ row.state_label }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="产品" min-width="160" show-overflow-tooltip>
+          <template #default="{ row }">{{ (row.product && row.product.name) || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="批号" width="120">
+          <template #default="{ row }"><span class="mono">{{ row.lot_no || '—' }}</span></template>
+        </el-table-column>
+        <el-table-column label="进度" width="80" align="center">
+          <template #default="{ row }">{{ row.step_done }}/{{ row.step_total }}</template>
+        </el-table-column>
+        <el-table-column label="还没做/没做完的步骤" min-width="260">
+          <template #default="{ row }">
+            <el-tag v-for="st in row.outstanding" :key="st.code" size="small" :type="st.state === 'running' ? 'warning' : 'info'" effect="plain" style="margin-right: 4px">
+              {{ st.label }}
+            </el-tag>
+            <span v-if="!row.outstanding.length" class="muted">五步都做完了</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="产物" width="70" align="right" prop="artifact_count" />
+        <el-table-column label="待核事实" width="90" align="right" prop="facts_pending" />
+        <el-table-column label="更新时间" width="150">
+          <template #default="{ row }"><span class="muted">{{ row.updated_at || '—' }}</span></template>
+        </el-table-column>
+      </el-table>
+    </div>
+
+    <div class="card" v-show="tab === 'docs'">
+
       <div class="filter-bar">
         <el-input v-model="query.q" placeholder="文档编号" clearable style="width: 220px" @keyup.enter="search" />
         <el-select v-model="query.state" placeholder="文档状态" clearable style="width: 130px" @change="search">

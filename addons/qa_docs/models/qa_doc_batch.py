@@ -49,6 +49,7 @@ class QaDocBatch(models.Model):
     lot_no = fields.Char(related="batch_id.lot_no", string="批号", store=True, index=True)
     prod_date = fields.Date(related="batch_id.production_date", string="生产日期", store=True)
     # 第②步「产品标识」四项：商品名走产品/编号，香型、粒径、单粒重是这一批的参数
+    trade_name = fields.Char(string="商品名或俗名", help="默认用产品编号；要手改就填这里，PCT 表 0 / MSDS 第 1 部分取它")
     flavor_name = fields.Char(string="香型", help="填「Cherry香」这种写法，PCT/TDS 抬头取它")
     flavor_code = fields.Char(string="香精编号", index=True)
     particle_size = fields.Char(string="粒径", help="带单位，如 3.50mm")

@@ -68,12 +68,16 @@ const pickList = computed(() => {
 const paramDialog = reactive({
   visible: false,
   saving: false,
-  form: { flavor_name: '', flavor_code: '', particle_size: '', unit_weight: '', lot_no: '', production_date: '' },
+  form: {
+    trade_name: '', flavor_name: '', flavor_code: '', particle_size: '',
+    unit_weight: '', lot_no: '', production_date: '',
+  },
 })
 
 function openParams() {
   const w = current.value || {}
   Object.assign(paramDialog.form, {
+    trade_name: w.trade_name || '',
     flavor_name: w.flavor_name || '',
     flavor_code: w.flavor_code || '',
     particle_size: w.particle_size || '',
@@ -126,6 +130,7 @@ const draftForm = reactive({
 function fillDraftForm() {
   const w = current.value || {}
   Object.assign(paramDialog.form, {
+    trade_name: w.trade_name || '',
     flavor_name: w.flavor_name || '',
     flavor_code: w.flavor_code || '',
     particle_size: w.particle_size || '',
@@ -982,6 +987,10 @@ onMounted(() => {
                 </div>
                 <div class="draft-head" v-else>先把成分表拖进来，产品与香精编号从表里认</div>
                 <div class="param-grid">
+                  <label class="param-field">
+                    <span class="muted">商品名或俗名（可改）</span>
+                    <el-input v-model="paramDialog.form.trade_name" size="small" placeholder="默认用产品编号，如 HU-72165-2" />
+                  </label>
                   <label class="param-field">
                     <span class="muted">香型</span>
                     <el-input v-model="paramDialog.form.flavor_name" size="small" placeholder="如 Apricot 香" />

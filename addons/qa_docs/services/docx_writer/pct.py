@@ -170,9 +170,9 @@ def write_ident(doc, ident: dict) -> list:
         value = str((ident or {}).get(key) or "").strip()
         if not value:
             continue
-        if key == "product":
-            value = naming.code_of(value) or value
-        elif key == "weight":
+        # 「商品名或俗名」照调用方给的原文写：默认是编号（已 code_of 过），
+        # 作业单上手改了 trade_name 就印用户写的那串
+        if key == "weight":
             value = weight_with_unit(value)
         if not cells.set_label(doc, label, value):
             missing.append(label)

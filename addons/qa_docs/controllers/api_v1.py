@@ -823,6 +823,7 @@ class QaDocsApi(http.Controller):
             "product": m2o(work.product_id),
             "lot_no": s(work.lot_no),
             "prod_date": d(work.prod_date),
+            "trade_name": s(work.trade_name),
             "flavor_name": s(work.flavor_name),
             "flavor_code": s(work.flavor_code),
             "particle_size": s(work.particle_size),
@@ -942,7 +943,7 @@ class QaDocsApi(http.Controller):
             raise UserError("批次作业单不存在或无权访问。")
         data = body()
         wvals = {}
-        for key in ("flavor_name", "flavor_code", "particle_size", "unit_weight"):
+        for key in ("trade_name", "flavor_name", "flavor_code", "particle_size", "unit_weight"):
             if key in data:
                 wvals[key] = (data.get(key) or "").strip() or None
         if wvals:
@@ -2049,7 +2050,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.47.0",
+            "module_version": "20.0.1.48.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

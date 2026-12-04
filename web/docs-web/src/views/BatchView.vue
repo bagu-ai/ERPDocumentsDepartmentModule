@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHeader from '../components/PageHeader.vue'
 import BaseMaterialDialog from '../components/BaseMaterialDialog.vue'
 import FileDropZone from '../components/FileDropZone.vue'
@@ -435,6 +435,26 @@ async function savePct(rec) {
     ElMessage.success('已下载 ' + got.file_name)
   } catch (e) {
     ElMessage.error(e.message || '下载失败')
+  }
+}
+
+async function voidWork() {
+  if (!current.value) return
+  try {
+    await ElMessageBox.confirm(
+      '作废这张单？状态会变成「已作废」，批次会让出来（同批次可以重新开单），这一步不可撤销。',
+      '作废作业单',
+      { type: 'warning', confirmButtonText: '作废', cancelButtonText: '取消' }
+    )
+  } catch (e) {
+    return
+  }
+  try {
+    current.value = await api.voidWork(current.value.id)
+    ElMessage.success('已作废，批次已释放')
+    await loadList(current.value.id)
+  } catch (e) {
+    ElMessage.error(e.message || '作废失败')
   }
 }
 
@@ -944,6 +964,7 @@ onMounted(() => {
                 <div class="muted">五步 {{ current.step_done_count }}/{{ current.step_total }} · 交付物 {{ current.artifact_count }}</div>
                 <div class="sheet-actions" v-if="!isFlow">
                   <el-button size="small" type="primary" @click="router.push({ name: 'batch-flow', params: { id: current.id } })">进入流程</el-button>
+                  <el-button v-if="current.state !== 'void'" size="small" type="danger" plain @click="voidWork">作废</el-button>
                 </div>
               </div>
             </div>

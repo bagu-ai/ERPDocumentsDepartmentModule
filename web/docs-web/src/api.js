@@ -205,6 +205,8 @@ export const api = {
   },
   // 开一张空白作业单（产品/批次等第①步导入成分表时自动认）
   blankBatch: (body) => request('/batches/blank', { method: 'POST', body: body || {} }),
+  // 作废作业单（释放批次，同批次可重开）
+  voidWork: (id) => request(`/batches/${id}/void`, { method: 'POST', body: {} }),
   // 直接用第④步已出的 CoA 生成 TDS（不用再拖一遍）
   tdsFromCoa: (id) => request(`/batches/${id}/tds/from-coa`, { method: 'POST', body: {} }),
   // 手填/改作业单参数（香型、香精编号、粒径、单粒重、批号、生产日期）

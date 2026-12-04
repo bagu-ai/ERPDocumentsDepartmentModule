@@ -121,6 +121,22 @@ class QaDocBatch(models.Model):
             work._sync_state()
         return works
 
+    # ---- 作废 ------------------------------------------------------------ #
+    def void_now(self):
+        """作废这张单：状态置「已作废」，并把批次让出来（同批次要能重新开单）。"""
+        self.ensure_one()
+        if self.state == "void":
+            return {"state": self.state}
+        batch = self.batch_id
+        self.write({
+            "state": "void",
+            "note": ((self.note or "") + "\n[作废] 原批次：%s / %s" % (
+                batch.name if batch else "-", batch.lot_no if batch else "-")).strip(),
+            "batch_id": False,
+        })
+        self.step_ids.write({"state": "todo", "updated_at": fields.Datetime.now()})
+        return {"state": self.state}
+
     # ---- 定论 ------------------------------------------------------------ #
     def conclude(self):
         """定论：五步全部完成（或跳过）之后才允许收口。

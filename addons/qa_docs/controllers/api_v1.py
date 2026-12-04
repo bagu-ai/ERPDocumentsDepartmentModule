@@ -935,6 +935,16 @@ class QaDocsApi(http.Controller):
         result = work.conclude()
         return {"result": result, "work": self._ser_work(work, with_steps=True)}
 
+    @http.route(API + "/batches/<int:work_id>/void", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def batch_void(self, work_id, **kw):
+        """作废作业单：状态置已作废，并释放生产批次（同批次可以重新开单）。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        work.void_now()
+        return self._ser_work(work, with_steps=True)
+
     @http.route(API + "/batches/<int:work_id>/params", type="http", auth="user", methods=["POST"], csrf=False)
     @api
     def batch_params(self, work_id, **kw):
@@ -2064,7 +2074,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.50.0",
+            "module_version": "20.0.1.51.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

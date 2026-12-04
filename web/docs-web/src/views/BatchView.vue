@@ -987,12 +987,34 @@ onMounted(() => {
                     <el-date-picker v-model="paramDialog.form.production_date" type="date" value-format="YYYY-MM-DD" size="small" placeholder="选日期" style="width: 100%" />
                   </label>
                   <label class="param-field">
-                    <span class="muted">粒径</span>
-                    <el-input v-model="paramDialog.form.particle_size" size="small" placeholder="如 3.50mm" />
+                    <span class="muted">粒径（可选可手填）</span>
+                    <el-select
+                      v-model="paramDialog.form.particle_size"
+                      size="small"
+                      filterable
+                      allow-create
+                      default-first-option
+                      clearable
+                      placeholder="3.50mm / 3.00mm，或手填"
+                    >
+                      <el-option label="3.50mm" value="3.50mm" />
+                      <el-option label="3.00mm" value="3.00mm" />
+                    </el-select>
                   </label>
                   <label class="param-field">
-                    <span class="muted">单粒重</span>
-                    <el-input v-model="paramDialog.form.unit_weight" size="small" placeholder="如 21.00±1.50mg" />
+                    <span class="muted">单粒重（可选可手填）</span>
+                    <el-select
+                      v-model="paramDialog.form.unit_weight"
+                      size="small"
+                      filterable
+                      allow-create
+                      default-first-option
+                      clearable
+                      placeholder="21.00±1.50mg / 13.50±1.50mg，或手填"
+                    >
+                      <el-option label="21.00±1.50mg" value="21.00±1.50mg" />
+                      <el-option label="13.50±1.50mg" value="13.50±1.50mg" />
+                    </el-select>
                   </label>
                   <div class="param-save">
                     <el-button size="small" type="primary" :loading="paramDialog.saving" @click="saveParams">保存参数</el-button>

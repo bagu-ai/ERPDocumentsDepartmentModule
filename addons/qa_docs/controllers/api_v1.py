@@ -1209,7 +1209,10 @@ class QaDocsApi(http.Controller):
         try:
             with open(path, "wb") as fh:
                 fh.write(raw)
-            result = work.import_base_file(path, market=market, apply=True)
+            try:
+                result = work.import_base_file(path, market=market, apply=True)
+            except ValueError as exc:
+                return err("识别失败：%s" % exc)
         finally:
             try:
                 os.remove(path)
@@ -2748,7 +2751,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.103.0",
+            "module_version": "20.0.1.104.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

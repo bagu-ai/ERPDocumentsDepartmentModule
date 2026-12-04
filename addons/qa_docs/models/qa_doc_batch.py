@@ -398,6 +398,34 @@ class QaDocBatch(models.Model):
             "target": "current",
         }
 
+    def _base_ocr_python(self, base_ocr):
+        """外部 OCR 解释器：系统参数 qa_docs.ocr_python；没配就找一个装了 rapidocr 的。"""
+        ICP = self.env["ir.config_parameter"].sudo()
+        try:
+            param = (ICP.get_str("qa_docs.ocr_python") or "").strip()
+        except Exception:                                        # noqa: BLE001
+            param = ""
+        if param:
+            return param
+        import sys as _sys
+
+        candidates = [_sys.executable]
+        for root in (r"D:\python", os.path.expanduser("~")):
+            if not os.path.isdir(root):
+                continue
+            for name in sorted(os.listdir(root), reverse=True):
+                exe = os.path.join(root, name, "python.exe")
+                if os.path.exists(exe):
+                    candidates.append(exe)
+        found = base_ocr.pick_interpreter(candidates)
+        if found:
+            try:
+                ICP.set_str("qa_docs.ocr_python", found)
+            except Exception:                                    # noqa: BLE001
+                pass
+            return found
+        return _sys.executable
+
     def import_base_file(self, path, market="customer", apply=True):
         """识图/表 → 色素成分行：图片走 OCR，xlsx 走表格解析；整版替换这一市场的基础料。"""
         self.ensure_one()
@@ -407,7 +435,7 @@ class QaDocBatch(models.Model):
         if name.endswith((".xlsx", ".xlsm", ".xls")):
             rows, note = base_ocr.parse_base_sheet(path)
         else:
-            interpreter = self._ocr_python() if hasattr(self, "_ocr_python") else None
+            interpreter = self._base_ocr_python(base_ocr)
             data = base_ocr.read_base_any(path, interpreter)
             rows = [r for r in (data.get("rows") or []) if (r.get("sec") or "") in ("", "客户", "海关", None)]
             if not rows:

@@ -5,7 +5,6 @@ import { ElMessage } from 'element-plus'
 import PageHeader from '../components/PageHeader.vue'
 import { api } from '../api'
 import { session } from '../session'
-import { reasonList } from '../utils/format'
 
 const router = useRouter()
 const loading = ref(false)
@@ -24,11 +23,8 @@ async function load() {
 
 onMounted(load)
 
-function openDoc(id) {
-  if (id) router.push(`/documents/${id}`)
-}
 function stateTag(state) {
-  return state === 'issued' ? 'success' : state === 'void' ? 'info' : 'warning'
+  return state === 'done' ? 'success' : state === 'running' ? 'warning' : 'info'
 }
 </script>
 

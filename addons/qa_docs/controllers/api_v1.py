@@ -503,8 +503,8 @@ class QaDocsApi(http.Controller):
                 ],
                 "artifact_count": work.artifact_count,
                 "facts_pending": request.env["qa.doc.fact"].search_count([
-                    ("entity_key", "=", s(work.lot_no)), ("state", "=", "pending"),
-                ]) if work.lot_no else 0,
+                    ("entity_key", "=", s(work.name)), ("state", "=", "pending"),
+                ]) if work.name else 0,
                 "updated_at": work.write_date and fields.Datetime.to_string(work.write_date) or "",
             })
         return {"total": total, "items": items}
@@ -2499,7 +2499,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.75.0",
+            "module_version": "20.0.1.80.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

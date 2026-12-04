@@ -39,6 +39,8 @@ class QaDocBatch(models.Model):
     _order = "id desc"
 
     name = fields.Char(compute="_compute_name", store=True, index=True)
+    # 绑批次时把名字存一份：作废释放批次以后，列表里还能看到原来那张单叫什么
+    title = fields.Char(copy=False, help="单据名快照（作废后保留原“批次 / 批号”）")
     # 空着 = 刚建好、还没认领批次的草稿单：第①步把成分表拖进来时自动建/挂批次
     batch_id = fields.Many2one(
         "qa.batch", string="生产批次", ondelete="cascade", index=True
@@ -89,14 +91,33 @@ class QaDocBatch(models.Model):
 
     _uniq = models.Constraint("unique (batch_id)", "同一生产批次只开一张作业单")
 
-    @api.depends("batch_id.name", "lot_no")
+    @api.depends("batch_id.name", "lot_no", "title")
     def _compute_name(self):
         for rec in self:
-            if not rec.batch_id:
+            if rec.title:
+                rec.name = rec.title
+            elif not rec.batch_id:
                 rec.name = "未命名作业单 #%s" % (rec.id or "")
             else:
                 # 录入员没有 qa.batch 的读权：读批次名走 sudo（只是给作业单起名）
                 rec.name = "%s / %s" % (rec.batch_id.sudo().name or "?", rec.lot_no or "-")
+
+    def _batch_title(self):
+        self.ensure_one()
+        if not self.batch_id:
+            return False
+        return "%s / %s" % (self.batch_id.sudo().name or "?", self.lot_no or "-")
+
+    def write(self, vals):
+        res = super().write(vals)
+        # 第一次挂上批次（或换了批次）时把名字快照下来，作废后还能认得出是哪张单
+        if "batch_id" in vals:
+            for rec in self:
+                if rec.batch_id:
+                    title = rec._batch_title()
+                    if title:
+                        rec.title = title
+        return res
 
     @api.depends("step_ids.state", "artifact_ids")
     def _compute_progress(self):
@@ -119,6 +140,11 @@ class QaDocBatch(models.Model):
         for work in works:
             # 新产品有默认基础料（色素）就带出来，省得每批重填、也免得忘填照模板印错配比
             self.env["qa.doc.base.default"].snapshot_to_work(work)
+            # 绑着批次的单，把「批次 / 批号」快照下来，作废释放批次后还能认出是哪张单
+            if work.batch_id and not work.title:
+                title = work._batch_title()
+                if title:
+                    work.title = title
             work._sync_state()
         return works
 
@@ -130,7 +156,9 @@ class QaDocBatch(models.Model):
         if not text:
             return None
         Fact = self.env["qa.doc.fact"].sudo()
-        entity_key = (self.lot_no or "").strip() or (self.name or "").strip() or str(self.id)
+        # 用作业单编号做实体键：同一个批号可能开过两张单（如 B/2026/0002 与 B/2026/0007
+        # 都是 261126-001），按批号当键会把两张单的事实混在一起
+        entity_key = (self.name or "").strip() or (self.lot_no or "").strip() or str(self.id)
         old = Fact.search([
             ("entity_type", "=", "batch"), ("entity_key", "=", entity_key),
             ("field_code", "=", field_code), ("variant", "=", variant),

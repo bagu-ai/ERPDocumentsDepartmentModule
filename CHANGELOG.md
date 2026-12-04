@@ -19,6 +19,32 @@
 
 ## 1. 版本历史
 
+### [20.0.1.80.0] — 2026-12-04 — 修 title 快照：create 定义被后面的 create 覆盖
+
+- qa_doc_batch 里有两个 create（我们新加的在前、原来的建步骤在后），后定义覆盖前定义 → 快照代码根本没跑
+- 删掉重复 create，把快照放进真正那个 create（建步骤 + 铺基础料之后）
+
+### [20.0.1.79.0] — 2026-12-04 — title 快照改成不依赖计算字段时序
+
+- 1.78 在 create/write 里读 rec.name 时计算字段可能还没算出来（False）→ title 存不上
+- 改成用 _batch_title() 自行拼「批次名 / 批号」，create 与 write(batch_id) 两条路都稳
+
+### [20.0.1.78.0] — 2026-12-04 — 修 title 快照在 create 路径没生效
+
+- 1.77 只在 write(batch_id) 里存 title；新建时直接带 batch_id 的路径（create）不会走 write → 作废仍丢名字
+- 补 create 覆写：建单时若已挂批次，补存 title
+
+### [20.0.1.77.0] — 2026-12-04 — 作废后保留单据名
+
+- 新增 title：绑批次时把「批次 / 批号」快照下来，作废释放批次后 name 仍显示原名字（不再变“未命名作业单 #N”）
+- 附带：D:\odoo20\pg服务安装.cmd —— 把 PostgreSQL 注册成 Windows 服务（需管理员运行，防再次被控制台进程连带杀掉）
+
+### [20.0.1.76.0] — 2026-12-04 — 修事实实体键冲突（同批号两张单互相覆盖）
+
+- 缺陷：_write_fact 用批号做 entity_key，B/2026/0002 与 B/2026/0007 都是 261126-001 → 两张单的事实混一起、互相作废
+- 改为用作业单编号做键；/work-todos 的待核事实计数同步改
+- 生产库已回填：batch_id=1 → 27 条、batch_id=7 → 32 条迁移到各自作业单名下
+
 ### [20.0.1.75.0] — 2026-12-04 — LibreOffice 转 PDF 打通（补 UCRT + 固定 profile）
 
 - 本机 System32 缺 api-ms-win-crt-*（UCRT），soffice 启动报 0xC0000135：把一套 UCRT 放在 D:\odoo20\lo_ucrt，调用时塞 PATH

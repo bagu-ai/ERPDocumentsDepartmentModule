@@ -689,14 +689,23 @@ class QaDocBatch(models.Model):
                 )
         if not picked:
             same_product = [b for b in book["blocks"] if product_match(b["product"])]
-            if same_product:
+            # 产品认出来了就先收下：成分表的「香精编号」以表里那格为准（后面会写回作业单），
+            # 不收的话用户会遇到"产品明明对、就是卡编号"的死胡同
+            codes = sorted({b["code"] for b in same_product if b.get("code")})
+            if same_product and len(codes) <= 1:
+                picked = same_product
+                notes.append(
+                    "按产品认出 %d 块配方；香精编号取成分表里的「%s」（作业单上原来的「%s」会被覆盖）"
+                    % (len(same_product), codes[0] if codes else "（空）", flavor_code or "（空）")
+                )
+            elif same_product:
                 raise UserError(
-                    "成分表里这个产品（%s）有 %d 块配方，但没有一块的香精编号对得上「%s」：\n\n%s\n\n"
-                    "改一下作业单上的香精编号（或把成分表里那一格改对）再导入。"
+                    "成分表里这个产品（%s）有 %d 块配方，香精编号有 %d 种，没法判断用哪块：\n\n%s\n\n"
+                    "请把作业单上的香精编号改成其中一种再导入。"
                     % (
                         product_code or "（空）",
                         len(same_product),
-                        flavor_code or "（空）",
+                        len(codes),
                         "\n".join(
                             "· %s → %s（%d 行）"
                             % (b["product_raw"] or "（无编号）", b["flavor_raw"], b["count"])

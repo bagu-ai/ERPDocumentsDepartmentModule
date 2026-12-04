@@ -250,6 +250,8 @@ class QaDocMsds(models.Model):
                     rec = self.create(vals)
                 rec._store_attachment(data, stem)
                 rec._store_artifact(sha)
+                work._fact_doc_status("F67_DOC" if lang_key == "en" else "F66_DOC", file_name,
+                                      variant=scope)
                 results.append(rec)
         work._apply_msds_conclusion()
         return results

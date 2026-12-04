@@ -122,6 +122,44 @@ class QaDocBatch(models.Model):
             work._sync_state()
         return works
 
+    # ---- 事实（追溯用） -------------------------------------------------- #
+    def _write_fact(self, field_code, value, unit="", raw="", variant="none"):
+        """把一个印在文件上的值落成一条事实（旧值作废、版本 +1），台账里可追。"""
+        self.ensure_one()
+        text = "" if value is None else str(value).strip()
+        if not text:
+            return None
+        Fact = self.env["qa.doc.fact"].sudo()
+        entity_key = (self.lot_no or "").strip() or (self.name or "").strip() or str(self.id)
+        old = Fact.search([
+            ("entity_type", "=", "batch"), ("entity_key", "=", entity_key),
+            ("field_code", "=", field_code), ("variant", "=", variant),
+            ("state", "!=", "void"),
+        ])
+        revision = max(old.mapped("revision") or [0]) + 1
+        if old:
+            old.write({"state": "void"})
+        return Fact.create({
+            "entity_type": "batch", "entity_key": entity_key,
+            "product_id": self.product_id.id or False,
+            "batch_id": self.batch_id.id if self.batch_id else False,
+            "field_code": field_code, "value_text": text, "raw_text": raw or "",
+            "unit": unit, "variant": variant, "state": "confirmed",
+            "confirmed_by": self.env.uid, "confirmed_at": fields.Datetime.now(),
+            "revision": revision,
+        })
+
+    def _write_facts(self, pairs):
+        for code, value, unit, raw, variant in pairs:
+            try:
+                self._write_fact(code, value, unit=unit, raw=raw, variant=variant)
+            except Exception:  # noqa: BLE001
+                # 事实只是追溯，不许因为它把出文件的流程搞挂
+                continue
+
+    def _fact_doc_status(self, field_code, file_name, variant="none"):
+        self._write_fact(field_code, "已生成 " + (file_name or ""), variant=variant)
+
     # ---- 作废 ------------------------------------------------------------ #
     def void_now(self):
         """作废这张单：状态置「已作废」，并把批次让出来（同批次要能重新开单）。"""

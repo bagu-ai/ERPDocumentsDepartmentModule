@@ -2262,7 +2262,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.64.0",
+            "module_version": "20.0.1.66.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

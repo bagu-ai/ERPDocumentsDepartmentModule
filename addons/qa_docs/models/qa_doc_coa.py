@@ -189,6 +189,24 @@ class QaDocCoa(models.Model):
         # 批号/生产日期/粒径/单粒重：两张记录表认出来的直接回填，作业单上不用人再填
         work._fill_from_coa(vals)
         work._apply_coa_conclusion()
+        # 追溯：记录表认出来的关键值落成事实（旧值作废、版本 +1）
+        work._write_facts([
+            ("F10", vals.get("lot"), "", vals.get("lot") or "", "none"),
+            ("F11", vals.get("mfg"), "", vals.get("mfg") or "", "none"),
+            ("F12", vals.get("issue"), "", vals.get("issue") or "", "none"),
+            ("F20", vals.get("appearance_result"), "", vals.get("appearance") or "", "none"),
+            ("F21", vals.get("odor_result"), "", vals.get("odor") or "", "none"),
+            ("F22", vals.get("diameter_avg"), "mm", vals.get("diameter_spec") or "", "none"),
+            ("F23", vals.get("diameter_spec"), "mm", "", "none"),
+            ("F24", vals.get("diameter_rate"), "%", "", "none"),
+            ("F25", vals.get("click_avg"), "N", vals.get("click_spec") or "", "none"),
+            ("F26", vals.get("click_spec"), "N", "", "none"),
+            ("F27", vals.get("click_rate"), "%", "", "none"),
+            ("F28", vals.get("weight_result"), "mg", vals.get("weight_spec") or "", "none"),
+            ("F90", vals.get("lister"), "", "", "none"),
+            ("F91", vals.get("audit"), "", "", "none"),
+        ])
+        work._fact_doc_status("F63_DOC", file_name)
         return {
             "coa": self._as_result(rec, vals, missing, lab_sheet, ident_sheet, trace, file_name),
             "work": work,

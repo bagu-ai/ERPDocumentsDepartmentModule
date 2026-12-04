@@ -251,6 +251,18 @@ class QaDocPct(models.Model):
         rec._store_attachment(data, file_name)
         rec._store_artifact(sha)
         work._apply_pct_conclusion()
+        # 追溯：把这批的关键值落成事实（旧值作废、版本 +1），台账可查
+        work._write_facts([
+            ("F01", ident.get("product"), "", ident.get("product"), "none"),
+            ("F04", work.flavor_code, "", "", "none"),
+            ("F05", work.flavor_name, "", "", "none"),
+            ("F06", work.particle_size, "mm", "", "none"),
+            ("F07", work.unit_weight, "mg", "", "none"),
+            ("F10", work.lot_no, "", "", "none"),
+            ("F11", work.prod_date, "", "", "none"),
+        ])
+        work._fact_doc_status("F61_DOC" if market == "customer" else "F62_DOC", file_name,
+                              variant=market)
         return rec
 
     def _store_attachment(self, data, file_name):

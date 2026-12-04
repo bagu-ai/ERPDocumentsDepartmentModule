@@ -199,6 +199,13 @@ class QaDocTds(models.Model):
                 rec = self.create(vals)
             rec._store_attachment(data, file_name)
             rec._store_artifact(sha)
+            work._write_facts([
+                ("F01", code, "", "", "none"),
+                ("F10", coa.lot, "", coa.lot or "", "none"),
+                ("F12", coa.issue, "", coa.issue or "", "none"),
+            ])
+            work._fact_doc_status("F64_DOC" if market == "customer" else "F65_DOC", file_name,
+                                  variant=market)
             result["variants"].append(
                 {"market": market, "market_label": MARKET_LABEL[market],
                  "file_name": file_name, "file_size": len(data), "sha256": sha,

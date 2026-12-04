@@ -19,6 +19,13 @@
 
 ## 1. 版本历史
 
+### [20.0.1.90.0] — 2026-12-05 — 拖拽上传改用 Odoo 自带附件控件（修白屏）
+
+- 1.88 自写 qa_drop_file JS 控件导致 /web 整页白屏（客户区没渲染），先回滚到 1.89（纯字段上传）
+- 改用 Odoo 原生 many2many_binary 控件（自带拖拽 + 选择文件），不写任何 JS
+- 新字段：import_attachment_ids / lab_attachment_ids / ident_attachment_ids；_pick_upload() 兼容附件与旧二进制字段
+- 表单两块改为：成分表附件 + 批量上传区；CoA 图一/图二附件各一个上传区
+
 ### [20.0.1.88.0] — 2026-12-05 — 成分表/记录表支持拖动上传
 
 - 新增字段控件 qa_drop_file：继承 Odoo 标准 binary 控件，加 HTML5 drag & drop（拖进来自动读文件并写字段）

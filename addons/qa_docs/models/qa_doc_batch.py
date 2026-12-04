@@ -89,6 +89,13 @@ class QaDocBatch(models.Model):
     import_date = fields.Date(string="导入时填的生产日期")
     lab_upload = fields.Binary(string="图一：胶囊检测记录表", attachment=True)
     ident_upload = fields.Binary(string="图二：标识管理记录表", attachment=True)
+    # 用 Odoo 自带的附件控件（many2many_binary）实现拖拽上传，不自己写 JS
+    import_attachment_ids = fields.Many2many("ir.attachment", "qa_doc_batch_import_att_rel",
+                                              "work_id", "attachment_id", string="成分表附件")
+    lab_attachment_ids = fields.Many2many("ir.attachment", "qa_doc_batch_lab_att_rel",
+                                          "work_id", "attachment_id", string="图一附件")
+    ident_attachment_ids = fields.Many2many("ir.attachment", "qa_doc_batch_ident_att_rel",
+                                            "work_id", "attachment_id", string="图二附件")
     screen_ids = fields.One2many("qa.doc.screen", "work_id", string="成分核对记录")
     pct_ids = fields.One2many("qa.doc.pct", "work_id", string="产品成分分析表")
     tds_ids = fields.One2many("qa.doc.tds", "work_id", string="技术数据表")
@@ -249,21 +256,23 @@ class QaDocBatch(models.Model):
         return True
 
     def action_import_inline(self):
-        """表单里选好成分表后点「导入」：直接读字段落库，不弹向导。"""
+        """导入成分表：优先用附件控件里拖进来的那个 xlsx，其次用二进制字段。"""
         self.ensure_one()
-        if not self.import_file:
-            raise UserError("先在「① 导入成分表」里选一份 xlsx。")
+        self.ensure_one()
+        data, name = self._pick_upload("import_attachment_ids", "import_file", "import_filename")
+        if not data:
+            raise UserError("先在「① 导入成分表」里拖入/选择一份 xlsx。")
         import os as _os
         import tempfile as _tmp
 
-        suffix = _os.path.splitext(self.import_filename or "")[1] or ".xlsx"
+        suffix = _os.path.splitext(name or "")[1] or ".xlsx"
         fd, path = _tmp.mkstemp(suffix=suffix)
         _os.close(fd)
         try:
             with open(path, "wb") as fh:
-                fh.write(_binary_content(self.import_file))
+                fh.write(data)
             self.import_formula_sheet(
-                path, apply=True, file_name=self.import_filename,
+                path, apply=True, file_name=name,
                 lot_no=self.import_lot or None,
                 production_date=str(self.import_date) if self.import_date else None,
             )
@@ -275,11 +284,25 @@ class QaDocBatch(models.Model):
                 pass
         return True
 
-    def action_coa_inline(self):
-        """表单里传两张记录表后点「出 CoA」：直接跑，不弹向导。"""
+    def _pick_upload(self, attachment_field, binary_field, name_field=None):
+        """取上传内容：附件控件优先，其次二进制字段；返回 (bytes, 文件名)。"""
         self.ensure_one()
-        if not (self.lab_upload and self.ident_upload):
-            raise UserError("两张记录表都要上传。")
+        attachment = self[attachment_field][:1] if attachment_field else None
+        if attachment:
+            return attachment.raw or b"", attachment.name or ""
+        value = self[binary_field] if binary_field else False
+        if not value:
+            return b"", ""
+        name = (self[name_field] if name_field else "") or ""
+        return _binary_content(value), name
+
+    def action_coa_inline(self):
+        """表单里传两张记录表后点「出 CoA」：附件控件优先，其次二进制字段。"""
+        self.ensure_one()
+        lab_data, lab_name = self._pick_upload("lab_attachment_ids", "lab_upload")
+        ident_data, ident_name = self._pick_upload("ident_attachment_ids", "ident_upload")
+        if not (lab_data and ident_data):
+            raise UserError("两张记录表都要上传（图一 + 图二）。")
         import os as _os
         import tempfile as _tmp
 
@@ -288,12 +311,13 @@ class QaDocBatch(models.Model):
         try:
             lab_path = _os.path.join(tmpdir, "lab.jpg")
             ident_path = _os.path.join(tmpdir, "ident.jpg")
-            for path, value in ((lab_path, self.lab_upload), (ident_path, self.ident_upload)):
+            for path, data in ((lab_path, lab_data), (ident_path, ident_data)):
                 with open(path, "wb") as fh:
-                    fh.write(_binary_content(value))
+                    fh.write(data)
                 paths.append(path)
             self.env["qa.doc.coa"].run_for_work(self, lab_path, ident_path,
-                                                lab_name="lab.jpg", ident_name="ident.jpg")
+                                                lab_name=lab_name or "lab.jpg",
+                                                ident_name=ident_name or "ident.jpg")
         finally:
             for path in paths:
                 try:

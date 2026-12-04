@@ -205,6 +205,8 @@ export const api = {
   },
   // 开一张空白作业单（产品/批次等第①步导入成分表时自动认）
   blankBatch: (body) => request('/batches/blank', { method: 'POST', body: body || {} }),
+  // 文档台账·批次产物（含作废单）
+  artifacts: (params) => request('/artifacts' + buildQuery(params)),
   // 作废作业单（释放批次，同批次可重开）
   voidWork: (id) => request(`/batches/${id}/void`, { method: 'POST', body: {} }),
   // 直接用第④步已出的 CoA 生成 TDS（不用再拖一遍）

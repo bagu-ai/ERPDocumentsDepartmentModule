@@ -872,6 +872,35 @@ class QaDocsApi(http.Controller):
             payload.pop("steps")
         return payload
 
+    @http.route(API + "/artifacts", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def artifacts(self, **kw):
+        """文档台账里的"批次产物"：所有生成的 docx/xlsx，作废单的也留着（标作废）。"""
+        Art = request.env["qa.doc.batch.artifact"]
+        args = request.httprequest.args
+        domain = []
+        state = (args.get("work_state") or "").strip()
+        if state:
+            domain.append(("work_id.state", "=", state))
+        q = (args.get("q") or "").strip()
+        if q:
+            domain += ["|", "|", ("file_name", "ilike", q),
+                       ("work_id.name", "ilike", q), ("work_id.lot_no", "ilike", q)]
+        page, limit, offset = paging(30)
+        total = Art.search_count(domain)
+        rows = Art.search(domain, order="id desc", limit=limit, offset=offset)
+        return {
+            "total": total, "page": page, "page_size": limit,
+            "items": [
+                dict(self._ser_artifact(a),
+                     work={"id": a.work_id.id, "name": s(a.work_id.name),
+                           "state": a.work_id.state,
+                           "state_label": selection(a.work_id, "state"),
+                           "lot_no": s(a.work_id.lot_no)})
+                for a in rows
+            ],
+        }
+
     @http.route(API + "/batches", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def batches(self, **kw):
@@ -881,6 +910,7 @@ class QaDocsApi(http.Controller):
         state = (args.get("state") or "").strip()
         if state:
             domain.append(("state", "=", state))
+        # 作废单也留在列表里（数据库里保留，方便查看）；要只看作废就传 state=void
         q = (args.get("q") or "").strip()
         if q:
             domain += [
@@ -2078,7 +2108,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.60.0",
+            "module_version": "20.0.1.61.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

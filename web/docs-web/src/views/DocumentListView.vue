@@ -12,6 +12,29 @@ const meta = ref({ doc_type: [], variant: [] })
 const rows = ref([])
 const total = ref(0)
 const query = reactive({ q: '', doc_type: '', variant: '', state: '', page: 1, page_size: 20 })
+const tab = ref('docs') // docs=登记文档  artifacts=批次产物（含作废单）
+const artRows = ref([])
+const artTotal = ref(0)
+const artQuery = reactive({ q: '', work_state: '', page: 1, page_size: 30 })
+
+async function loadArtifacts() {
+  loading.value = true
+  try {
+    const data = await api.artifacts(artQuery)
+    artRows.value = data.items || []
+    artTotal.value = data.total || 0
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+function switchTab(name) {
+  tab.value = name
+  if (name === 'artifacts') loadArtifacts()
+  else load()
+}
 
 async function loadMeta() {
   try {
@@ -64,7 +87,12 @@ onMounted(async () => {
       <el-button v-if="canIssue()" type="primary" plain :icon="'Plus'" disabled title="建单入口二期开放">新建文档</el-button>
     </PageHeader>
 
-    <div class="card">
+    <el-radio-group :model-value="tab" size="small" style="margin-bottom: 10px" @change="switchTab">
+      <el-radio-button value="docs">登记文档 {{ total }}</el-radio-button>
+      <el-radio-button value="artifacts">批次产物（含作废单）</el-radio-button>
+    </el-radio-group>
+
+    <div class="card" v-show="tab === 'docs'">
       <div class="filter-bar">
         <el-input v-model="query.q" placeholder="编号 / 业务键 / 签发人" clearable style="width: 220px" @keyup.enter="search" />
         <el-select v-model="query.doc_type" placeholder="单据类型" clearable style="width: 150px" @change="search">
@@ -132,6 +160,53 @@ onMounted(async () => {
           background
           @current-change="load"
           @size-change="search"
+        />
+      </div>
+    </div>
+
+    <div class="card" v-if="tab === 'artifacts'">
+      <div class="filter-bar">
+        <el-input v-model="artQuery.q" placeholder="文件名 / 作业单 / 批号" clearable style="width: 240px" @keyup.enter="loadArtifacts" @clear="loadArtifacts" />
+        <el-select v-model="artQuery.work_state" placeholder="作业单状态" clearable style="width: 150px" @change="loadArtifacts">
+          <el-option label="已作废" value="void" />
+          <el-option label="已完成" value="done" />
+          <el-option label="进行中" value="running" />
+          <el-option label="草稿" value="draft" />
+        </el-select>
+        <el-button type="primary" :icon="'Search'" @click="loadArtifacts">查询</el-button>
+      </div>
+      <el-table :data="artRows" v-loading="loading" size="small" empty-text="还没有产物">
+        <el-table-column label="作业单" min-width="220">
+          <template #default="{ row }">
+            <span class="mono">{{ row.work ? row.work.name : '—' }}</span>
+            <el-tag v-if="row.work && row.work.state === 'void'" type="info" size="small" style="margin-left: 6px">已作废</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="步骤" width="90" prop="step_code" />
+        <el-table-column label="去向" width="80">
+          <template #default="{ row }">{{ row.market_label || '通用' }}</template>
+        </el-table-column>
+        <el-table-column label="文件" min-width="320">
+          <template #default="{ row }"><span class="mono">{{ row.file_name }}</span></template>
+        </el-table-column>
+        <el-table-column label="大小" width="90" align="right">
+          <template #default="{ row }">{{ (row.file_size / 1024).toFixed(1) }} KB</template>
+        </el-table-column>
+        <el-table-column label="生成时间" width="150">
+          <template #default="{ row }"><span class="muted">{{ row.generated_at || '—' }}</span></template>
+        </el-table-column>
+      </el-table>
+      <div class="table-foot">
+        <span>共 {{ artTotal }} 条</span>
+        <el-pagination
+          v-model:current-page="artQuery.page"
+          v-model:page-size="artQuery.page_size"
+          :page-sizes="[30, 60, 120]"
+          :total="artTotal"
+          layout="sizes, prev, pager, next, jumper"
+          background
+          @current-change="loadArtifacts"
+          @size-change="loadArtifacts"
         />
       </div>
     </div>

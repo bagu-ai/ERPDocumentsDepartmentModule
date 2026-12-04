@@ -889,6 +889,7 @@ onMounted(() => {
               <el-option label="进行中" value="running" />
               <el-option label="已完成" value="done" />
               <el-option label="草稿" value="draft" />
+              <el-option label="已作废" value="void" />
             </el-select>
           </div>
           <div

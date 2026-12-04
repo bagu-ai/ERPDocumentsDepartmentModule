@@ -267,7 +267,30 @@ class QaDocBatch(models.Model):
                     upd["unit_weight"] = prev.unit_weight
         if upd:
             self.write(upd)
+        self._apply_default_base()
         return upd
+
+    def _apply_default_base(self):
+        """产品有默认基础料（色素）就带出来：省得每批重填，也不至于忘填写错配比。"""
+        self.ensure_one()
+        if not self.product_id:
+            return
+        Base = self.env["qa.doc.base"]
+        Default = self.env["qa.doc.base.default"]
+        for market in ("customer", "customs"):
+            if Base.find_for(self, market).line_ids:
+                continue
+            tpl = Default.find_for(self.product_id, market)
+            if not tpl or not tpl.line_ids:
+                continue
+            Base.create({
+                "work_id": self.id, "market": market, "source": "default",
+                "note": "新建时从产品默认基础料带出",
+                "line_ids": [(0, 0, {
+                    "seq": l.seq, "name_cn": l.name_cn, "name_en": l.name_en,
+                    "cas_no": l.cas_no, "ratio": l.ratio,
+                }) for l in tpl.line_ids.sorted(lambda r: (r.seq, r.id))],
+            })
 
     def _bind_draft_batch(self, choice, lot_no=None, production_date=None):
         """真落库时才建批次并挂上（预览不会走到这里）。"""

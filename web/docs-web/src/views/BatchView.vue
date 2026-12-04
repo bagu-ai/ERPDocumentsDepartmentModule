@@ -952,10 +952,10 @@ onMounted(() => {
               <h2>① 成分表与核对</h2>
               <span class="muted">数据库里的配方成分 × 启用中的禁用清单，按 CAS 号 → 中文名 → 英文名 → 名称包含 → 高相似度 逐条比</span>
               <div class="spacer" />
-              <el-button size="small" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
-              <el-button size="small" @click="baseDialog = true">色素成分填写</el-button>
+              <el-button size="small" type="primary" :loading="importDialog.busy" @click="pickFormula">导入成分表</el-button>
+              <el-button size="small" type="primary" @click="baseDialog = true">色素成分填写</el-button>
               <el-button size="small" type="primary" :loading="pctRunning" @click="runPct([])">填 PCT</el-button>
-              <el-button size="small" :loading="screening" @click="runScreen(['customer', 'customs'])">成分核对</el-button>
+              <el-button size="small" type="primary" :loading="screening" @click="runScreen(['customer', 'customs'])">成分核对</el-button>
             </div>
             <div class="card-body">
               <div class="draft-box">

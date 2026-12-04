@@ -1,4 +1,5 @@
 import base64
+import os
 import re
 
 from odoo import api, fields, models

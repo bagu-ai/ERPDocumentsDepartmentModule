@@ -19,6 +19,11 @@
 
 ## 1. 版本历史
 
+### [20.0.1.121.0] — 2026-12-05 — 修「⑤ 出 TDS」Oops（模型漏 import os）
+
+- action_tds 里用 os.path.exists 检查 CoA 文件，但模型文件没 import os → NameError → Oops
+- 补 import os；⑤ 出 TDS 恢复
+
 ### [20.0.1.120.0] — 2026-12-05 — CoA 加下载：文档（docx）+ 两张原图
 
 - 新路由 /qa/docs/download/coa/<id>（docx 附件下载）与 /qa/docs/download/coa/<id>/image/<lab|ident>

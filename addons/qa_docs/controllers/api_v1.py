@@ -1839,6 +1839,43 @@ class QaDocsApi(http.Controller):
                 os.remove(path)
             except OSError:
                 pass
+        # 图上只认得出「中文名 + 百分比」；英文名和 CAS 用库里的成分资料补（对不上就留空，让人补）
+        got = self._enrich_base_rows(got)
+        return got
+
+    @staticmethod
+    def _enrich_base_rows(got):
+        """认出来的中文名 → 到成分库/配方里找英文名与 CAS 号补上。"""
+        rows = (got or {}).get("rows") or []
+        # 基础料（色素）的英文名/CAS 主要在已存的基础料行里（qa.doc.base.line /
+        # qa.doc.base.default.line）；再加成分库、配方行兜底
+        sources = (
+            request.env["qa.doc.base.line"],
+            request.env["qa.doc.base.default.line"],
+            request.env["qa.doc.additive"],
+            request.env["qa.doc.ingredient"],
+        )
+        miss = 0
+        for row in rows:
+            cn = (row.get("cn") or "").strip()
+            if not cn:
+                continue
+            if row.get("en") and row.get("cas"):
+                continue
+            rec = None
+            for model in sources:
+                rec = model.search([("name_cn", "=ilike", cn)], limit=1)
+                if rec:
+                    break
+            if rec:
+                row["en"] = row.get("en") or (rec.name_en or "")
+                row["cas"] = row.get("cas") or (rec.cas_no or "")
+            if not row.get("en") and not row.get("cas"):
+                miss += 1
+        if miss:
+            got["note"] = ((got.get("note") or "").strip()
+                           + ("；" if got.get("note") else "")
+                           + "有 %d 个名字库里没对上（英文名/CAS 空着，手填或换张更清楚的图）" % miss)
         return got
 
     @http.route(
@@ -1976,7 +2013,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.36.0",
+            "module_version": "20.0.1.37.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

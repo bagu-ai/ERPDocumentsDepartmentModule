@@ -250,6 +250,15 @@ class QaDocTds(models.Model):
                                  flavor=self.flavor or "", code=self.product_code or "")
         except ValueError as exc:
             raise UserError("这份 TDS 重新生成失败：%s" % exc) from exc
+        # 下载这条路也要印页眉编码：之前只在生成时加，导出的文件没有「Code：…」
+        work = self.work_id
+        header = naming.header_text(
+            "TDS", self.product_code or "",
+            naming.day8(work.prod_date) if work else "",
+            naming.batch_of(self.lot or (work.lot_no if work else "")),
+            SCOPES[self.market],
+        )
+        naming.stamp(doc, "TDS", header)
         buf = io.BytesIO()
         doc.save(buf)
         return self.file_name or ("TDS-%s.docx" % (self.product_code or "doc")), buf.getvalue()

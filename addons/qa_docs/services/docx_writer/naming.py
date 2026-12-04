@@ -188,7 +188,15 @@ def stamp(document, kind: str, text: str) -> bool:
     """把编码写进 docx 对象的页眉（原地改这份 Document，不存盘）。写不进去返回 False。"""
     try:
         header = document.sections[0].header
-        if kind == "TDS" and _tds_row(header, text):
+        if kind == "TDS":
+            # 正常是在页眉表下面加一行；表结构特殊（合并单元格）时退回"页眉末尾加一段"，
+            # 不能悄悄什么都没写——TDS 页眉缺编码是用户报过的问题
+            try:
+                if _tds_row(header, text):
+                    return True
+            except Exception:                           # noqa: BLE001
+                pass
+            _fill_par(header.add_paragraph(), text)
             return True
         _fill_par(_tail_par(header), text)
         return True

@@ -501,6 +501,14 @@ async function saveMsds(rec) {
   }
 }
 
+watch(
+  [coaLabFile, coaIdentFile],
+  ([lab, ident]) => {
+    // 两张都放齐就自动认（用户口径：拖完就该出结果，不用再点一下）
+    if (lab && ident && current.value && !coaRunning.value) runCoa()
+  }
+)
+
 function onCoaLab(file) {
   coaLabFile.value = file || null
 }
@@ -953,6 +961,11 @@ onMounted(() => {
                   <el-date-picker v-model="coaIssue" type="date" value-format="YYYY-MM-DD" placeholder="选日期" size="small" style="width: 150px" />
                   <div class="spacer" />
                   <el-button size="small" type="primary" :loading="coaRunning" @click="runCoa">填这份 CoA</el-button>
+                </div>
+                <div class="muted" style="font-size: 12px; margin-top: 6px">
+                  <span v-if="coaRunning">两张记录表放齐了，正在认（PP-OCR）并回填批号 / 生产日期 / 粒径 / 单粒重…</span>
+                  <span v-else-if="coaLabFile && coaIdentFile">两张都放好了，马上自动认</span>
+                  <span v-else>两张都拖进来就自动认；也可以点右边的「填这份 CoA」</span>
                 </div>
                 <div v-if="coaRunning" class="muted" style="margin-top: 8px">正在认两张记录表（PP-OCR）、填 CoA…</div>
               </div>

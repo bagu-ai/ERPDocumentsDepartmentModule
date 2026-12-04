@@ -826,6 +826,11 @@ class QaDocBatch(models.Model):
         if not groups:
             raise UserError("成分表里一块配方都没读出来，认不出这是哪个产品。")
         if len(groups) > 1:
+            # 全量候选留给调用方（网页上可搜索/点选），报错里只列前 8 条
+            self._formula_groups = [
+                {"product": prod or "", "code": code or "", "rows": n}
+                for (prod, code), n in groups.items()
+            ]
             lines = "\n".join("· %s → %s（%d 行）" % (prod or "（无编号）", code or "（无编号）", n)
                                for (prod, code), n in list(groups.items())[:8])
             raise UserError(

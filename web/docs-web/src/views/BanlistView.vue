@@ -12,6 +12,44 @@ const loading = ref(false)
 const loadingLines = ref(false)
 const onlyNamed = ref(false)
 const query = reactive({ q: '', page: 1, page_size: 50 })
+const imp = reactive({ visible: false, busy: false, name: '', list_code: '', version_label: '', effective_from: '', file: null })
+
+function pickImportFile(file) {
+  imp.file = file || null
+}
+
+async function submitImport() {
+  if (!imp.file) {
+    ElMessage.error('先选一份 xlsx')
+    return
+  }
+  if (!(imp.name && imp.list_code && imp.version_label)) {
+    ElMessage.error('清单名称 / 清单代码 / 版本 都要填')
+    return
+  }
+  imp.busy = true
+  try {
+    const fd = new FormData()
+    fd.append('file', imp.file)
+    fd.append('name', imp.name)
+    fd.append('list_code', imp.list_code)
+    fd.append('version_label', imp.version_label)
+    if (imp.effective_from) fd.append('effective_from', imp.effective_from)
+    const got = await api.importBanlist(fd)
+    ElMessage.success('已导入 ' + got.banlist.list_code + ' ' + got.banlist.version_label + '：' + got.banlist.lines + ' 行')
+    imp.visible = false
+    imp.name = ''
+    imp.list_code = ''
+    imp.version_label = ''
+    imp.effective_from = ''
+    imp.file = null
+    await loadLists()
+  } catch (e) {
+    ElMessage.error(e.message || '导入失败')
+  } finally {
+    imp.busy = false
+  }
+}
 
 async function loadLists() {
   loading.value = true
@@ -60,6 +98,7 @@ onMounted(loadLists)
   <div class="page">
     <PageHeader title="禁用清单" desc="法规禁用物质清单（CN / RU / RU92）只读展示，用于配方与成分的合规自查。">
       <el-button :icon="'Refresh'" @click="loadLists">刷新</el-button>
+      <el-button type="primary" plain :icon="'Plus'" @click="imp.visible = true">导入清单版本</el-button>
     </PageHeader>
 
     <div class="layout">
@@ -115,6 +154,31 @@ onMounted(loadLists)
       </div>
     </div>
   </div>
+
+    <el-dialog v-model="imp.visible" title="导入禁用清单版本（xlsx）" width="560px">
+      <el-form label-width="96px" label-position="right">
+        <el-form-item label="清单名称">
+          <el-input v-model="imp.name" placeholder="如 中国禁用成分（2026-12）" />
+        </el-form-item>
+        <el-form-item label="清单代码">
+          <el-input v-model="imp.list_code" placeholder="CN / RU / RU92 / EU" />
+        </el-form-item>
+        <el-form-item label="版本">
+          <el-input v-model="imp.version_label" placeholder="如 2026-12-01" />
+        </el-form-item>
+        <el-form-item label="生效日">
+          <el-date-picker v-model="imp.effective_from" type="date" value-format="YYYY-MM-DD" placeholder="选日期" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="文件">
+          <el-input type="file" accept=".xlsx,.xlsm" @change="(e) => pickImportFile(e.target.files && e.target.files[0])" />
+          <div class="muted" style="font-size: 12px">表头要有 CAS / 中文名称 / 英文名称（说明列可选）</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="imp.visible = false">取消</el-button>
+        <el-button type="primary" :loading="imp.busy" @click="submitImport">导入</el-button>
+      </template>
+    </el-dialog>
 </template>
 
 <style scoped>

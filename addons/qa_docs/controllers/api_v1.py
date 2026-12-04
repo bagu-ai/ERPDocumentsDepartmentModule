@@ -593,6 +593,100 @@ class QaDocsApi(http.Controller):
             ],
         }
 
+    @http.route(API + "/banlists/import", type="http", auth="user", methods=["POST"], csrf=False)
+    @api
+    def banlist_import(self, **kw):
+        """导入一份新的禁用清单版本（xlsx）：登记素材 + 建版本 + 逐行入库。
+
+        表头按关键词认：CAS / 中文 / 英文 / 说明（没有 CAS 就只按名称匹配）。
+        """
+        from openpyxl import load_workbook
+
+        form = request.httprequest.form
+        name = (form.get("name") or "").strip()
+        list_code = (form.get("list_code") or "").strip().upper()
+        version = (form.get("version_label") or "").strip()
+        eff = (form.get("effective_from") or "").strip() or False
+        if not (name and list_code and version):
+            raise UserError("清单名称、清单代码（如 CN / EU）、版本 都要填。")
+        path, file_name = self._save_upload(exts=(".xlsx", ".xlsm"))
+        try:
+            with open(path, "rb") as fh:
+                raw = fh.read()
+            sha = hashlib.sha256(raw).hexdigest()
+            wb = load_workbook(path, read_only=True, data_only=True)
+            ws = wb[wb.sheetnames[0]]
+            header_row, cols = None, {}
+            for idx, row in enumerate(ws.iter_rows(min_row=1, max_row=10, values_only=True), start=1):
+                heads = [str(c or "").strip().lower() for c in row]
+                if any("cas" in h for h in heads):
+                    header_row = idx
+                    for pos, head in enumerate(heads):
+                        if "cas" in head:
+                            cols["cas"] = pos
+                        elif "中文" in head:
+                            cols["cn"] = pos
+                        elif "英文" in head:
+                            cols["en"] = pos
+                        elif "说明" in head or "原因" in head or "备注" in head:
+                            cols["note"] = pos
+                    break
+            if not header_row:
+                raise UserError("这份表里找不到带「CAS」的表头行，认不出列。")
+            lines, seen = [], set()
+            for idx, row in enumerate(ws.iter_rows(min_row=header_row + 1, values_only=True), start=header_row + 1):
+                cas_raw = str(row[cols["cas"]] or "").strip() if "cas" in cols else ""
+                cn = str(row[cols["cn"]] or "").strip() if "cn" in cols else ""
+                en = str(row[cols["en"]] or "").strip() if "en" in cols else ""
+                note = str(row[cols["note"]] or "").strip() if "note" in cols else ""
+                cas = request.env["qa.doc.banlist"].normalize_cas(cas_raw) or ""
+                if not cas and not cn:
+                    continue
+                key = (cas, cn)
+                if key in seen:
+                    continue
+                seen.add(key)
+                lines.append({
+                    "seq": len(lines) + 1, "cas_no": cas or False, "cas_raw": cas_raw or False,
+                    "name_cn": cn or False, "name_en": en or False,
+                    "reason": note or False,
+                    "match_type": "both" if (cas and cn) else ("cas" if cas else "name"),
+                    "source_row": idx,
+                })
+            if not lines:
+                raise UserError("这份表里没读到有效条目（CAS 或中文名至少要有一列有内容）。")
+            Source = request.env["qa.doc.source"]
+            att = request.env["ir.attachment"].create({
+                "name": file_name, "raw": raw,
+                "mimetype": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            })
+            source = Source.create({
+                "name": "%s（%s）" % (name, version), "kind": "xlsx_banlist",
+                "attachment_id": att.id, "file_name": file_name,
+                "file_sha256": sha, "file_size": len(raw),
+                "version_label": version, "provider": "资料部",
+            })
+            Banlist = request.env["qa.doc.banlist"]
+            existing = Banlist.search([("list_code", "=", list_code), ("version_label", "=", version)], limit=1)
+            if existing:
+                raise UserError("「%s / %s」这个版本已经导过了，别再导一遍。" % (list_code, version))
+            rec = Banlist.create({
+                "name": name, "list_code": list_code, "version_label": version,
+                "effective_from": eff or False, "source_id": source.id,
+                "note": "由「导入清单版本」上传",
+            })
+            rec.env["qa.doc.banlist.line"].create([dict(line, banlist_id=rec.id) for line in lines])
+            return {"banlist": {
+                "id": rec.id, "name": rec.name, "list_code": rec.list_code,
+                "version_label": rec.version_label, "lines": len(lines),
+                "effective_from": str(rec.effective_from or ""),
+            }}
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
     @http.route(API + "/banlists/<int:banlist_id>/lines", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def banlist_lines(self, banlist_id, **kw):
@@ -2168,7 +2262,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.63.0",
+            "module_version": "20.0.1.64.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

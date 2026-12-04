@@ -62,6 +62,14 @@ async function explainNotJson(res) {
 
 async function parseResponse(res) {
   const type = res.headers.get('content-type') || ''
+  // 5xx 一律是后端自己出错（HTML 错误页），别伪装成"登录过期"
+  if (res.status >= 500) {
+    throw new ApiError(
+      '后端处理出错（HTTP ' + res.status + '）：这次操作没有成功，日志里有记录。请把刚才的操作告诉管理员。',
+      'server_error',
+      res.status
+    )
+  }
   if (!type.includes('application/json')) {
     await explainNotJson(res)
   }

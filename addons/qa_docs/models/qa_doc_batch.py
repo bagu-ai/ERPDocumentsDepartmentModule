@@ -262,6 +262,15 @@ class QaDocBatch(models.Model):
         )
         Batch = sudo.env["qa.batch"]
         batch = Batch.find_batch("capsule", product.id, lot_no, production_date)
+        if batch:
+            # 这个生产批次已经有作业单了：不能再挂第二张（qa_doc_batch 上 batch_id 唯一）
+            other_work = self.sudo().search([("batch_id", "=", batch.id)], limit=1)
+            if other_work:
+                raise UserError(
+                    "这一批已经开过单了：%s（批次 %s · 批号 %s）。\n\n"
+                    "同一生产批次只能有一张作业单；要重做请把那张作废，或核对是不是拿错了记录表。"
+                    % (other_work.name, batch.name, batch.lot_no or "-")
+                )
         if not batch:
             batch = Batch.create({
                 "batch_type": "capsule",

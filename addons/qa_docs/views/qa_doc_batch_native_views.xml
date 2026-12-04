@@ -29,6 +29,7 @@
                     <button name="action_upload_coa_page" type="object" string="① 拖两张记录表（带出批号/日期）" invisible="state not in ('draft', 'running')"/>
                     <button name="action_screen" type="object" string="① 成分核对" invisible="state not in ('draft', 'running')"/>
                     <button name="action_open_screens" type="object" string="查看核对明细" invisible="not screen_ids"/>
+                    <button name="action_open_artifacts" type="object" string="查看产物文件" invisible="not artifact_ids"/>
                     <button name="action_pct" type="object" string="② 出 PCT" invisible="state not in ('draft', 'running')"/>
                     <button name="action_msds" type="object" string="③ 出 MSDS" invisible="state not in ('draft', 'running')"/>
                     <button name="action_upload_coa_page" type="object" string="④ 拖拽出 CoA" invisible="state not in ('draft', 'running')"/>
@@ -103,6 +104,7 @@
                                     <field name="file_name"/>
                                     <field name="file_size"/>
                                     <field name="generated_at"/>
+                                    <button name="action_view" type="object" string="查看" icon="fa-eye"/>
                                     <button name="action_download" type="object" string="下载" icon="fa-download"/>
                                 </list>
                             </field>
@@ -260,6 +262,7 @@
                 <field name="file_name"/>
                 <field name="file_size"/>
                 <field name="generated_at"/>
+                <button name="action_view" type="object" string="查看" icon="fa-eye"/>
                 <button name="action_download" type="object" string="下载" icon="fa-download"/>
             </list>
         </field>

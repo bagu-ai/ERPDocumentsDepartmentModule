@@ -379,17 +379,36 @@ class QaDocBatch(models.Model):
             "target": "self",
         }
 
+    def action_open_artifacts(self, step_code=None):
+        """打开这张单的产物文件（可按步骤过滤），每行有「查看」「下载」。"""
+        self.ensure_one()
+        domain = [("work_id", "=", self.id)]
+        step_names = {"check": "核对表", "pct": "PCT", "msds": "MSDS", "coa": "CoA", "tds": "TDS"}
+        name = "产物文件 · %s" % (self.name or "")
+        if step_code:
+            domain.append(("step_code", "=", step_code))
+            name = "%s · %s" % (name, step_names.get(step_code, step_code))
+        return {
+            "type": "ir.actions.act_window",
+            "name": name,
+            "res_model": "qa.doc.batch.artifact",
+            "view_mode": "list",
+            "domain": domain,
+            "context": {"default_work_id": self.id},
+            "target": "current",
+        }
+
     def action_pct(self):
         self.ensure_one()
         Pct = self.env["qa.doc.pct"]
         for market in ("customer", "customs"):
             Pct.run_for_work(self, market)
-        return True
+        return self.action_open_artifacts("pct")
 
     def action_msds(self):
         self.ensure_one()
         self.env["qa.doc.msds"].run_for_work(self)
-        return True
+        return self.action_open_artifacts("msds")
 
     def action_coa_wizard(self):
         self.ensure_one()
@@ -407,7 +426,7 @@ class QaDocBatch(models.Model):
         if not coa or not coa.file_path or not os.path.exists(coa.file_path):
             raise UserError("先在第④步出 CoA（或上传一份），再出 TDS。")
         self.env["qa.doc.tds"].run_for_work(self, coa.file_path, coa.file_name)
-        return True
+        return self.action_open_artifacts("tds")
 
     def void_now(self):
         """作废这张单：状态置「已作废」，并把批次让出来（同批次要能重新开单）。"""
@@ -1221,5 +1240,14 @@ class QaDocBatchArtifact(models.Model):
         return {
             "type": "ir.actions.act_url",
             "url": "/qa/docs/download/artifact/%d" % self.id,
+            "target": "self",
+        }
+
+    def action_view(self):
+        """浏览器里直接看（转 PDF 内联）。"""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_url",
+            "url": "/qa/docs/view/artifact/%d" % self.id,
             "target": "self",
         }

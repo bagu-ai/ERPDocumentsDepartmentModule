@@ -17,6 +17,7 @@ import io
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 import uuid
@@ -1178,6 +1179,75 @@ class QaDocsApi(http.Controller):
         return {"file_name": os.path.splitext(art.file_name)[0] + ".pdf",
                 "size": len(pdf), "content_base64": base64.b64encode(pdf).decode("ascii"),
                 "cached": False}
+
+    @http.route("/qa/docs/view/artifact/<int:art_id>", type="http", auth="user", methods=["GET"])
+    def artifact_view(self, art_id, **kw):
+        """在浏览器里直接看产物：转成 PDF 内联返回（docx/xlsx 都走这条路）。"""
+        import shutil
+        import tempfile
+
+        user = request.env.user
+        if not (
+            user.has_group("qa_docs.group_docs_user")
+            or user.has_group("qa_docs.group_docs_manager")
+            or user.has_group("base.group_system")
+        ):
+            raise AccessError("这个查看地址只对资料组开放。")
+        art = request.env["qa.doc.batch.artifact"].browse(art_id).exists()
+        if not art:
+            raise UserError("这个产物不存在或已删除。")
+        if not self._soffice_path():
+            raise UserError("服务器没有 LibreOffice，无法预览；请先下载。")
+        data = self._artifact_bytes(art)
+        if data is None:
+            raise UserError("磁盘上的文件不在了，请在对应步骤重新生成。")
+        # 已经缓存过就直接给
+        sha = hashlib.sha256(data).hexdigest()
+        cache_dir = os.path.join(odoo_config["data_dir"], "qa_docs", "pdf_cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        cached = os.path.join(cache_dir, sha + ".pdf")
+        if os.path.exists(cached):
+            with open(cached, "rb") as fh:
+                payload = fh.read()
+        else:
+            import pathlib
+            import subprocess
+
+            suffix = os.path.splitext(art.file_name or "")[1] or ".docx"
+            tmpdir = tempfile.mkdtemp(prefix="qa_docs_view_")
+            try:
+                src = os.path.join(tmpdir, "src" + suffix)
+                with open(src, "wb") as fh:
+                    fh.write(data)
+                profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
+                os.makedirs(profile, exist_ok=True)
+                env2 = dict(os.environ)
+                ucrt = r"D:\odoo20\lo_ucrt"
+                if os.path.isdir(ucrt):
+                    env2["PATH"] = ucrt + os.pathsep + env2.get("PATH", "")
+                cmd = [self._soffice_path(), "--headless", "--norestore", "--nofirststartwizard",
+                       "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
+                       "--convert-to", "pdf", "--outdir", tmpdir, src]
+                proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env2)
+                out_pdf = os.path.join(tmpdir, "src.pdf")
+                if not os.path.exists(out_pdf):
+                    raise UserError("转 PDF 失败：%s" % (proc.stderr or b"")[:200].decode("utf-8", "ignore"))
+                with open(out_pdf, "rb") as fh:
+                    payload = fh.read()
+                with open(cached, "wb") as fh:
+                    fh.write(payload)
+            finally:
+                shutil.rmtree(tmpdir, ignore_errors=True)
+        # 头字段只能是 latin-1：中文文件名走 RFC 5987 的 filename*，另给一个 ASCII 兜底名
+        from urllib.parse import quote
+
+        base_name = os.path.splitext(art.file_name or "file")[0]
+        ascii_name = re.sub(r"[^A-Za-z0-9._-]+", "_", base_name) or "file"
+        cd = "inline; filename=\"%s.pdf\"; filename*=UTF-8''%s.pdf" % (ascii_name, quote(base_name))
+        return request.make_response(payload, headers=[
+            ("Content-Type", "application/pdf"),
+            ("Content-Disposition", cd),
+        ])
 
     @http.route("/qa/docs/download/artifact/<int:art_id>", type="http", auth="user", methods=["GET"])
     def artifact_raw(self, art_id, **kw):
@@ -2630,7 +2700,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.100.0",
+            "module_version": "20.0.1.101.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

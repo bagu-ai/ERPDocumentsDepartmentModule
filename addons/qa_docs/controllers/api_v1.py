@@ -1119,7 +1119,26 @@ class QaDocsApi(http.Controller):
                         cells = [(c.text or "").strip() for c in row.cells]
                         rows.append(cells)
                     blocks.append({"type": "table", "rows": rows})
-                payload = {"file_name": art.file_name, "kind": "docx", "blocks": blocks}
+                # 页眉页脚单独抽出来（docx-preview 只渲染正文，页眉里的编码要单独给前端）
+                header_lines, footer_lines = [], []
+                for para in doc.sections[0].header.paragraphs:
+                    text = (para.text or "").strip()
+                    if text:
+                        header_lines.append(text)
+                for table in doc.sections[0].header.tables:
+                    for row in table.rows:
+                        joined = " ".join((c.text or "").strip() for c in row.cells).strip()
+                        if joined:
+                            header_lines.append(joined)
+                try:
+                    for para in doc.sections[0].footer.paragraphs:
+                        text = (para.text or "").strip()
+                        if text:
+                            footer_lines.append(text)
+                except Exception:  # noqa: BLE001
+                    pass
+                payload = {"file_name": art.file_name, "kind": "docx", "blocks": blocks,
+                           "header": header_lines, "footer": footer_lines}
             elif name.endswith(".xlsx"):
                 from openpyxl import load_workbook
 
@@ -2403,7 +2422,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.71.0",
+            "module_version": "20.0.1.72.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

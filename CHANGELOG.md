@@ -19,6 +19,12 @@
 
 ## 1. 版本历史
 
+### [20.0.1.72.0] — 2026-12-04 — 台账预览按整份文档渲染（docx-preview / SheetJS）
+
+- 原先只抽正文文字，看着像摘要；现在 docx 用 docx-preview 按页渲染（版式/表格/字体），xlsx 用 SheetJS 渲染成表格
+- docx-preview 不渲染页眉页脚 → /preview 增加 header/footer 抽取，预览顶部单独显示「页眉：编码：…」
+- 依赖新增 docx-preview 0.4.1、xlsx 0.18.5
+
 ### [20.0.1.71.0] — 2026-12-04 — 修预览 500：api_v1 漏 import io
 
 - /artifacts/<id>/preview 报「解析失败：name 'io' is not defined」，补 import io

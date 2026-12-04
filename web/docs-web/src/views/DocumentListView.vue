@@ -12,7 +12,7 @@ const total = ref(0)
 const byStep = ref({})
 const byMarket = ref({})
 const query = reactive({ q: '', work_state: '', step_code: '', market: '', page: 1, page_size: 30 })
-const preview = reactive({ visible: false, loading: false, data: null, art: null, file: null, kind: '', sheets: [], rendered: false })
+const preview = reactive({ visible: false, loading: false, data: null, art: null, file: null, kind: '', sheets: [], rendered: false, header: [], footer: [] })
 const downloading = ref(0)
 
 function toBlob(b64) {
@@ -74,6 +74,13 @@ async function viewArtifact(row) {
         })
       }
       preview.kind = 'docx'
+      try {
+        const meta = await api.artifactPreview(row.id)
+        preview.header = meta.header || []
+        preview.footer = meta.footer || []
+      } catch (e) {
+        preview.header = []
+      }
     } else if (name.endsWith('.xlsx')) {
       const wb = XLSX.read(b64ToBytes(got.content_base64), { type: 'array' })
       preview.sheets = wb.SheetNames.map((n) => ({ name: n, html: XLSX.utils.sheet_to_html(wb.Sheets[n]) }))
@@ -170,6 +177,7 @@ onMounted(load)
           </template>
 
 <style scoped>
+.docx-header-strip { background: #fff; padding: 6px 12px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; border-left: 3px solid #409eff; }
 .docx-host { background: #fff; padding: 12px; }
 .docx-host :deep(.docx-wrapper) { background: #fff; padding: 0; }
 .docx-host :deep(.docx-wrapper > section.docx) { box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); margin-bottom: 14px; }
@@ -215,6 +223,13 @@ onMounted(load)
     </div>
     <el-dialog v-model="preview.visible" :title="preview.art ? preview.art.file_name : '文件预览'" width="1000px" top="4vh" destroy-on-close>
       <div v-loading="preview.loading" style="max-height: 74vh; overflow: auto; background: #f3f4f6; padding: 10px">
+        <div v-if="preview.kind === 'docx'" class="docx-header-strip">
+          <template v-if="preview.header.length">
+            <span class="muted">页眉</span>
+            <span v-for="(line, i) in preview.header" :key="'h' + i" class="mono">{{ line }}</span>
+          </template>
+          <span v-else class="muted">（这份文件没有页眉文字）</span>
+        </div>
         <div v-show="preview.kind === 'docx'" id="artifact-preview-host" class="docx-host"></div>
         <template v-if="preview.kind === 'xlsx'">
           <div v-for="sheet in preview.sheets" :key="sheet.name" style="background: #fff; margin-bottom: 12px; padding: 8px">

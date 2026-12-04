@@ -611,6 +611,7 @@ class QaDocBatch(models.Model):
         pct_flavor。kind 沿用库里已有的写法（载体会被记住），新行默认 aroma。
         """
         self.ensure_one()
+        code_is_product = False
         book = formula_sheet.load(path)
         # 草稿单（还没批次）：先从成分表认出是哪一套配方；只有真落库（apply）才建批次，
         # 预览（dry run）不许改动数据——预览跑一次就多一个批次是事故
@@ -677,9 +678,22 @@ class QaDocBatch(models.Model):
                     % (force_product or "任意", force_code or "任意")
                 )
         else:
-            picked = [
-                b for b in book["blocks"] if product_match(b["product"]) and same(b["code"], flavor_code)
-            ]
+            # 用户可能在「香精编号」格里填的其实是产品编号（HU-72260-2 这种）：
+            # 只要它去掉尾缀等于本单产品基础编号，就按产品挑块，不拿它当香精编号去较真
+            code_is_product = bool(
+                base_product and naming.base_code(flavor_code) == base_product
+            )
+            if code_is_product:
+                picked = [b for b in book["blocks"] if product_match(b["product"])]
+                if picked:
+                    notes.append(
+                        "「%s」按产品编号认（不是香精编号）；配方块里的香精编号是「%s」"
+                        % (flavor_code, picked[0].get("code") or "（空）")
+                    )
+            else:
+                picked = [
+                    b for b in book["blocks"] if product_match(b["product"]) and same(b["code"], flavor_code)
+                ]
         if not picked:
             picked = [b for b in book["blocks"] if same(b["code"], flavor_code)]
             if picked:
@@ -750,6 +764,9 @@ class QaDocBatch(models.Model):
                     continue
             variants[variant] = block
 
+        if apply and code_is_product and picked:
+            # 用户填的其实是产品编号：香精编号以成分表那格为准写回作业单
+            self.write({"flavor_code": picked[0].get("code") or self.flavor_code})
         Formula = self.env["qa.doc.formula"]
         Ingredient = self.env["qa.doc.ingredient"]
         stamp = fields.Datetime.now().strftime("%Y-%m-%d %H:%M")

@@ -194,6 +194,20 @@ class QaDocMsds(models.Model):
                                    tox=tox, ident={"code": code, "flavor": flavor},
                                    sign={"by": maker or "",
                                          "date": str(work.msds_date or "")} if (maker or work.msds_date) else None)
+                # 页眉那一行「编码：MSDS-…」（每页都有）：模板里没有，跟 PCT/TDS 一样后加
+                scope_cn = "海关" if scope == "customs" else "客户"
+                header_line = naming.header_text(
+                    "MSDS", code, naming.day8(work.prod_date),
+                    naming.batch_of(work.lot_no), scope_cn, lang_key,
+                )
+                try:
+                    from docx import Document as _DocxDocument
+
+                    stamped = _DocxDocument(tmp_path)
+                    if naming.stamp(stamped, "MSDS", header_line):
+                        stamped.save(tmp_path)
+                except Exception:  # noqa: BLE001
+                    pass
                 with open(tmp_path, "rb") as fh:
                     data = fh.read()
                 try:
@@ -203,7 +217,6 @@ class QaDocMsds(models.Model):
                 buf.write(data)
                 sha = hashlib.sha256(data).hexdigest()
                 # 文件名叫法跟 PCT / TDS 对齐：MSDS-<编号>-<生产日期>-<批次>-<KH|HG>-<CH|EN>[-报关资料].docx
-                scope_cn = "海关" if scope == "customs" else "客户"
                 file_name = naming.file_stem(
                     "MSDS", code, naming.day8(work.prod_date),
                     naming.batch_of(work.lot_no), scope_cn, lang_key,

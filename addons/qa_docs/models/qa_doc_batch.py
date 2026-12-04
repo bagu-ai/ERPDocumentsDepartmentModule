@@ -673,6 +673,26 @@ class QaDocBatch(models.Model):
             mfg = coa.parse_day(vals.get("mfg") or "")
             if mfg:
                 upd["production_date"] = mfg
+            # 同一产品 + 同一批号 + 同一生产日期 = 同一个生产批次，不能再开第二张单
+            if lot and mfg:
+                other = batch.sudo().search([
+                    ("batch_type", "=", "capsule"),
+                    ("product_id", "=", batch.product_id.id),
+                    ("lot_no", "=", lot),
+                    ("production_date", "=", mfg),
+                    ("id", "!=", batch.id),
+                ], limit=1)
+                if other:
+                    other_work = self.sudo().search([("batch_id", "=", other.id)], limit=1)
+                    if other_work:
+                        raise UserError(
+                            "这一批已经开过单了：%s（批次 %s · 批号 %s · 生产日期 %s）。\n\n"
+                            "同一生产批次只能有一张作业单；要重做请把那张作废，或核对是不是拿错了记录表。"
+                            % (other_work.name, other.name, lot, mfg)
+                        )
+                    # 那条批次还没开过单：直接把这张单挂过去，别留两个重复批次
+                    self.write({"batch_id": other.id})
+                    return
             if upd:
                 batch.write(upd)
         wupd = {}

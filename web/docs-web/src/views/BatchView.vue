@@ -47,8 +47,22 @@ const pickLoading = ref(false)
 const pickList = computed(() => {
   const q = String(pickDialog.query || '').trim().toLowerCase()
   const key = pickDialog.tab === 'code' ? 'code' : 'product'
-  if (!q) return pickDialog.blocks
-  return pickDialog.blocks.filter((b) => String(b[key] || '').toLowerCase().includes(q))
+  const hits = q
+    ? pickDialog.blocks.filter((b) => String(b[key] || '').toLowerCase().includes(q))
+    : pickDialog.blocks
+  // 一套配方 = 同一产品 + 同一香精编号下的客户版和海关版：合成一行，导入时两块一起进
+  const map = new Map()
+  for (const b of hits) {
+    const k = (b.product || '') + '|' + (b.code || '')
+    let row = map.get(k)
+    if (!row) {
+      row = { product: b.product, code: b.code, versions: [], rows: 0, pct: b.pct_finished_sum }
+      map.set(k, row)
+    }
+    row.versions.push((b.scope_label || '未标口径') + ' ' + b.rows + ' 行')
+    row.rows += b.rows || 0
+  }
+  return Array.from(map.values())
 })
 
 const draftForm = reactive({
@@ -1254,9 +1268,9 @@ onMounted(() => {
       </div>
     </div>
 
-    <el-dialog v-model="pickDialog.visible" title="选这份成分表里的哪一块配方" width="760px">
+    <el-dialog v-model="pickDialog.visible" title="选这一批要做的配方" width="780px">
       <div class="muted" style="font-size: 12px; margin-bottom: 10px">
-        {{ pickDialog.blocks.length }} 块配方；按下面的方式找到这一批要用的那一块，点一行选中。
+        这份成分表里读到 {{ pickDialog.blocks.length }} 块配方，按产品合成了 {{ pickList.length }} 套；点一行选中，客户版和海关版会一起导入。
       </div>
       <el-radio-group v-model="pickDialog.tab" size="small" style="margin-bottom: 8px">
         <el-radio-button value="product">编号及英文品名</el-radio-button>
@@ -1273,25 +1287,29 @@ onMounted(() => {
         :data="pickList"
         size="small"
         height="320"
-        :row-key="(row) => row.product + '|' + row.code + '|' + row.scope"
+        :row-key="(row) => row.product + '|' + row.code"
         highlight-current-row
-        empty-text="没有匹配的配方块"
+        empty-text="没有匹配的配方"
         @current-change="(row) => { if (row) pickDialog.selected = row }"
       >
-        <el-table-column label="编号及英文品名" min-width="260">
+        <el-table-column label="编号及英文品名" min-width="240">
           <template #default="{ row }"><span class="mono">{{ row.product || '—' }}</span></template>
         </el-table-column>
-        <el-table-column label="香精编号" width="180">
+        <el-table-column label="香精编号" width="170">
           <template #default="{ row }"><span class="mono">{{ row.code || '—' }}</span></template>
         </el-table-column>
-        <el-table-column label="口径" width="90" prop="scope_label" />
-        <el-table-column label="行数" width="70" align="right" prop="rows" />
-        <el-table-column label="成品合计%" width="110" align="right">
-          <template #default="{ row }"><span class="num">{{ row.pct_finished_sum }}</span></template>
+        <el-table-column label="版本（导入时一起进）" min-width="200">
+          <template #default="{ row }">
+            <span class="mono">{{ row.versions.join(' / ') }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="行数合计" width="90" align="right" prop="rows" />
+        <el-table-column label="成品合计%" width="100" align="right">
+          <template #default="{ row }"><span class="num">{{ row.pct }}</span></template>
         </el-table-column>
       </el-table>
       <div class="muted" style="font-size: 12px; margin-top: 6px">
-        <span v-if="pickDialog.selected">已选：{{ pickDialog.selected.product }} · {{ pickDialog.selected.code }}（{{ pickDialog.selected.scope_label }}）</span>
+        <span v-if="pickDialog.selected">已选：{{ pickDialog.selected.product }} · {{ pickDialog.selected.code }}（{{ pickDialog.selected.versions.join(' / ') }}）</span>
         <span v-else>还没选（在表里点一行）</span>
       </div>
       <template #footer>

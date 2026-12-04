@@ -14,6 +14,8 @@
 （qa.doc.pct.run_for_work）把它取出来交给写入器，替掉模板里那几行。
 """
 
+import re
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
@@ -29,6 +31,9 @@ MAX_ROWS = 30
 # 基础料合计应为 10%（香精 90%）：差得多了让页面看得见，但不拦着人存
 BASE_TOTAL = 10.0
 TOLERANCE = 0.05
+
+
+_CAS_RE = re.compile(r"^\d{2,7}-\d{2}-\d$")
 
 
 def parse_rows(payload):
@@ -49,12 +54,21 @@ def parse_rows(payload):
             raise UserError("第 %d 行「%s」的浓度认不出来：%s" % (seq, cn, pct_raw))
         if ratio < 0 or ratio > 100:
             raise UserError("第 %d 行「%s」的浓度 %g 不在 0 到 100 之间。" % (seq, cn, ratio))
+        cas = str(raw.get("cas") or raw.get("cas_no") or "").strip()
+        cas = cas.replace(" ", "").replace("\n", "")
+        if cas and not _CAS_RE.match(cas):
+            # 两段 CAS 粘在一起（3844-45915-67-3-9）多半是一行里混进了别的成分：
+            # 写进 MSDS 就是错号，直接拦下让人改
+            raise UserError(
+                "第 %d 行「%s」的 CAS 号格式不对：%s\n\n"
+                "正确写法形如 3844-45-9（每行只填一个 CAS）。" % (seq, cn, cas)
+            )
         rows.append(
             {
                 "name_cn": cn,
                 "name_en": str(raw.get("en") or raw.get("name_en") or "").strip(),
                 "ratio": round(ratio, 3),
-                "cas_no": str(raw.get("cas") or raw.get("cas_no") or "").strip(),
+                "cas_no": cas,
             }
         )
     if len(rows) > MAX_ROWS:

@@ -39,6 +39,21 @@ PAGE_SIZE_MAX = 200
 # --------------------------------------------------------------------------- #
 # 基础设施
 # --------------------------------------------------------------------------- #
+CHOOSE_PAGE = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>__TITLE__</title><style>
+body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#222}
+.card{max-width:820px;margin:0 auto;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:24px}
+h2{margin:0 0 4px}.hint{color:#777;font-size:13px;margin-bottom:18px}
+.item{display:block;text-decoration:none;color:inherit;border:1px solid #dfe3e8;border-radius:9px;padding:14px 16px;margin:10px 0;transition:.15s}
+.item:hover{border-color:#7c4dff;box-shadow:0 2px 8px rgba(124,77,255,.15)}
+.item .t{font-size:15px;font-weight:600;color:#2a3342}
+.item .d{font-size:12px;color:#7b8594;margin-top:4px}
+a.back{color:#7c4dff;font-size:13px}
+</style></head><body><div class="card">
+<h2>__TITLE__</h2><div class="hint">作业单：__WORK__ · 选一项进入</div>
+__ITEMS__
+<div style="margin-top:16px"><a class="back" href="/web#id=__ID__&amp;model=qa.doc.batch&amp;view_type=form">返回作业单</a></div>
+</div></body></html>"""
+
 MSDS_PAGE = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <title>MSDS 第9部分</title><style>
 body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#222}
@@ -1383,6 +1398,61 @@ class QaDocsApi(http.Controller):
             ("Content-Type", "application/octet-stream"),
             ("Content-Disposition", "attachment; filename=\"%s\"" % ascii_name),
         ])
+    # ---- 「① 成分表/记录表」「① 色素成分」两个入口页 ---------------------- #
+    @http.route("/qa/docs/choose/<int:work_id>/<string:group>", type="http", auth="user", methods=["GET"])
+    def choose_page(self, work_id, group, **kw):
+        """一个入口按钮 → 这页里再选具体动作（Odoo 表头不支持嵌套分组）。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("作业单不存在或已删除。")
+        if group == "docs":
+            title = "① 成分表 / 记录表"
+            items = [
+                ("拖拽导入成分表", "导入配方表（xlsx），保存后才有配方成分",
+                 "/qa/docs/upload/batch/%d?kind=formula" % work.id),
+                ("拖两张记录表", "检测记录表 + 标识记录表：带出批号/生产日期并出 CoA",
+                 "/qa/docs/upload/batch/%d?kind=coa" % work.id),
+            ]
+        else:
+            title = "① 色素成分（基础料）"
+            items = [
+                ("识图填色素成分", "拖图或 Ctrl+V 粘贴，OCR 认出行并写入基础料",
+                 "/qa/docs/upload/batch/%d?kind=base" % work.id),
+                ("手填 / 改色素成分", "打开基础料列表逐行改（主要成分 / 英文名 / CAS / 浓度%）",
+                 "/qa/docs/base/prepare/%d" % work.id),
+                ("补英文名 / CAS", "按成分表同名原料 + 内置对照表把英文名和 CAS 补上",
+                 "/qa/docs/base/enrich/%d" % work.id),
+            ]
+        cards = "".join(
+            '<a class="item" href="%s"><div class="t">%s</div><div class="d">%s</div></a>'
+            % (url, label, desc) for label, desc, url in items
+        )
+        html = CHOOSE_PAGE.replace("__TITLE__", title).replace("__WORK__", work.name or "").replace("__ITEMS__", cards).replace("__ID__", str(work.id))
+        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8")])
+
+    @http.route("/qa/docs/base/prepare/<int:work_id>", type="http", auth="user", methods=["GET"])
+    def base_prepare(self, work_id, **kw):
+        """备好客户版/海关版两条基础料记录，然后打开列表页。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("作业单不存在或已删除。")
+        Base = request.env["qa.doc.base"]
+        for market in ("customer", "customs"):
+            if not Base.find_for(work, market):
+                Base.create({"work_id": work.id, "market": market, "source": "manual"})
+        return request.redirect("/web#model=qa.doc.base&view_type=list")
+
+    @http.route("/qa/docs/base/enrich/<int:work_id>", type="http", auth="user", methods=["GET"])
+    def base_enrich(self, work_id, **kw):
+        """补英文名/CAS，然后回基础料列表。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("作业单不存在或已删除。")
+        try:
+            work.action_enrich_base()
+        except Exception:                                        # noqa: BLE001
+            pass
+        return request.redirect("/web#model=qa.doc.base&view_type=list")
     @http.route("/qa/docs/view/artifact/<int:art_id>", type="http", auth="user", methods=["GET"])
     def artifact_view(self, art_id, **kw):
         """在浏览器里直接看产物：转成 PDF 内联返回（docx/xlsx 都走这条路）。"""
@@ -2910,7 +2980,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.121.0",
+            "module_version": "20.0.1.123.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

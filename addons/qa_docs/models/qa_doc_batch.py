@@ -376,6 +376,18 @@ class QaDocBatch(models.Model):
                     pass
         return True
 
+    def action_choose_docs(self):
+        """「成分表 / 记录表」入口页（两个上传动作收在一个按钮里）。"""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/choose/%d/docs" % self.id, "target": "self"}
+
+    def action_choose_base(self):
+        """「色素成分」入口页（识图 / 手填 / 补英文名 收在一个按钮里）。"""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/choose/%d/base" % self.id, "target": "self"}
+
     def action_upload_formula_page(self):
         """打开独立的拖拽上传页（成分表）。"""
         self.ensure_one()

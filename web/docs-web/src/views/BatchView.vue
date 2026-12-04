@@ -34,6 +34,26 @@ const tdsRunning = ref(false)
 const coaRunning = ref(false)
 const msdsRunning = ref(false)
 // 草稿单（还没批次）：第①步要先收批号/生产日期，导入成分表时顺手把批次建出来
+const pickDialog = reactive({
+  visible: false,
+  file: null,
+  blocks: [],
+  tab: 'product',
+  query: '',
+  selected: null,
+})
+const pickLoading = ref(false)
+
+const pickList = computed(() => {
+  const q = String(pickDialog.query || '').trim().toLowerCase()
+  const key = pickDialog.tab === 'code' ? 'code' : 'product'
+  return pickDialog.blocks.filter((b) => {
+    const value = String(b[key] || '').toLowerCase()
+    const flavor = String(b.flavor_raw || '').toLowerCase()
+    return !q || value.includes(q) || flavor.includes(q)
+  })
+})
+
 const draftForm = reactive({
   lot_no: '',
   production_date: '',
@@ -346,16 +366,57 @@ function pickFormula() {
 async function onFormulaFile(file) {
   if (!file || !current.value) return
   formulaDialog.visible = false
-  importDialog.busy = true
+  pickLoading.value = true
   try {
-    const got = await api.importFormula(current.value.id, file, false, { ...draftForm })
-    importDialog.file = file
-    importDialog.summary = got.summary
-    importDialog.visible = true
+    const got = await api.formulaBlocks(current.value.id, file)
+    const blocks = got.blocks || []
+    if (!blocks.length) {
+      ElMessage.error('这份成分表里没读到配方块')
+      return
+    }
+    if (blocks.length > 1) {
+      // 整本目录：先让人指定是哪一块（编号及英文品名 / 香精编号）
+      pickDialog.file = file
+      pickDialog.blocks = blocks
+      pickDialog.tab = blocks.some((b) => b.code) ? 'code' : 'product'
+      pickDialog.query = draftForm.flavor_code || ''
+      pickDialog.selected = null
+      pickDialog.visible = true
+      return
+    }
+    await previewImport(file, blocks[0])
   } catch (e) {
     ElMessage.error(hintOf(e).replace('这一块', '成分表导入') || '这份成分表没读成')
   } finally {
+    pickLoading.value = false
+  }
+}
+
+async function previewImport(file, block) {
+  importDialog.busy = true
+  try {
+    const got = await api.importFormulaBlock(current.value.id, file, block
+      ? { product_raw: block.product, code: block.code, ...draftForm }
+      : { ...draftForm }, false)
+    importDialog.file = file
+    importDialog.block = block || null
+    importDialog.summary = got.summary
+    importDialog.visible = true
+  } finally {
     importDialog.busy = false
+  }
+}
+
+async function confirmPick() {
+  if (!pickDialog.selected || !pickDialog.file) {
+    ElMessage.warning('先在列表里点一块配方')
+    return
+  }
+  pickDialog.visible = false
+  try {
+    await previewImport(pickDialog.file, pickDialog.selected)
+  } catch (e) {
+    ElMessage.error(hintOf(e) || '这一块没读成')
   }
 }
 
@@ -363,7 +424,10 @@ async function confirmImport() {
   if (!importDialog.file || !current.value) return
   importDialog.busy = true
   try {
-    const got = await api.importFormula(current.value.id, importDialog.file, true, { ...draftForm })
+    const got = await api.importFormulaBlock(current.value.id, importDialog.file,
+      importDialog.block
+        ? { product_raw: importDialog.block.product, code: importDialog.block.code, ...draftForm }
+        : { ...draftForm }, true)
     current.value = got.work
     const rows = (got.summary.variants || []).map((v) => v.market_label + ' ' + v.rows + ' 行')
     ElMessage.success('成分表已导入：' + rows.join('；'))
@@ -1195,6 +1259,52 @@ onMounted(() => {
         <el-empty v-else-if="!loadingDetail" description="左侧选一张作业单，或新建" :image-size="80" />
       </div>
     </div>
+
+    <el-dialog v-model="pickDialog.visible" title="选这份成分表里的哪一块配方" width="760px">
+      <div class="muted" style="font-size: 12px; margin-bottom: 10px">
+        {{ pickDialog.blocks.length }} 块配方；按下面的方式找到这一批要用的那一块，点一行选中。
+      </div>
+      <el-radio-group v-model="pickDialog.tab" size="small" style="margin-bottom: 8px">
+        <el-radio-button value="product">编号及英文品名</el-radio-button>
+        <el-radio-button value="code">香精编号</el-radio-button>
+      </el-radio-group>
+      <el-input
+        v-model="pickDialog.query"
+        size="small"
+        clearable
+        :placeholder="pickDialog.tab === 'code' ? '如 SS-102398-5' : '如 TB-71149、Spearmint'"
+        style="margin-bottom: 10px"
+      />
+      <el-table
+        :data="pickList"
+        size="small"
+        height="320"
+        row-key="product"
+        highlight-current-row
+        empty-text="没有匹配的配方块"
+        @current-change="(row) => { if (row) pickDialog.selected = row }"
+      >
+        <el-table-column label="编号及英文品名" min-width="260">
+          <template #default="{ row }"><span class="mono">{{ row.product || '—' }}</span></template>
+        </el-table-column>
+        <el-table-column label="香精编号" width="180">
+          <template #default="{ row }"><span class="mono">{{ row.code || '—' }}</span></template>
+        </el-table-column>
+        <el-table-column label="口径" width="90" prop="scope_label" />
+        <el-table-column label="行数" width="70" align="right" prop="rows" />
+        <el-table-column label="成品合计%" width="110" align="right">
+          <template #default="{ row }"><span class="num">{{ row.pct_finished_sum }}</span></template>
+        </el-table-column>
+      </el-table>
+      <div class="muted" style="font-size: 12px; margin-top: 6px">
+        <span v-if="pickDialog.selected">已选：{{ pickDialog.selected.product }} · {{ pickDialog.selected.code }}（{{ pickDialog.selected.scope_label }}）</span>
+        <span v-else>还没选（在表里点一行）</span>
+      </div>
+      <template #footer>
+        <el-button @click="pickDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="importDialog.busy" @click="confirmPick">用这一块导入</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="formulaDialog.visible" title="导入成分表" width="560px">
       <FileDropZone

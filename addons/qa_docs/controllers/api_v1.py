@@ -24,7 +24,7 @@ from odoo.tools import config as odoo_config
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
 
-from ..services import base_ocr as ocr_service
+from ..services import base_ocr as ocr_service, formula_sheet
 from ..services.docx_writer import pct as pct_service
 
 _logger = logging.getLogger(__name__)
@@ -1229,6 +1229,40 @@ class QaDocsApi(http.Controller):
 
     # ---- ① 前置：成分表导入（配方行） ----------------------------------- #
     @http.route(
+        API + "/batches/<int:work_id>/formula/blocks", type="http", auth="user", methods=["POST"], csrf=False,
+    )
+    @api
+    def batch_formula_blocks(self, work_id, **kw):
+        """成分表里有哪些配方块：给「选配方」窗口列出来（只读，不写库）。"""
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("批次作业单不存在或无权访问。")
+        path, file_name = self._save_upload(exts=(".xlsx", ".xlsm"))
+        try:
+            book = formula_sheet.load(path)
+        except ValueError as exc:
+            raise UserError(str(exc)) from exc
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        scope_label = {"customer": "客户", "customs": "海关"}
+        blocks = []
+        for b in book["blocks"]:
+            blocks.append({
+                "product": s(b.get("product_raw")),
+                "code": s(b.get("code")),
+                "flavor_raw": s(b.get("flavor_raw")),
+                "scope": b.get("scope") or "",
+                "scope_label": scope_label.get(b.get("scope") or "", b.get("scope") or "未标口径"),
+                "rows": b.get("count") or 0,
+                "pct_finished_sum": b.get("pct_finished_sum"),
+                "pct_flavor_sum": b.get("pct_flavor_sum"),
+            })
+        return {"file_name": file_name, "sheet": book.get("sheet"), "blocks": blocks}
+
+    @http.route(
         API + "/batches/<int:work_id>/formula/import",
         type="http", auth="user", methods=["POST"], csrf=False,
     )
@@ -1248,6 +1282,8 @@ class QaDocsApi(http.Controller):
         lot_no = (request.httprequest.form.get("lot_no") or "").strip() or None
         prod_date = (request.httprequest.form.get("production_date") or "").strip() or None
         # 第①步那张「作业单参数」卡：导入前先把香精编号/名称、粒径、单粒重写进作业单
+        force_product = (request.httprequest.form.get("product_raw") or "").strip() or None
+        force_code = (request.httprequest.form.get("code") or "").strip() or None
         params = {}
         for key, fld in (("flavor_code", "flavor_code"), ("flavor_name", "flavor_name"),
                          ("particle_size", "particle_size"), ("unit_weight", "unit_weight")):
@@ -1260,6 +1296,7 @@ class QaDocsApi(http.Controller):
             summary = work.import_formula_sheet(
                 path, apply=apply, file_name=file_name,
                 lot_no=lot_no, production_date=prod_date,
+                force_product=force_product, force_code=force_code,
             )
         except ValueError as exc:
             raise UserError(str(exc)) from exc
@@ -1893,7 +1930,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.30.0",
+            "module_version": "20.0.1.31.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

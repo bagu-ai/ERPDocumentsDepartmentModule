@@ -237,7 +237,8 @@ class QaDocBatch(models.Model):
         return batch
 
     def import_formula_sheet(self, path, apply=False, file_name=None,
-                             lot_no=None, production_date=None):
+                             lot_no=None, production_date=None,
+                             force_product=None, force_code=None):
         """把调香师给的成分表读成配方行（客户版 / 海关版各一套）。
 
         挑块规则（照工作台 stages._pick_block 的口径，不替人猜）：
@@ -254,7 +255,12 @@ class QaDocBatch(models.Model):
         # 草稿单（还没批次）：先从成分表认出是哪一套配方；只有真落库（apply）才建批次，
         # 预览（dry run）不许改动数据——预览跑一次就多一个批次是事故
         choice = {}
-        if not self.batch_id:
+        if force_product or force_code:
+            # 用户在「选配方」窗口里点定的那一块：照它认产品与香精编号，不再猜
+            choice = {"product_raw": force_product or "", "flavor_code": force_code or ""}
+            if not self.batch_id and apply:
+                self._bind_draft_batch(choice, lot_no=lot_no, production_date=production_date)
+        elif not self.batch_id:
             choice = self._draft_choice(book)
             if apply:
                 self._bind_draft_batch(choice, lot_no=lot_no, production_date=production_date)
@@ -286,9 +292,21 @@ class QaDocBatch(models.Model):
                 return block_code == base_product
             return bool(re.match(re.escape(product_code) + r"(?![0-9])", block_product or ""))
 
-        picked = [
-            b for b in book["blocks"] if product_match(b["product"]) and same(b["code"], flavor_code)
-        ]
+        if force_product or force_code:
+            picked = [
+                b for b in book["blocks"]
+                if (not force_product or (b.get("product_raw") or "") == force_product)
+                and (not force_code or (b.get("code") or "") == force_code)
+            ]
+            if not picked:
+                raise UserError(
+                    "成分表里找不到这一块（%s / %s）——文件是不是换了？重新拖一次再选。"
+                    % (force_product or "任意", force_code or "任意")
+                )
+        else:
+            picked = [
+                b for b in book["blocks"] if product_match(b["product"]) and same(b["code"], flavor_code)
+            ]
         if not picked:
             picked = [b for b in book["blocks"] if same(b["code"], flavor_code)]
             if picked:

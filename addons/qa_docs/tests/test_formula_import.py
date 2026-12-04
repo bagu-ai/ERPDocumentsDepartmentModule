@@ -171,6 +171,26 @@ class TestFormulaImport(TransactionCase):
         self.assertFalse(draft.batch_id)
         self.assertFalse(self.env["qa.batch"].search([("lot_no", "=", "261204-002")]))
 
+    def test_force_block_binds_that_product(self):
+        """选配方窗口里点定的一块：按它认产品/香精编号，不再猜。"""
+        draft = self.env["qa.doc.batch"].create({})
+        rows = [
+            ["HU-99005-1 Qwapple胶囊", "SS-99005-1\n客户", "叶醇", "LEAF ALCOHOL", 1, "928-96-1", 1],
+            ["HU-99006-1 Zworp胶囊", "SS-99006-1\n客户", "叶醇", "LEAF ALCOHOL", 1, "928-96-1", 1],
+        ]
+        path = _write_book(rows)
+        try:
+            summary = draft.import_formula_sheet(
+                path, apply=True, lot_no="261204-003",
+                force_product="HU-99006-1 Zworp胶囊", force_code="SS-99006-1",
+            )
+        finally:
+            os.remove(path)
+        self.assertTrue(draft.batch_id)
+        self.assertEqual(draft.product_id.default_code, "HU-99006-1")
+        self.assertEqual(draft.flavor_code, "SS-99006-1")
+        self.assertEqual(len(summary["variants"]), 1)
+
     def test_draft_order_refuses_multiple_recipes(self):
         """草稿单 + 成分表里有多套配方 → 停下来让人填香精编号，别乱认。"""
         draft = self.env["qa.doc.batch"].create({})

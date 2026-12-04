@@ -187,7 +187,7 @@ export const api = {
     if (apply) fd.append('apply', '1')
     // 草稿单（还没批次）：这两项用来建批次
     if (extra) {
-      for (const key of ['lot_no', 'production_date', 'flavor_code', 'flavor_name', 'particle_size', 'unit_weight']) {
+      for (const key of ['lot_no', 'production_date', 'flavor_code', 'flavor_name', 'particle_size', 'unit_weight', 'product_raw', 'code']) {
         if (extra[key]) fd.append(key, extra[key])
       }
     }
@@ -195,6 +195,21 @@ export const api = {
   },
   // 开一张空白作业单（产品/批次等第①步导入成分表时自动认）
   blankBatch: (body) => request('/batches/blank', { method: 'POST', body: body || {} }),
+  // 成分表里有哪些配方块（选配方窗口用）
+  formulaBlocks: (id, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requestForm(`/batches/${id}/formula/blocks`, fd)
+  },
+  importFormulaBlock: (id, file, extra, apply) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    if (apply) fd.append('apply', '1')
+    for (const key of ['product_raw', 'code', 'lot_no', 'production_date']) {
+      if (extra && extra[key]) fd.append(key, extra[key])
+    }
+    return requestForm(`/batches/${id}/formula/import`, fd)
+  },
   // 基础料（色素）：现状、保存、清空、图片识别、Excel 导入
   base: (id) => request(`/batches/${id}/base`),
   saveBase: (id, body) => request(`/batches/${id}/base`, { method: 'POST', body }),

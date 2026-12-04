@@ -907,9 +907,6 @@ onMounted(() => {
               <div class="sheet-state">
                 <el-tag :type="stateTag(current.state)" effect="dark" size="large">{{ current.state_label }}</el-tag>
                 <div class="muted">五步 {{ current.step_done_count }}/{{ current.step_total }} · 交付物 {{ current.artifact_count }}</div>
-                <div class="sheet-actions">
-                  <el-button size="small" @click="router.push({ name: 'batch-flow', params: { id: current.id } })">进入流程</el-button>
-                </div>
               </div>
             </div>
 

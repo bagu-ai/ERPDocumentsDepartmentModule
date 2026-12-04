@@ -270,7 +270,20 @@ class QaDocBatch(models.Model):
         for market in ("customer", "customs"):
             Screen.run_for_work(self, market)
         self._apply_screen_conclusion()
-        return True
+        return self.action_open_screens()
+
+    def action_open_screens(self):
+        """打开这张单的成分核对明细（客户版 / 海关版）。"""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "成分核对 · %s" % (self.name or ""),
+            "res_model": "qa.doc.screen",
+            "view_mode": "list,form",
+            "domain": [("work_id", "=", self.id)],
+            "context": {"default_work_id": self.id},
+            "target": "current",
+        }
 
     def action_import_inline(self):
         """导入成分表：优先用附件控件里拖进来的那个 xlsx，其次用二进制字段。"""

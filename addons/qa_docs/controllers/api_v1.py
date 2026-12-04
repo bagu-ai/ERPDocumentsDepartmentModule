@@ -38,6 +38,9 @@ PAGE_SIZE_MAX = 200
 # --------------------------------------------------------------------------- #
 # 基础设施
 # --------------------------------------------------------------------------- #
+PAGE_TEMPLATE = '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8"><title>__TITLE__</title>\n<style>\n body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#222}\n .card{max-width:760px;margin:0 auto;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:24px}\n h2{margin:0 0 4px}\n .hint{color:#777;font-size:13px;margin-bottom:16px}\n #drop{border:2px dashed #a9b4c2;border-radius:10px;padding:44px 16px;text-align:center;color:#5b6675;cursor:pointer;transition:.15s}\n #drop.over{border-color:#7c4dff;background:#f3efff}\n #drop b{color:#7c4dff}\n .row{display:flex;align-items:center;gap:10px;margin:12px 0}\n .row label{width:150px;font-size:13px;color:#555}\n .row input[type=text],.row input[type=date]{flex:1;padding:8px;border:1px solid #ccd2da;border-radius:6px}\n .files{margin:14px 0;font-size:13px;color:#333}\n .files li{margin:4px 0}\n button{padding:10px 18px;border:0;border-radius:6px;background:#7c4dff;color:#fff;font-size:14px;cursor:pointer}\n button:disabled{background:#bbb;cursor:not-allowed}\n .msg{margin-top:14px;font-size:13px}\n .ok{color:#1a7f37}.err{color:#c62828}\n a{color:#7c4dff}\n</style></head>\n<body><div class="card">\n<h2>__TITLE__</h2>\n<div class="hint">作业单：__WORK__ · 把文件拖到下面虚线框里，或点框选文件；确认后点「上传并执行」。</div>\n<div id="drop">把文件拖到这里\u3000<b>（或点我选文件）</b><div id="picked" class="files"></div></div>\n__FIELDS__\n<div><button id="go" disabled>上传并执行</button>\u3000<a href="__BACK__">返回作业单</a></div>\n<div id="msg" class="msg"></div>\n</div>\n<script>\n(function(){\n  const KIND = "__KIND__";\n  const ACTION = "__ACTION__";\n  const BACK = "__BACK__";\n  const drop = document.getElementById("drop");\n  const picked = document.getElementById("picked");\n  const go = document.getElementById("go");\n  const msg = document.getElementById("msg");\n  let files = {};\n  function render(){\n    picked.innerHTML = Object.keys(files).map(function(k){ return "<li>" + k + "：" + files[k].name + " (" + Math.round(files[k].size/1024) + " KB)</li>"; }).join("");\n    var need = KIND === "coa" ? ["图一","图二"] : ["成分表"];\n    go.disabled = need.some(function(k){ return !files[k]; });\n  }\n  function accept(fileList){\n    for (var i=0;i<fileList.length;i++){\n      var f = fileList[i];\n      if (KIND === "coa"){\n        var slot = f.type.indexOf("image/") === 0 ? (files["图一"] ? "图二" : "图一") : "图一";\n        files[slot] = f;\n      } else {\n        files["成分表"] = f;\n      }\n    }\n    render();\n  }\n  drop.addEventListener("click", function(){\n    var inp = document.createElement("input");\n    inp.type = "file"; inp.multiple = KIND === "coa";\n    inp.accept = KIND === "coa" ? "image/*" : ".xlsx,.xls";\n    inp.onchange = function(){ accept(inp.files); };\n    inp.click();\n  });\n  ["dragenter","dragover"].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.add("over"); }); });\n  ["dragleave","drop"].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.remove("over"); }); });\n  drop.addEventListener("drop", function(e){ if (e.dataTransfer.files) accept(e.dataTransfer.files); });\n  go.addEventListener("click", async function(){\n    go.disabled = true; msg.className = "msg"; msg.textContent = "正在上传并执行，稍等（OCR/解析几秒到一分钟）…";\n    try {\n      var fd = new FormData();\n      if (KIND === "coa"){ fd.append("lab", files["图一"]); fd.append("ident", files["图二"]); }\n      else {\n        fd.append("file", files["成分表"]); fd.append("apply", "1");\n        var lot = document.getElementById("lot"); if (lot && lot.value) fd.append("lot_no", lot.value);\n        var dt = document.getElementById("date"); if (dt && dt.value) fd.append("production_date", dt.value);\n      }\n      var res = await fetch(ACTION, { method:"POST", body: fd, credentials:"same-origin", headers:{"X-Requested-With":"XMLHttpRequest"} });\n      var data = await res.json().catch(function(){ return {}; });\n      if (data.ok){\n        msg.className = "msg ok"; msg.textContent = "成功，正在返回作业单…";\n        setTimeout(function(){ window.location.href = BACK; }, 900);\n      } else {\n        msg.className = "msg err"; msg.textContent = "失败：" + ((data.error && data.error.message) || res.status);\n        go.disabled = false;\n      }\n    } catch (err){ msg.className = "msg err"; msg.textContent = "网络错误：" + err; go.disabled = false; }\n  });\n  render();\n})();\n</script></body></html>'
+
+
 def _response(payload, status=200):
     return request.make_response(
         json.dumps(payload, ensure_ascii=False, default=str),
@@ -1249,6 +1252,49 @@ class QaDocsApi(http.Controller):
             ("Content-Type", "application/pdf"),
             ("Content-Disposition", 'inline; filename="print-%s.pdf"' % (work.name or work.id)),
         ])
+
+    @http.route("/qa/docs/upload/batch/<int:work_id>", type="http", auth="user", methods=["GET"])
+    def upload_page(self, work_id, **kw):
+        """独立的拖拽上传页（不让自定义 OWL 控件碰主界面）：成分表 / 两张记录表。"""
+        user = request.env.user
+        if not (
+            user.has_group("qa_docs.group_docs_user")
+            or user.has_group("qa_docs.group_docs_manager")
+            or user.has_group("base.group_system")
+        ):
+            raise AccessError("这个上传页只对资料组开放。")
+        work = request.env["qa.doc.batch"].browse(work_id).exists()
+        if not work:
+            raise UserError("作业单不存在或已删除。")
+        kind = (kw.get("kind") or "formula").strip()
+        if kind == "coa":
+            action_url = "/api/v1/docs/batches/%d/coa" % work.id
+            title = "④ 拖两张记录表进来 → 出 CoA"
+            extra = ""
+            inputs = ("<input type=file name=lab accept='image/*'>"
+                      "<input type=file name=ident accept='image/*'>")
+            fields = """
+              <div class="row"><label>图一（胶囊检测记录表）</label>
+                <input type="file" id="lab" accept="image/*"></div>
+              <div class="row"><label>图二（标识管理记录表）</label>
+                <input type="file" id="ident" accept="image/*"></div>"""
+        else:
+            action_url = "/api/v1/docs/batches/%d/formula/import" % work.id
+            title = "① 把成分表（xlsx）拖进来 → 导入"
+            fields = """
+              <div class="row"><label>成分表（xlsx）</label>
+                <input type="file" id="xls" accept=".xlsx,.xls"></div>
+              <div class="row"><label>批号（可选）</label>
+                <input type="text" id="lot" placeholder="如 261126-001"></div>
+              <div class="row"><label>生产日期（可选）</label>
+                <input type="date" id="date"></div>"""
+        html = (PAGE_TEMPLATE.replace("__TITLE__", title)
+                .replace("__ACTION__", action_url)
+                .replace("__KIND__", kind)
+                .replace("__FIELDS__", fields)
+                .replace("__WORK__", work.name or str(work.id))
+                .replace("__BACK__", "/web#id=%d&model=qa.doc.batch&view_type=form" % work.id))
+        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8")])
 
     @http.route(API + "/artifacts/<int:art_id>/preview", type="http", auth="user", methods=["GET"], csrf=False)
     @api
@@ -2581,7 +2627,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.90.0",
+            "module_version": "20.0.1.91.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

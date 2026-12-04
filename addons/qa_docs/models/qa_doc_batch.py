@@ -326,6 +326,20 @@ class QaDocBatch(models.Model):
                     pass
         return True
 
+    def action_upload_formula_page(self):
+        """打开独立的拖拽上传页（成分表）。"""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/upload/batch/%d?kind=formula" % self.id,
+                "target": "self"}
+
+    def action_upload_coa_page(self):
+        """打开独立的拖拽上传页（两张记录表）。"""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/upload/batch/%d?kind=coa" % self.id,
+                "target": "self"}
+
     def action_print_pdf(self):
         """打印作业单（QWeb → LibreOffice 转 PDF；本机没有 wkhtmltopdf）。"""
         self.ensure_one()

@@ -10,6 +10,7 @@
 识别只用本地 PP-OCR（services/base_ocr.py，Odoo venv 里没装时走外部解释器），不联网。
 """
 
+import base64
 import hashlib
 import io
 import os
@@ -71,6 +72,8 @@ class QaDocCoa(models.Model):
     run_at = fields.Datetime(string="填表时间", default=fields.Datetime.now)
     operator_id = fields.Many2one("res.users", default=lambda self: self.env.user)
     company_id = fields.Many2one(related="work_id.company_id", store=True, index=True)
+    lab_image = fields.Binary(string="图一（检测记录表）", attachment=True)
+    ident_image = fields.Binary(string="图二（标识记录表）", attachment=True)
     value_ids = fields.One2many("qa.doc.coa.value", "coa_id", string="印上去的值")
     note = fields.Text()
 
@@ -80,6 +83,32 @@ class QaDocCoa(models.Model):
     def _compute_name(self):
         for rec in self:
             rec.name = "CoA / %s" % (rec.work_id.name or "?")
+
+    def action_open_edit(self):
+        """审核工作台 → 打开原单（那里可逐格改值并重出 docx）。"""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window", "res_model": self._name,
+            "res_id": self.id, "view_mode": "form", "target": "current",
+            "views": [(self.env.ref("qa_docs.view_qa_doc_coa_form").id, "form")],
+            "name": "CoA（逐格改）",
+        }
+
+    def review_blocks(self):
+        """审核工作台数据：原图 + 值（通用拼装逻辑在 agent_core / platform_core）。"""
+        from odoo.addons.agent_core.tools import review as agent_review
+        from odoo.addons.platform_core.tools import preview as platform_preview
+
+        self.ensure_one()
+        rows = self.value_ids.sorted(lambda r: r.seq)
+        return agent_review.review_blocks(
+            [
+                ("图一 · 检测记录表", platform_preview.data_uri(self.lab_image)),
+                ("图二 · 标识记录表", platform_preview.data_uri(self.ident_image)),
+            ],
+            [(r.label, r.value, r.source) for r in rows],
+            title=self.name or "",
+        )
 
     def _sync_value_lines(self):
         """把 values + trace 摊成可编辑明细行（原生表单里逐格改）。"""
@@ -210,8 +239,16 @@ class QaDocCoa(models.Model):
             fh.write(payload)
 
         rec = self.search([("work_id", "=", work.id)], limit=1) or self
+        try:
+            with open(lab_path, "rb") as fh:
+                lab_b64 = base64.b64encode(fh.read())
+            with open(ident_path, "rb") as fh:
+                ident_b64 = base64.b64encode(fh.read())
+        except OSError:
+            lab_b64 = ident_b64 = False
         vals_rec = {
             "work_id": work.id,
+            "lab_image": lab_b64, "ident_image": ident_b64,
             "lab_name": os.path.basename(str(lab_name or lab_path)),
             "ident_name": os.path.basename(str(ident_name or ident_path)),
             "flavor": str(vals.get("description") or "").replace(" Capsule", "") or flavor,

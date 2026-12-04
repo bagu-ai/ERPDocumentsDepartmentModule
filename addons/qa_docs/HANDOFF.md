@@ -7,7 +7,7 @@
 品管资料：把来源文件变成**事实**，事实经**规则/模板/投影**生成**文档**，支持判定、签发、重发、作废与回查。
 负责人：资料部。只维护 `qa_doc_*` 表；依赖 `qa_base`、`platform_core`，**不得依赖** `qa_flavor` / `qa_capsule`。
 
-- 版本：20.0.1.84.0（`__manifest__.py`）
+- 版本：20.0.1.85.0（`__manifest__.py`）
 - 依赖：`qa_base`；Python 依赖 `python-docx`（`import docx`，缺了模块装不上）
 - 识别依赖：PP-OCR（`rapidocr_onnxruntime`）**不装在 Odoo 的 venv 里**——跑不起来时自动找一个装了它的解释器（本机 `D:\python\python3.13.12\python.exe`，与工作台打包内置同一套），选中的写进系统参数 `qa_docs.ocr_python`
 - 数据：`data/qa_doc_field_data.xml`（136 个字段注册）、`data/qa_doc_pct_data.xml`（PCT 两份版式登记）、`security/`（资料组权限）

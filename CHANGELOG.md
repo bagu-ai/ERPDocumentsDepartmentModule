@@ -19,6 +19,13 @@
 
 ## 1. 版本历史
 
+### [20.0.1.85.0] — 2026-12-05 — 清理旧菜单 / SPA 下线 / 审核工作台 + 组件归属
+
+- 资料模块菜单只留五步作业相关（批次作业/新建/成分核对/文档台账/待核汇总/CoA/审核工作台/配方与成分/禁用清单/字段注册/文档模板）；旧 pilot 菜单下线（数据保留）
+- /qa/docs 旧 Vue 页面改为 303 跳转 Odoo 后台批次作业（未登录跳登录页）
+- 审核工作台（§9.3）：CoA 新增 lab_image/ident_image（原图入库），并排显示「原图 + 印上去的值」，可一键打开原单逐格改
+- 组件归属：platform_core/tools/preview.py（图片 data URI）、agent_core/tools/review.py（原文+表单块拼装），qa_docs 调用
+
 ### [20.0.1.84.0] — 2026-12-05 — 打印报表改为 QWeb HTML（服务器无 wkhtmltopdf）
 
 - 1.83 的 qweb-pdf 报「Unable to find the pdf engine」：本机没装 wkhtmltopdf

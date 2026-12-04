@@ -346,4 +346,54 @@
         </field>
     </record>
     <menuitem id="menu_docs_coa" name="CoA（可逐格改）" parent="menu_docs_root" action="action_qa_doc_coa" sequence="6"/>
+    <!-- 审核工作台（§9.3：原文 + 表单并排） -->
+    <record id="view_qa_doc_coa_review" model="ir.ui.view">
+        <field name="name">qa.doc.coa.review</field>
+        <field name="model">qa.doc.coa</field>
+        <field name="arch" type="xml">
+            <form create="false" edit="false" string="审核工作台">
+                <header>
+                    <button name="action_open_edit" type="object" string="打开原单（逐格改值）" class="oe_highlight"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h2><field name="name" readonly="1"/></h2>
+                        <div class="text-muted">
+                            原单：<field name="work_id" readonly="1" options="{'no_open': False}"/>
+                        </div>
+                    </div>
+                    <div class="row" style="display:flex; gap:16px; align-items:flex-start;">
+                        <div style="flex:1 1 50%; min-width:0;">
+                            <h4>图一 · 胶囊检测记录表</h4>
+                            <field name="lab_image" widget="image" options="{'size': [0, 720]}" readonly="1"/>
+                            <h4 style="margin-top:12px">图二 · 标识管理记录表</h4>
+                            <field name="ident_image" widget="image" options="{'size': [0, 720]}" readonly="1"/>
+                        </div>
+                        <div style="flex:1 1 50%; min-width:0;">
+                            <h4>印上去的值（原单里可逐格改）</h4>
+                            <field name="value_ids" readonly="1">
+                                <list>
+                                    <field name="label"/>
+                                    <field name="value"/>
+                                    <field name="source"/>
+                                </list>
+                            </field>
+                            <div class="text-muted" style="margin-top:8px">
+                                <field name="missing_text" readonly="1" nolabel="1"/>
+                            </div>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_qa_doc_coa_review" model="ir.actions.act_window">
+        <field name="name">审核工作台</field>
+        <field name="res_model">qa.doc.coa</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_qa_doc_coa_list')}), (0, 0, {'view_mode': 'form', 'view_id': ref('view_qa_doc_coa_review')})]"/>
+    </record>
+    <menuitem id="menu_docs_review" name="审核工作台" parent="menu_docs_root" action="action_qa_doc_coa_review" sequence="7"/>
 </odoo>

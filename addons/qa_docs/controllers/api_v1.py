@@ -2531,7 +2531,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.84.0",
+            "module_version": "20.0.1.85.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }
@@ -2539,6 +2539,13 @@ class QaDocsApi(http.Controller):
     # ---- 前端页面壳 ------------------------------------------------------ #
     @http.route(["/qa/docs", "/qa/docs/<path:subpath>"], type="http", auth="public", csrf=False)
     def docs_spa(self, subpath=None, **kw):
+        # 前端已改为 Odoo 原生视图（架构文档 §9），旧 Vue 页面只做跳转
+        if request.session.uid:
+            action_id = request.env.ref("qa_docs.action_qa_doc_batch").id
+            return request.redirect("/web#action=%d&model=qa.doc.batch&view_type=list" % action_id, 303)
+        return request.redirect("/web/login?redirect=/web", 303)
+
+    def _docs_spa_legacy(self, subpath=None, **kw):
         index = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
             "static", "docs-web", "index.html",

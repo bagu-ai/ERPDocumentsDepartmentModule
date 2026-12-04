@@ -217,6 +217,39 @@ class QaDocBatch(models.Model):
         (product_raw, flavor_code), _n = next(iter(groups.items()))
         return {"product_raw": product_raw, "flavor_code": flavor_code}
 
+    def _fill_spec_defaults(self):
+        """香型没填就按产品名推（Apricot胶囊 → Apricot 香）；粒径/单粒重没填就沿用同一产品上一张单。
+
+        这几项不影响"是不是同一批货"，但 PCT / MSDS / CoA / TDS 都要；
+        全让人手打太费事，能推的先推，推不准的再改。
+        """
+        self.ensure_one()
+        upd = {}
+        if self.batch_id and not (self.flavor_name or "").strip():
+            name = (self.product_id.name or "").strip()
+            base = re.sub(r"^\[[^\]]*\]\s*", "", name)
+            # 「芳香胶囊（Apple）」这种：香型是括号里那个词；没有括号才剥后缀
+            m = re.search(r"[（(]([^）)]+)[）)]", base)
+            if m:
+                base = m.group(1).strip()
+            else:
+                base = re.sub(r"(胶囊|香精|粉末|颗粒)$", "", base).strip()
+            if base:
+                upd["flavor_name"] = base + " 香"
+        if self.product_id:
+            prev = self.search(
+                [("product_id", "=", self.product_id.id), ("id", "!=", self.id)],
+                order="id desc", limit=1,
+            )
+            if prev:
+                if not (self.particle_size or "").strip() and prev.particle_size:
+                    upd["particle_size"] = prev.particle_size
+                if not (self.unit_weight or "").strip() and prev.unit_weight:
+                    upd["unit_weight"] = prev.unit_weight
+        if upd:
+            self.write(upd)
+        return upd
+
     def _bind_draft_batch(self, choice, lot_no=None, production_date=None):
         """真落库时才建批次并挂上（预览不会走到这里）。"""
         # 产品/批次是系统按成分表自动补的主数据：资料部录入员没有 product/qa.batch 的建权，
@@ -237,6 +270,7 @@ class QaDocBatch(models.Model):
             })
         self.write({"batch_id": batch.id,
                     "flavor_code": choice.get("flavor_code") or self.flavor_code})
+        self._fill_spec_defaults()
         return batch
 
     def import_formula_sheet(self, path, apply=False, file_name=None,
@@ -267,6 +301,9 @@ class QaDocBatch(models.Model):
             choice = self._draft_choice(book)
             if apply:
                 self._bind_draft_batch(choice, lot_no=lot_no, production_date=production_date)
+        if apply:
+            # 香型/粒径/单粒重：能按产品名和上一张单推出来的先填上，人再改
+            self._fill_spec_defaults()
         notes = list(book["notes"])
         product_code = (naming.code_of(self.product_id.default_code)
                         or (self.product_id.default_code or "")

@@ -318,3 +318,53 @@ class TestFormulaImport(TransactionCase):
         finally:
             os.remove(path)
         self.assertIn("客户", str(ctx.exception))
+
+
+class TestSpecDefaults(TransactionCase):
+    """香型按产品名推、粒径/单粒重沿用同产品上一张单（20.0.1.38.0）。"""
+
+    def test_spec_defaults(self):
+        product = self.env["product.product"].create(
+            {"name": "[HU-99020-1] Apricot胶囊", "default_code": "HU-99020-1"}
+        )
+        batch = self.env["qa.batch"].create({
+            "batch_type": "capsule", "product_id": product.id,
+            "lot_no": "260101-001", "state": "running",
+        })
+        old = self.env["qa.doc.batch"].create({
+            "batch_id": batch.id, "particle_size": "3.50mm", "unit_weight": "21.00±1.50mg",
+        })
+        batch2 = self.env["qa.batch"].create({
+            "batch_type": "capsule", "product_id": product.id,
+            "lot_no": "260102-001", "state": "running",
+        })
+        new = self.env["qa.doc.batch"].create({"batch_id": batch2.id, "flavor_name": "Apricot 香"})
+        upd = new._fill_spec_defaults()
+        self.assertEqual(new.particle_size, "3.50mm")
+        self.assertEqual(new.unit_weight, "21.00±1.50mg")
+        self.assertIn("particle_size", upd)
+
+    def test_flavor_name_from_product(self):
+        product = self.env["product.product"].create(
+            {"name": "[HU-99021-1] Zworp胶囊", "default_code": "HU-99021-1"}
+        )
+        batch = self.env["qa.batch"].create({
+            "batch_type": "capsule", "product_id": product.id,
+            "lot_no": "260103-001", "state": "running",
+        })
+        work = self.env["qa.doc.batch"].create({"batch_id": batch.id})
+        work._fill_spec_defaults()
+        self.assertEqual(work.flavor_name, "Zworp 香")
+
+    def test_flavor_name_from_parenthesized_product(self):
+        """「芳香胶囊（Apple）」这种产品名：香型取括号里的词，不是整串。"""
+        product = self.env["product.product"].create(
+            {"name": "[HU-99022-1] 芳香胶囊（Apple）", "default_code": "HU-99022-1"}
+        )
+        batch = self.env["qa.batch"].create({
+            "batch_type": "capsule", "product_id": product.id,
+            "lot_no": "260104-001", "state": "running",
+        })
+        work = self.env["qa.doc.batch"].create({"batch_id": batch.id})
+        work._fill_spec_defaults()
+        self.assertEqual(work.flavor_name, "Apple 香")

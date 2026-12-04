@@ -977,10 +977,6 @@ onMounted(() => {
                     <span class="rail-label">{{ st.label }}</span>
                     <el-tag size="small" :type="stepTag(st.state)" effect="plain">{{ st.state_label }}</el-tag>
                   </div>
-                  <div class="rail-concl">
-                    <span v-if="st.code === 'check' && hasFormula" style="color: #1f7a3d">配方 {{ formulaText }}</span>
-                    <span v-else>{{ st.conclusion || '未填结论' }}</span>
-                  </div>
                   <div class="rail-foot">
                     <span>{{ st.artifacts.length }} 个产物</span>
                     <span class="muted">{{ st.updated_at || '未更新' }}</span>

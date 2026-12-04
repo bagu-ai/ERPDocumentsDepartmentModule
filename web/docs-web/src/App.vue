@@ -16,8 +16,6 @@ const nav = [
   { path: '/batches', label: '批次作业', icon: 'FolderOpened' },
   { path: '/documents', label: '文档台账', icon: 'Document' },
   { path: '/checks', label: '待核汇总', icon: 'DataAnalysis' },
-  { path: '/facts/new', label: '事实录入', icon: 'EditPen' },
-  { path: '/facts', label: '事实列表', icon: 'Tickets' },
   { path: '/banlists', label: '禁用清单', icon: 'Warning' },
   { path: '/formulas', label: '配方成分', icon: 'Files' },
 ]

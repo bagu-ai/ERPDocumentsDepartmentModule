@@ -1,1 +1,0 @@
-function r(o){if(!o)return[];const t=new Map;for(const n of String(o).split(",")){const e=n.trim();e&&t.set(e,(t.get(e)||0)+1)}return[...t.entries()].map(([n,e])=>({label:n,count:e}))}function s(o){const t=r(o);return t.length?t.map(n=>n.count>1?n.label+" ×"+n.count:n.label).join(" · "):""}export{s as a,r};

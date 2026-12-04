@@ -44,14 +44,14 @@ function stateTag(state) {
 
     <div class="stat-grid" v-if="data">
       <div class="stat accent">
-        <div class="label">文档总数</div>
-        <div class="value">{{ data.documents.total }}</div>
-        <div class="sub">草稿 {{ data.documents.draft }} · 已签发 {{ data.documents.issued }} · 作废 {{ data.documents.void }}</div>
+        <div class="label">作业单</div>
+        <div class="value">{{ data.batches.total }}</div>
+        <div class="sub">进行中 {{ data.batches.running }} · 已完成 {{ data.batches.done }} · 作废 {{ data.batches.void }}</div>
       </div>
       <div class="stat warn">
-        <div class="label">待补判定</div>
-        <div class="value">{{ data.checks.pending }}</div>
-        <div class="sub">判定合计 {{ data.checks.total }} · 不合格 {{ data.checks.fail }}</div>
+        <div class="label">待走步骤</div>
+        <div class="value">{{ data.batches.todo }}</div>
+        <div class="sub">产出的文件 {{ data.batches.artifacts }} 个</div>
       </div>
       <div class="stat ok">
         <div class="label">事实条目</div>
@@ -81,7 +81,34 @@ function stateTag(state) {
 
     <div class="card" v-if="data">
       <div class="card-head">
-        <h2>待核汇总（未测完的文档）</h2>
+        <h2>最近作业单</h2>
+        <el-button link type="primary" @click="router.push('/batches')">进入批次作业</el-button>
+      </div>
+      <div class="card-body tight">
+        <el-table :data="data.batches.recent" size="small" empty-text="还没有作业单">
+          <el-table-column label="作业单" min-width="230">
+            <template #default="{ row }">
+              <el-link type="primary" class="mono" @click="router.push(`/batches/${row.id}`)">{{ row.name }}</el-link>
+              <el-tag size="small" :type="stateTag(row.state)" effect="light" style="margin-left: 6px">{{ row.state_label }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="产品" min-width="170" show-overflow-tooltip>
+            <template #default="{ row }">{{ (row.product && row.product.name) || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="批号" width="120">
+            <template #default="{ row }"><span class="mono">{{ row.lot_no || '—' }}</span></template>
+          </el-table-column>
+          <el-table-column label="进度" width="80" align="center">
+            <template #default="{ row }">{{ row.step_done }}/{{ row.step_total }}</template>
+          </el-table-column>
+          <el-table-column label="产物" width="70" align="right" prop="artifact_count" />
+        </el-table>
+      </div>
+    </div>
+
+    <div class="card" v-if="data && data.documents.total">
+      <div class="card-head">
+        <h2>历史登记文档（旧 pilot）</h2>
         <el-button link type="primary" @click="router.push('/checks')">查看全部</el-button>
       </div>
       <div class="card-body tight">

@@ -314,8 +314,33 @@ class QaDocsApi(http.Controller):
         Summary = request.env["qa.doc.check.summary"]
         Banlist = request.env["qa.doc.banlist"]
         Line = request.env["qa.doc.banlist.line"]
+        Work = request.env["qa.doc.batch"]
+        Artifact = request.env["qa.doc.batch.artifact"]
         pending_rows = Summary.search([("pending_count", ">", 0)], order="pending_count desc", limit=5)
+        works = Work.search([("active", "=", True)])
+        todo_works = works.filtered(
+            lambda w: w.state != "void"
+            and any(s.state not in ("done", "skip") for s in w.step_ids)
+        )
         return {
+            "batches": {
+                "total": len(works),
+                "running": len(works.filtered(lambda w: w.state == "running")),
+                "done": len(works.filtered(lambda w: w.state == "done")),
+                "void": len(works.filtered(lambda w: w.state == "void")),
+                "artifacts": Artifact.search_count([]),
+                "todo": len(todo_works),
+                "recent": [
+                    {
+                        "id": w.id, "name": s(w.name), "state": w.state,
+                        "state_label": selection(w, "state"),
+                        "product": m2o(w.product_id), "lot_no": s(w.lot_no),
+                        "step_done": w.step_done_count, "step_total": w.step_total,
+                        "artifact_count": w.artifact_count,
+                    }
+                    for w in works.sorted(lambda r: r.id, reverse=True)[:6]
+                ],
+            },
             "documents": {
                 "total": Doc.search_count([]),
                 "draft": Doc.search_count([("state", "=", "draft")]),
@@ -2294,7 +2319,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.67.0",
+            "module_version": "20.0.1.68.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

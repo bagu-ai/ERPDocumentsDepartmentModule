@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import PageHeader from '../components/PageHeader.vue'
 import { api } from '../api'
+import { renderAsync } from 'docx-preview'
+import * as XLSX from 'xlsx'
 
 const loading = ref(false)
 const rows = ref([])
@@ -10,7 +12,7 @@ const total = ref(0)
 const byStep = ref({})
 const byMarket = ref({})
 const query = reactive({ q: '', work_state: '', step_code: '', market: '', page: 1, page_size: 30 })
-const preview = reactive({ visible: false, loading: false, data: null, art: null })
+const preview = reactive({ visible: false, loading: false, data: null, art: null, file: null, kind: '', sheets: [], rendered: false })
 const downloading = ref(0)
 
 function toBlob(b64) {
@@ -40,13 +42,46 @@ async function downloadArtifact(row) {
   }
 }
 
+function b64ToBytes(b64) {
+  const bin = atob(b64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+  return bytes
+}
+
 async function viewArtifact(row) {
   preview.visible = true
   preview.loading = true
   preview.data = null
   preview.art = row
+  preview.rendered = false
   try {
-    preview.data = await api.artifactPreview(row.id)
+    const got = await api.artifactFile(row.id)
+    preview.file = got
+    await new Promise((r) => setTimeout(r, 30))
+    const host = document.getElementById('artifact-preview-host')
+    if (host) host.innerHTML = ''
+    const name = (got.file_name || row.file_name || '').toLowerCase()
+    if (name.endsWith('.docx')) {
+      if (host) {
+        await renderAsync(b64ToBytes(got.content_base64), host, null, {
+          className: 'docx',
+          inWrapper: true,
+          ignoreWidth: false,
+          ignoreHeight: false,
+          breakPages: true,
+          experimental: true,
+        })
+      }
+      preview.kind = 'docx'
+    } else if (name.endsWith('.xlsx')) {
+      const wb = XLSX.read(b64ToBytes(got.content_base64), { type: 'array' })
+      preview.sheets = wb.SheetNames.map((n) => ({ name: n, html: XLSX.utils.sheet_to_html(wb.Sheets[n]) }))
+      preview.kind = 'xlsx'
+    } else {
+      preview.kind = 'other'
+    }
+    preview.rendered = true
   } catch (e) {
     ElMessage.error(e.message || '预览失败')
   } finally {
@@ -133,6 +168,14 @@ onMounted(load)
             <span class="mono">{{ row.work ? row.work.name : '—' }}</span>
             <el-tag v-if="row.work && row.work.state === 'void'" type="info" size="small" style="margin-left: 6px">已作废</el-tag>
           </template>
+
+<style scoped>
+.docx-host { background: #fff; padding: 12px; }
+.docx-host :deep(.docx-wrapper) { background: #fff; padding: 0; }
+.docx-host :deep(.docx-wrapper > section.docx) { box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); margin-bottom: 14px; }
+.xlsx-host :deep(table) { border-collapse: collapse; font-size: 12px; }
+.xlsx-host :deep(td), .xlsx-host :deep(th) { border: 1px solid #d9dde3; padding: 3px 6px; }
+</style>
         </el-table-column>
         <el-table-column label="步骤" width="90" prop="step_code" />
         <el-table-column label="去向" width="90">
@@ -170,33 +213,19 @@ onMounted(load)
         />
       </div>
     </div>
-    <el-dialog v-model="preview.visible" :title="preview.art ? preview.art.file_name : '文件预览'" width="900px" top="6vh">
-      <div v-loading="preview.loading" style="max-height: 66vh; overflow: auto">
-        <template v-if="preview.data">
-          <div v-if="preview.data.kind === 'docx'">
-            <template v-for="(block, bi) in preview.data.blocks" :key="bi">
-              <p v-if="block.type === 'p'" style="margin: 4px 0">{{ block.text }}</p>
-              <table v-else-if="block.type === 'table'" style="border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12px">
-                <tr v-for="(tr, ri) in block.rows" :key="ri">
-                  <td v-for="(td, ci) in tr" :key="ci" style="border: 1px solid #d9dde3; padding: 3px 6px">{{ td }}</td>
-                </tr>
-              </table>
-            </template>
+    <el-dialog v-model="preview.visible" :title="preview.art ? preview.art.file_name : '文件预览'" width="1000px" top="4vh" destroy-on-close>
+      <div v-loading="preview.loading" style="max-height: 74vh; overflow: auto; background: #f3f4f6; padding: 10px">
+        <div v-show="preview.kind === 'docx'" id="artifact-preview-host" class="docx-host"></div>
+        <template v-if="preview.kind === 'xlsx'">
+          <div v-for="sheet in preview.sheets" :key="sheet.name" style="background: #fff; margin-bottom: 12px; padding: 8px">
+            <div style="font-weight: 600; margin-bottom: 6px">{{ sheet.name }}</div>
+            <div v-html="sheet.html" class="xlsx-host"></div>
           </div>
-          <div v-else-if="preview.data.kind === 'xlsx'">
-            <div v-for="sheet in preview.data.sheets" :key="sheet.name" style="margin-bottom: 14px">
-              <div style="font-weight: 600; margin-bottom: 4px">{{ sheet.name }}</div>
-              <table style="border-collapse: collapse; width: 100%; font-size: 12px">
-                <tr v-for="(tr, ri) in sheet.rows" :key="ri">
-                  <td v-for="(td, ci) in tr" :key="ci" style="border: 1px solid #d9dde3; padding: 3px 6px; white-space: nowrap">{{ td }}</td>
-                </tr>
-              </table>
-            </div>
-          </div>
-          <div v-else class="muted">{{ preview.data.note || '这个类型暂不支持网页预览，直接下载打开。' }}</div>
         </template>
+        <div v-if="preview.kind === 'other'" class="muted">这个类型暂不支持网页预览，直接下载打开。</div>
       </div>
       <template #footer>
+        <span class="muted" style="margin-right: auto; font-size: 12px">{{ preview.file ? ((preview.file.size / 1024).toFixed(1) + ' KB · ' + preview.file.sha256.slice(0, 12) + '…') : '' }}</span>
         <el-button @click="preview.visible = false">关闭</el-button>
         <el-button type="primary" :loading="!!downloading" @click="preview.art && downloadArtifact(preview.art)">下载</el-button>
       </template>

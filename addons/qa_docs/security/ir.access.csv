@@ -4,6 +4,7 @@ access_qa_doc_source_manager,qa.doc.source manager,qa.doc.source,qa_docs.group_d
 access_qa_doc_slice_user,qa.doc.source.slice user,qa.doc.source.slice,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
 access_qa_doc_formula_wiz,qa.doc.formula.import.wizard,qa.doc.formula.import.wizard,qa_docs.group_docs_user,crud,
 access_qa_doc_coa_wiz,qa.doc.coa.wizard,qa.doc.coa.wizard,qa_docs.group_docs_user,crud,
+access_qa_doc_coa_value,qa.doc.coa.value,qa.doc.coa.value,qa_docs.group_docs_user,crud,
 access_qa_doc_fact_user,qa.doc.fact user,qa.doc.fact,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
 access_qa_doc_fact_manager,qa.doc.fact manager,qa.doc.fact,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
 access_qa_doc_formula_user,qa.doc.formula user,qa.doc.formula,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"

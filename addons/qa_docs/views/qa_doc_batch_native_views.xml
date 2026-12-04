@@ -26,6 +26,7 @@
             <form string="作业单">
                 <header>
                     <button name="action_formula_wizard" type="object" string="① 导入成分表" class="oe_highlight" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_screen" type="object" string="① 成分核对" invisible="state not in ('draft', 'running')"/>
                     <button name="action_pct" type="object" string="② 出 PCT" invisible="state not in ('draft', 'running')"/>
                     <button name="action_msds" type="object" string="③ 出 MSDS" invisible="state not in ('draft', 'running')"/>
                     <button name="action_coa_wizard" type="object" string="④ 出 CoA" invisible="state not in ('draft', 'running')"/>
@@ -62,6 +63,20 @@
                                     <field name="state" widget="badge"/>
                                     <field name="conclusion"/>
                                     <field name="updated_at"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="成分核对" name="screen">
+                            <field name="screen_ids" readonly="1">
+                                <list>
+                                    <field name="market"/>
+                                    <field name="list_text"/>
+                                    <field name="total_count"/>
+                                    <field name="hit_count"/>
+                                    <field name="suspect_count"/>
+                                    <field name="clear_count"/>
+                                    <field name="verdict_label"/>
+                                    <field name="run_at"/>
                                 </list>
                             </field>
                         </page>
@@ -166,4 +181,168 @@
               action="action_qa_doc_batch" sequence="1"/>
     <menuitem id="menu_docs_batch_new" name="新建作业单" parent="menu_docs_root"
               action="action_qa_doc_batch_new" sequence="2"/>
+    <!-- ① 成分核对（结果明细） -->
+    <record id="view_qa_doc_screen_tree" model="ir.ui.view">
+        <field name="name">qa.doc.screen.list</field>
+        <field name="model">qa.doc.screen</field>
+        <field name="arch" type="xml">
+            <list create="false" edit="false">
+                <field name="work_id"/>
+                <field name="market"/>
+                <field name="list_text"/>
+                <field name="total_count"/>
+                <field name="hit_count"/>
+                <field name="suspect_count"/>
+                <field name="clear_count"/>
+                <field name="verdict_label"/>
+                <field name="run_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_screen_form" model="ir.ui.view">
+        <field name="name">qa.doc.screen.form</field>
+        <field name="model">qa.doc.screen</field>
+        <field name="arch" type="xml">
+            <form create="false" edit="false">
+                <sheet>
+                    <h1><field name="name" readonly="1"/></h1>
+                    <group>
+                        <group>
+                            <field name="work_id"/>
+                            <field name="market"/>
+                            <field name="list_text"/>
+                            <field name="verdict_label"/>
+                        </group>
+                        <group>
+                            <field name="run_at"/>
+                            <field name="file_name"/>
+                            <field name="file_size"/>
+                            <field name="note"/>
+                        </group>
+                    </group>
+                    <field name="line_ids" readonly="1">
+                        <list>
+                            <field name="seq"/>
+                            <field name="name_cn"/>
+                            <field name="name_en"/>
+                            <field name="cas_no"/>
+                            <field name="pct"/>
+                            <field name="verdict" widget="badge" decoration-danger="verdict == 'hit'" decoration-warning="verdict == 'suspect'" decoration-success="verdict == 'clear'"/>
+                            <field name="entry_display"/>
+                            <field name="basis"/>
+                            <field name="score"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_doc_screen" model="ir.actions.act_window">
+        <field name="name">成分核对</field>
+        <field name="res_model">qa.doc.screen</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_docs_screen" name="成分核对" parent="menu_docs_root" action="action_qa_doc_screen" sequence="3"/>
+
+    <!-- 文档台账（批次产物） -->
+    <record id="view_qa_doc_artifact_tree" model="ir.ui.view">
+        <field name="name">qa.doc.batch.artifact.list</field>
+        <field name="model">qa.doc.batch.artifact</field>
+        <field name="arch" type="xml">
+            <list create="false" edit="false">
+                <field name="work_id"/>
+                <field name="step_code"/>
+                <field name="market"/>
+                <field name="file_name"/>
+                <field name="file_size"/>
+                <field name="generated_at"/>
+                <button name="action_download" type="object" string="下载" icon="fa-download"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_qa_doc_artifact" model="ir.actions.act_window">
+        <field name="name">文档台账</field>
+        <field name="res_model">qa.doc.batch.artifact</field>
+        <field name="view_mode">list</field>
+        <field name="domain">[]</field>
+        <field name="context">{'search_default_group_step': 0}</field>
+    </record>
+    <menuitem id="menu_docs_ledger" name="文档台账" parent="menu_docs_root" action="action_qa_doc_artifact" sequence="4"/>
+
+    <!-- 待核汇总（没走完五步的单） -->
+    <record id="action_qa_doc_batch_todo" model="ir.actions.act_window">
+        <field name="name">待核汇总</field>
+        <field name="res_model">qa.doc.batch</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', '!=', 'void'), ('step_ids.state', 'not in', ['done', 'skip'])]</field>
+    </record>
+    <menuitem id="menu_docs_todo" name="待核汇总" parent="menu_docs_root" action="action_qa_doc_batch_todo" sequence="5"/>
+
+    <!-- ④ CoA：逐格编辑 -->
+    <record id="view_qa_doc_coa_form" model="ir.ui.view">
+        <field name="name">qa.doc.coa.form</field>
+        <field name="model">qa.doc.coa</field>
+        <field name="arch" type="xml">
+            <form create="false" edit="true">
+                <header>
+                    <button name="action_save_values" type="object" string="存下（按新值重出）" class="oe_highlight"/>
+                </header>
+                <sheet>
+                    <h1><field name="name" readonly="1"/></h1>
+                    <group>
+                        <group>
+                            <field name="work_id" readonly="1"/>
+                            <field name="product_code"/>
+                            <field name="lot"/>
+                            <field name="issue"/>
+                            <field name="file_name" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="lab_name" readonly="1"/>
+                            <field name="ident_name" readonly="1"/>
+                            <field name="file_size" readonly="1"/>
+                            <field name="run_at" readonly="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="印上去的值" name="values">
+                            <field name="value_ids">
+                                <list editable="bottom">
+                                    <field name="seq" readonly="1"/>
+                                    <field name="label" readonly="1"/>
+                                    <field name="value"/>
+                                    <field name="source" readonly="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="缺失与告警" name="notes">
+                            <field name="missing_text" readonly="1"/>
+                            <field name="warn_text" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_qa_doc_coa" model="ir.actions.act_window">
+        <field name="name">CoA</field>
+        <field name="res_model">qa.doc.coa</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="view_qa_doc_coa_list" model="ir.ui.view">
+        <field name="name">qa.doc.coa.list</field>
+        <field name="model">qa.doc.coa</field>
+        <field name="arch" type="xml">
+            <list create="false">
+                <field name="name"/>
+                <field name="work_id"/>
+                <field name="product_code"/>
+                <field name="lot"/>
+                <field name="issue"/>
+                <field name="file_name"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <menuitem id="menu_docs_coa" name="CoA（可逐格改）" parent="menu_docs_root" action="action_qa_doc_coa" sequence="6"/>
 </odoo>

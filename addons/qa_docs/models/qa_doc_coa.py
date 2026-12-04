@@ -22,6 +22,19 @@ from odoo.tools import config as odoo_config
 from ..services import base_ocr, coa_ocr
 from ..services.docx_writer import coa, naming
 
+# 「CoA 上印什么」那张表用的人的字段名（原生表单里逐格编辑时显示）
+COA_VALUE_LABELS = [
+    ("product_code", "产品编号"), ("lot", "生产批次"), ("description", "品名（香型 + 剂型）"),
+    ("appearance", "外观（颜色 + 剂型）"), ("odor", "气味"), ("mfg", "生产日期"),
+    ("exp", "有效期"), ("retest", "复检日期"), ("shelf_life", "保质期"),
+    ("packaging", "包装规格"), ("click_avg", "压力值均值"), ("click_spec", "压力值范围"),
+    ("click_rate", "压力值合格率%"), ("break_spec", "压陷量范围"), ("break_result", "压陷量实测"),
+    ("diameter_avg", "粒径均值"), ("diameter_spec", "粒径范围"), ("diameter_rate", "粒径合格率%"),
+    ("weight_spec", "单粒重范围"), ("weight_result", "单粒重实测"),
+    ("shape_spec", "粒形规格"), ("shape_result", "粒形实测"),
+    ("issue", "签发日期"), ("lister", "制表人"), ("audit", "审核人"),
+]
+
 MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _MODULE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE = os.path.join(_MODULE_DIR, "static", "docx", "coa.docx")
@@ -58,6 +71,7 @@ class QaDocCoa(models.Model):
     run_at = fields.Datetime(string="填表时间", default=fields.Datetime.now)
     operator_id = fields.Many2one("res.users", default=lambda self: self.env.user)
     company_id = fields.Many2one(related="work_id.company_id", store=True, index=True)
+    value_ids = fields.One2many("qa.doc.coa.value", "coa_id", string="印上去的值")
     note = fields.Text()
 
     _uniq = models.Constraint("unique (work_id)", "一张作业单只留最近一份 CoA")
@@ -66,6 +80,36 @@ class QaDocCoa(models.Model):
     def _compute_name(self):
         for rec in self:
             rec.name = "CoA / %s" % (rec.work_id.name or "?")
+
+    def _sync_value_lines(self):
+        """把 values + trace 摊成可编辑明细行（原生表单里逐格改）。"""
+        self.ensure_one()
+        Line = self.env["qa.doc.coa.value"]
+        Line.search([("coa_id", "=", self.id)]).unlink()
+        vals = self.values or {}
+        trace = self.trace or {}
+        src_map = {"lab": "图一", "ident": "图二", "calc": "推算"}
+        rows = []
+        seq = 0
+        for key, label in COA_VALUE_LABELS:
+            if key not in vals:
+                continue
+            seq += 1
+            rows.append({
+                "coa_id": self.id, "seq": seq, "key": key, "label": label,
+                "value": str(vals.get(key) or ""),
+                "source": src_map.get(trace.get(key), "手填"),
+            })
+        if rows:
+            Line.create(rows)
+
+    def action_save_values(self):
+        """明细改完 → 写回 values 并按新值重出 docx。"""
+        self.ensure_one()
+        patch = {line.key: line.value for line in self.value_ids}
+        self.update_values(patch)
+        self._sync_value_lines()
+        return True
 
     @staticmethod
     def _safe(text):
@@ -207,6 +251,10 @@ class QaDocCoa(models.Model):
             ("F91", vals.get("audit"), "", "", "none"),
         ])
         work._fact_doc_status("F63_DOC", file_name)
+        try:
+            rec._sync_value_lines()
+        except Exception:  # noqa: BLE001
+            pass
         return {
             "coa": self._as_result(rec, vals, missing, lab_sheet, ident_sheet, trace, file_name),
             "work": work,
@@ -294,6 +342,10 @@ class QaDocCoa(models.Model):
         self._store_attachment(payload, file_name)
         self._store_artifact(sha)
         work._apply_coa_conclusion()
+        try:
+            self._sync_value_lines()
+        except Exception:  # noqa: BLE001
+            pass
         return self
 
     def export_bytes(self):
@@ -312,3 +364,17 @@ class QaDocCoa(models.Model):
         buf = io.BytesIO()
         doc.save(buf)
         return self.file_name or "COA.docx", buf.getvalue()
+
+class QaDocCoaValue(models.Model):
+    """CoA 一个印上去的值：原生表单里逐格改，存下就按新值重出 docx。"""
+
+    _name = "qa.doc.coa.value"
+    _description = "CoA 印上去的值"
+    _order = "coa_id, seq"
+
+    coa_id = fields.Many2one("qa.doc.coa", required=True, ondelete="cascade", index=True)
+    seq = fields.Integer(default=1, required=True)
+    key = fields.Char(string="字段键", required=True)
+    label = fields.Char(string="记录表上那一项", required=True)
+    value = fields.Char(string="印上去的值")
+    source = fields.Char(string="从哪儿来")

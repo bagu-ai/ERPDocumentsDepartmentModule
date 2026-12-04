@@ -211,6 +211,15 @@ class QaDocBatch(models.Model):
             "name": "导入成分表",
         }
 
+    def action_screen(self):
+        """① 成分核对：客户版 + 海关版各跑一次（禁用清单逐行比）。"""
+        self.ensure_one()
+        Screen = self.env["qa.doc.screen"]
+        for market in ("customer", "customs"):
+            Screen.run_for_work(self, market)
+        self._apply_screen_conclusion()
+        return True
+
     def action_pct(self):
         self.ensure_one()
         Pct = self.env["qa.doc.pct"]

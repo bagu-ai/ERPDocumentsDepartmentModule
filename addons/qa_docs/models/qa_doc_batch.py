@@ -592,8 +592,80 @@ class QaDocBatch(models.Model):
             Pct.run_for_work(self, market)
         return self.action_open_artifacts("pct")
 
+    def action_fill_msds_section9(self):
+        """MSDS 第9部分：从 CoA、资料参数、上一张同产品的单子带出来（能带多少带多少）。"""
+        self.ensure_one()
+        vals = {}
+        coa = self.env["qa.doc.coa"].search([("work_id", "=", self.id)], limit=1)
+
+        def coa_val(key):
+            """CoA 的字段都在 values(JSON) / 可编辑明细行里，没有独立列。"""
+            if not coa:
+                return ""
+            got = ""
+            if isinstance(coa.values, dict):
+                got = (coa.values.get(key) or "").strip()
+            if not got:
+                line = coa.value_ids.filtered(lambda r: r.key == key)[:1]
+                got = (line.value or "").strip() if line else ""
+            return got
+
+        if coa:
+            appearance = coa_val("appearance")
+            if appearance and not self.msds_appearance:
+                vals["msds_appearance"] = appearance
+            weight = coa_val("weight_result")
+            if weight and not self.msds_cap_mg:
+                m = re.search(r"\d+(?:\.\d+)?", weight)
+                if m:
+                    vals["msds_cap_mg"] = m.group(0)
+        if not self.msds_cap_mg and self.unit_weight:
+            m = re.search(r"\d+(?:\.\d+)?", str(self.unit_weight))
+            if m:
+                vals["msds_cap_mg"] = m.group(0)
+        # 密度 / 溶解度 / pH：这三项是产品的固有值，照上一张同产品的单子抄
+        if self.product_id and not all(
+            (self.msds_density, self.msds_solubility, self.msds_ph)
+        ):
+            prev = self.search([
+                ("product_id", "=", self.product_id.id),
+                ("id", "!=", self.id),
+                ("msds_density", "!=", False),
+            ], order="id desc", limit=1)
+            if prev:
+                for fld in ("msds_density", "msds_solubility", "msds_ph", "msds_appearance"):
+                    if not self[fld] and prev[fld]:
+                        vals[fld] = prev[fld]
+        if not self.msds_maker:
+            lister = ""
+            if coa and isinstance(coa.values, dict):
+                lister = (coa.values.get("lister") or "").strip()
+            vals["msds_maker"] = lister or self.env.user.name
+        if not self.msds_date:
+            vals["msds_date"] = fields.Date.today()
+        if vals:
+            self.write(vals)
+        missing = [label for fld, label in (
+            ("msds_density", "密度"), ("msds_solubility", "溶解度"),
+            ("msds_appearance", "外观"), ("msds_ph", "pH"),
+            ("msds_cap_mg", "单粒胶囊重"),
+        ) if not self[fld]]
+        if missing:
+            raise UserError(
+                "第9部分还差：%s。\n\n"
+                "这些指标记录表/CoA 上不一定有，请在「MSDS 第9部分参数」里手填；"
+                "填过一次后，同产品的下一张单会自动带出来。"
+                % "、".join(missing)
+            )
+        return True
+
     def action_msds(self):
         self.ensure_one()
+        try:
+            self.action_fill_msds_section9()
+        except UserError:
+            # 缺项不拦着出 MSDS：文档里留空，页面上再提示
+            pass
         self.env["qa.doc.msds"].run_for_work(self)
         return self.action_open_artifacts("msds")
 

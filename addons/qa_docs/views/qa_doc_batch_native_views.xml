@@ -113,6 +113,10 @@
                             </field>
                         </page>
                         <page string="MSDS 第9部分参数" name="msds">
+                            <div class="mb-2">
+                                <button name="action_fill_msds_section9" type="object" string="从 CoA / 资料参数带出来" class="oe_highlight"/>
+                                <span class="text-muted ms-2">密度/溶解度/pH 是产品固有值，填一次后同产品下一张单自动带</span>
+                            </div>
                             <group>
                                 <field name="msds_density"/>
                                 <field name="msds_solubility"/>

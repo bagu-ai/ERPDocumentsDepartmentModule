@@ -246,9 +246,25 @@ class QaDocBatch(models.Model):
             "name": "导入成分表",
         }
 
+    def action_save_params(self):
+        """把「资料参数」存下来（编号/商品名/粒径/单粒重）。"""
+        self.ensure_one()
+        self.write({
+            "trade_name": self.trade_name,
+            "flavor_code": self.flavor_code,
+            "flavor_name": self.flavor_name,
+            "particle_size": self.particle_size,
+            "unit_weight": self.unit_weight,
+        })
+        return True
+
     def action_screen(self):
         """① 成分核对：客户版 + 海关版各跑一次（禁用清单逐行比）。"""
         self.ensure_one()
+        if not self.env["qa.doc.formula"].search_count([("work_id", "=", self.id)]):
+            raise UserError("还没有成分表：先用「① 拖拽导入成分表」把配方表导入（导入即保存）。")
+        if not (self.flavor_code or self.product_id or self.trade_name):
+            raise UserError("先填「香精编号」（或商品名）并点「保存资料参数」，再做成分核对。")
         Screen = self.env["qa.doc.screen"]
         for market in ("customer", "customs"):
             Screen.run_for_work(self, market)

@@ -53,6 +53,7 @@
                             <field name="flavor_name"/>
                             <field name="particle_size"/>
                             <field name="unit_weight"/>
+                            <button name="action_save_params" type="object" string="保存资料参数" class="oe_highlight" colspan="2"/>
                         </group>
                     </group>
                     <notebook>

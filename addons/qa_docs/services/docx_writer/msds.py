@@ -1493,8 +1493,35 @@ def find_section2_table(doc):
             continue
         head = t.rows[0].cells[0].text.lower()
         if "1272/2008" in head or "clp" in head:
+            _tidy_section2_head(t)
             return t
     return None
+
+
+def _tidy_section2_head(tbl) -> None:
+    """表头那格（根据第 1272/2008 号法规…）统一成左对齐、无缩进、无字符间距。
+
+    模板是工位从 Word 里存的，表头格带着段落缩进和 run 级字符间距；
+    中英混排（中文 + 1272/2008 + CLP）渲染出来就会这儿宽那儿窄，看着没对齐。
+    """
+    try:
+        cell = tbl.rows[0].cells[0]
+    except (IndexError, AttributeError):
+        return
+    for p in cell.paragraphs:
+        pf = p.paragraph_format
+        pf.alignment = 0          # LEFT
+        pf.left_indent = None
+        pf.first_line_indent = None
+        pf.right_indent = None
+        for r in p.runs:
+            rPr = r._r.find(
+                "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rPr")
+            if rPr is None:
+                continue
+            for spacing in rPr.findall(
+                    "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}spacing"):
+                rPr.remove(spacing)
 
 
 def _lang_of_tbl(tbl) -> str:

@@ -19,6 +19,18 @@
 
 ## 1. 版本历史
 
+### [20.0.1.74.0] — 2026-12-04 — 修 PDF 接口 500（ir.config_parameter 取参数写法）
+
+- Odoo 20 的 ir.config_parameter 没有 get_param：改成 search([(key,=,…)]).value
+- /artifacts/<id>/pdf 现在能正常返回「服务器没装 LibreOffice」的可读提示（装好后自动转）
+
+### [20.0.1.73.0] — 2026-12-04 — 台账预览走 LibreOffice 转 PDF（整份文档 1:1）
+
+- 新增 `GET /artifacts/<id>/pdf`：soffice --headless 转 PDF，按 sha256 缓存在 data_dir/qa_docs/pdf_cache
+- office 路径可用系统参数 `qa_docs.soffice_path` 指定，默认找 Program Files 下 soffice.exe
+- 前端「查看」优先走 PDF（iframe 内嵌浏览器 PDF 阅读器），转不了再退回 docx-preview 渲染
+- 本机已装 LibreOffice 26.8.3（winget: TheDocumentFoundation.LibreOffice）
+
 ### [20.0.1.72.0] — 2026-12-04 — 台账预览按整份文档渲染（docx-preview / SheetJS）
 
 - 原先只抽正文文字，看着像摘要；现在 docx 用 docx-preview 按页渲染（版式/表格/字体），xlsx 用 SheetJS 渲染成表格

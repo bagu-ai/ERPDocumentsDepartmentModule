@@ -1091,6 +1091,71 @@ class QaDocsApi(http.Controller):
             "content_base64": base64.b64encode(data).decode("ascii"),
         }
 
+    @staticmethod
+    def _soffice_path():
+        param = request.env["ir.config_parameter"].sudo().search(
+            [("key", "=", "qa_docs.soffice_path")], limit=1)
+        path = param.value if param else None
+        if path and os.path.exists(path):
+            return path
+        for guess in (
+            r"C:\Program Files\LibreOffice\program\soffice.exe",
+            r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+            r"D:\LibreOffice\program\soffice.exe",
+        ):
+            if os.path.exists(guess):
+                return guess
+        return None
+
+    @http.route(API + "/artifacts/<int:art_id>/pdf", type="http", auth="user", methods=["GET"], csrf=False)
+    @api
+    def artifact_pdf(self, art_id, **kw):
+        """docx/xlsx → PDF（LibreOffice 无头转换，按 sha256 缓存），网页里 1:1 看版式。"""
+        import shutil
+        import subprocess
+        import tempfile
+
+        art = request.env["qa.doc.batch.artifact"].browse(art_id).exists()
+        if not art:
+            raise UserError("这个产物不存在或已删除。")
+        data = self._artifact_bytes(art)
+        if data is None:
+            raise UserError("磁盘上的文件不在了，请在对应的步骤重新生成一次。")
+        sha = hashlib.sha256(data).hexdigest()
+        cache_dir = os.path.join(odoo_config["data_dir"], "qa_docs", "pdf_cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        cached = os.path.join(cache_dir, sha + ".pdf")
+        if os.path.exists(cached):
+            with open(cached, "rb") as fh:
+                pdf = fh.read()
+            return {"file_name": os.path.splitext(art.file_name)[0] + ".pdf",
+                    "size": len(pdf), "content_base64": base64.b64encode(pdf).decode("ascii"),
+                    "cached": True}
+        soffice = self._soffice_path()
+        if not soffice:
+            raise UserError("服务器没装 LibreOffice，暂时只能下载后用 Word 看（装好后可在系统参数 qa_docs.soffice_path 指定路径）。")
+        suffix = os.path.splitext(art.file_name or "")[1] or ".docx"
+        tmpdir = tempfile.mkdtemp(prefix="qa_docs_pdf_")
+        try:
+            src = os.path.join(tmpdir, "src" + suffix)
+            with open(src, "wb") as fh:
+                fh.write(data)
+            cmd = [soffice, "--headless", "--norestore", "--convert-to", "pdf",
+                   "--outdir", tmpdir, src]
+            proc = subprocess.run(cmd, capture_output=True, timeout=180)
+            out_pdf = os.path.join(tmpdir, "src.pdf")
+            if not os.path.exists(out_pdf):
+                raise UserError("转 PDF 失败：%s" % (proc.stderr or proc.stdout or b"")[:200].decode("utf-8", "ignore"))
+            with open(out_pdf, "rb") as fh:
+                pdf = fh.read()
+            with open(cached, "wb") as fh:
+                fh.write(pdf)
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        return {"file_name": os.path.splitext(art.file_name)[0] + ".pdf",
+                "size": len(pdf), "content_base64": base64.b64encode(pdf).decode("ascii"),
+                "cached": False}
+
     @http.route(API + "/artifacts/<int:art_id>/preview", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def artifact_preview(self, art_id, **kw):
@@ -2422,7 +2487,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.72.0",
+            "module_version": "20.0.1.74.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

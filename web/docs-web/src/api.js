@@ -208,6 +208,7 @@ export const api = {
   // 开一张空白作业单（产品/批次等第①步导入成分表时自动认）
   blankBatch: (body) => request('/batches/blank', { method: 'POST', body: body || {} }),
   artifactFile: (id) => request(`/artifacts/${id}/file`),
+  artifactPdf: (id) => request(`/artifacts/${id}/pdf`),
   artifactPreview: (id) => request(`/artifacts/${id}/preview`),
   // 待核汇总·批次作业（未走完五步的作业单）
   workTodos: () => request('/work-todos'),

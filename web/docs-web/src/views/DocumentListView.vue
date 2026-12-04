@@ -12,7 +12,7 @@ const total = ref(0)
 const byStep = ref({})
 const byMarket = ref({})
 const query = reactive({ q: '', work_state: '', step_code: '', market: '', page: 1, page_size: 30 })
-const preview = reactive({ visible: false, loading: false, data: null, art: null, file: null, kind: '', sheets: [], rendered: false, header: [], footer: [] })
+const preview = reactive({ visible: false, loading: false, data: null, art: null, file: null, kind: '', sheets: [], rendered: false, header: [], footer: [], pdfUrl: '', pdfMode: false })
 const downloading = ref(0)
 
 function toBlob(b64) {
@@ -68,13 +68,35 @@ function b64ToBytes(b64) {
   return bytes
 }
 
+function releasePdf() {
+  if (preview.pdfUrl) {
+    URL.revokeObjectURL(preview.pdfUrl)
+    preview.pdfUrl = ''
+  }
+}
+
 async function viewArtifact(row) {
+  releasePdf()
   preview.visible = true
   preview.loading = true
   preview.data = null
   preview.art = row
   preview.rendered = false
+  preview.pdfMode = false
+  preview.kind = ''
   try {
+    // 优先：服务器转 PDF，整份文档 1:1 看
+    try {
+      const pdf = await api.artifactPdf(row.id)
+      const blob = new Blob([b64ToBytes(pdf.content_base64)], { type: 'application/pdf' })
+      preview.pdfUrl = URL.createObjectURL(blob)
+      preview.pdfMode = true
+      preview.file = { size: pdf.size, sha256: '', file_name: pdf.file_name }
+      preview.loading = false
+      return
+    } catch (pdfErr) {
+      preview.pdfMode = false
+    }
     const got = await api.artifactFile(row.id)
     preview.file = got
     await new Promise((r) => setTimeout(r, 30))
@@ -242,15 +264,16 @@ onMounted(load)
     </div>
     <el-dialog v-model="preview.visible" :title="preview.art ? preview.art.file_name : '文件预览'" width="1000px" top="4vh" destroy-on-close>
       <div v-loading="preview.loading" style="max-height: 74vh; overflow: auto; background: #f3f4f6; padding: 10px">
-        <div v-if="preview.kind === 'docx'" class="docx-header-strip">
+        <iframe v-if="preview.pdfMode" :src="preview.pdfUrl" title="PDF 预览" style="width: 100%; height: 74vh; border: 0; background: #fff" />
+        <div v-if="preview.kind === 'docx' && !preview.pdfMode" class="docx-header-strip">
           <template v-if="preview.header.length">
             <span class="muted">页眉</span>
             <span v-for="(line, i) in preview.header" :key="'h' + i" class="mono">{{ line }}</span>
           </template>
           <span v-else class="muted">（这份文件没有页眉文字）</span>
         </div>
-        <div v-show="preview.kind === 'docx'" id="artifact-preview-host" class="docx-host"></div>
-        <template v-if="preview.kind === 'xlsx'">
+        <div v-show="preview.kind === 'docx' && !preview.pdfMode" id="artifact-preview-host" class="docx-host"></div>
+        <template v-if="preview.kind === 'xlsx' && !preview.pdfMode">
           <div v-for="sheet in preview.sheets" :key="sheet.name" style="background: #fff; margin-bottom: 12px; padding: 8px">
             <div style="font-weight: 600; margin-bottom: 6px">{{ sheet.name }}</div>
             <div v-html="sheet.html" class="xlsx-host"></div>

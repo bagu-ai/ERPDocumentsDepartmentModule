@@ -1168,6 +1168,23 @@ class QaDocsApi(http.Controller):
                 "size": len(pdf), "content_base64": base64.b64encode(pdf).decode("ascii"),
                 "cached": False}
 
+    @http.route("/qa/docs/download/artifact/<int:art_id>", type="http", auth="user", methods=["GET"])
+    def artifact_raw(self, art_id, **kw):
+        """原生视图里点「下载」直接拿到文件（不经过 JSON）。"""
+        art = request.env["qa.doc.batch.artifact"].browse(art_id).exists()
+        if not art:
+            raise UserError("这个产物不存在或已删除。")
+        data = self._artifact_bytes(art)
+        if data is None:
+            raise UserError("磁盘上的文件不在了，请在对应步骤重新生成。")
+        return request.make_response(
+            data,
+            headers=[
+                ("Content-Type", "application/octet-stream"),
+                ("Content-Disposition", 'attachment; filename="%s"' % (art.file_name or "file")),
+            ],
+        )
+
     @http.route(API + "/artifacts/<int:art_id>/preview", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def artifact_preview(self, art_id, **kw):
@@ -2499,7 +2516,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.80.0",
+            "module_version": "20.0.1.81.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

@@ -68,6 +68,7 @@ class QaDocBatch(models.Model):
         "res.users", string="作业人", default=lambda self: self.env.user, index=True
     )
     step_ids = fields.One2many("qa.doc.batch.step", "work_id", string="作业步骤")
+    base_ids = fields.One2many("qa.doc.base", "work_id", string="基础料（色素）")
     screen_ids = fields.One2many("qa.doc.screen", "work_id", string="成分核对记录")
     pct_ids = fields.One2many("qa.doc.pct", "work_id", string="产品成分分析表")
     tds_ids = fields.One2many("qa.doc.tds", "work_id", string="技术数据表")
@@ -189,6 +190,57 @@ class QaDocBatch(models.Model):
         self._write_fact(field_code, "已生成 " + (file_name or ""), variant=variant)
 
     # ---- 作废 ------------------------------------------------------------ #
+    # ---- 原生视图（Odoo 表单按钮）用的动作 --------------------------------- #
+    @api.model
+    def action_new_blank(self):
+        """「新建作业单」：直接建一张空白单并打开表单。"""
+        work = self.create({})
+        return {
+            "type": "ir.actions.act_window", "res_model": self._name,
+            "res_id": work.id, "view_mode": "form", "target": "current",
+            "name": "作业单",
+        }
+
+    def action_formula_wizard(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "qa.doc.formula.import.wizard",
+            "view_mode": "form", "target": "new",
+            "context": {"default_work_id": self.id},
+            "name": "导入成分表",
+        }
+
+    def action_pct(self):
+        self.ensure_one()
+        Pct = self.env["qa.doc.pct"]
+        for market in ("customer", "customs"):
+            Pct.run_for_work(self, market)
+        return True
+
+    def action_msds(self):
+        self.ensure_one()
+        self.env["qa.doc.msds"].run_for_work(self)
+        return True
+
+    def action_coa_wizard(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "qa.doc.coa.wizard",
+            "view_mode": "form", "target": "new",
+            "context": {"default_work_id": self.id},
+            "name": "从两张记录表出 CoA",
+        }
+
+    def action_tds(self):
+        self.ensure_one()
+        coa = self.env["qa.doc.coa"].search([("work_id", "=", self.id)], limit=1)
+        if not coa or not coa.file_path or not os.path.exists(coa.file_path):
+            raise UserError("先在第④步出 CoA（或上传一份），再出 TDS。")
+        self.env["qa.doc.tds"].run_for_work(self, coa.file_path, coa.file_name)
+        return True
+
     def void_now(self):
         """作废这张单：状态置「已作废」，并把批次让出来（同批次要能重新开单）。"""
         self.ensure_one()
@@ -968,3 +1020,12 @@ class QaDocBatchArtifact(models.Model):
     generated_at = fields.Datetime(string="生成时间", default=fields.Datetime.now)
     company_id = fields.Many2one(related="work_id.company_id", store=True, index=True)
     note = fields.Char()
+
+    def action_download(self):
+        """原生视图里点按钮直接下文件。"""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_url",
+            "url": "/qa/docs/download/artifact/%d" % self.id,
+            "target": "self",
+        }

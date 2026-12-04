@@ -15,3 +15,4 @@ from . import qa_doc_additive
 from . import qa_doc_tds
 from . import qa_doc_coa
 from . import qa_doc_msds
+from . import qa_doc_batch_wizard

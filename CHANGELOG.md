@@ -19,6 +19,15 @@
 
 ## 1. 版本历史
 
+### [20.0.1.81.0] — 2026-12-05 — 原生视图（Odoo 标准 list/form）承接五步作业
+
+- 按《系统技术架构-v1》§9「能用 Odoo 标准视图就不用自定义前端」：新增 资料模块 → 批次作业（list/form）+ 新建作业单
+- 表单头按钮：① 导入成分表（向导）② 出 PCT ③ 出 MSDS ④ 出 CoA（两张记录表向导）⑤ 出 TDS 定论 作废
+- 页签：步骤、基础料（色素）、产物文件（含「下载」按钮）、MSDS 第9部分参数
+- 新增模型方法 action_new_blank / action_pct / action_msds / action_tds / action_*_wizard；产物下载走 /qa/docs/download/artifact/<id>
+- 向导：qa.doc.formula.import.wizard、qa.doc.coa.wizard（TransientModel + ACL）
+- Odoo 20 语法：视图用 <list>（非 tree），条件用 invisible= 表达式（非 states/attrs）
+
 ### [20.0.1.80.0] — 2026-12-04 — 修 title 快照：create 定义被后面的 create 覆盖
 
 - qa_doc_batch 里有两个 create（我们新加的在前、原来的建步骤在后），后定义覆盖前定义 → 快照代码根本没跑

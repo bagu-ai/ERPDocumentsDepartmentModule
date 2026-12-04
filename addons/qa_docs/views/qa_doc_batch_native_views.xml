@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 批次作业（五步）——原生视图，按《系统技术架构-v1》§9：Odoo 标准视图 + 少量自定义 -->
+    <record id="view_qa_doc_batch_tree" model="ir.ui.view">
+        <field name="name">qa.doc.batch.tree</field>
+        <field name="model">qa.doc.batch</field>
+        <field name="arch" type="xml">
+            <list string="作业单" decoration-muted="state == 'void'" create="false">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="lot_no"/>
+                <field name="prod_date"/>
+                <field name="trade_name"/>
+                <field name="flavor_name"/>
+                <field name="step_done_count"/>
+                <field name="artifact_count"/>
+                <field name="state" widget="badge" decoration-success="state == 'done'" decoration-warning="state == 'running'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_qa_doc_batch_form" model="ir.ui.view">
+        <field name="name">qa.doc.batch.form</field>
+        <field name="model">qa.doc.batch</field>
+        <field name="arch" type="xml">
+            <form string="作业单">
+                <header>
+                    <button name="action_formula_wizard" type="object" string="① 导入成分表" class="oe_highlight" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_pct" type="object" string="② 出 PCT" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_msds" type="object" string="③ 出 MSDS" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_coa_wizard" type="object" string="④ 出 CoA" invisible="state not in ('draft', 'running')"/>
+                    <button name="action_tds" type="object" string="⑤ 出 TDS" invisible="state not in ('draft', 'running')"/>
+                    <button name="conclude" type="object" string="定论" invisible="state != 'running'"/>
+                    <button name="void_now" type="object" string="作废" invisible="state == 'void'" confirm="确定作废这张作业单？作废后释放生产批次、文档保留。"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,running,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="产品与批次">
+                            <field name="batch_id" options="{'no_create': True}"/>
+                            <field name="product_id" readonly="1"/>
+                            <field name="lot_no" readonly="1"/>
+                            <field name="prod_date" readonly="1"/>
+                        </group>
+                        <group string="资料参数（可改）">
+                            <field name="trade_name" placeholder="默认为产品编号"/>
+                            <field name="flavor_code"/>
+                            <field name="flavor_name"/>
+                            <field name="particle_size"/>
+                            <field name="unit_weight"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="步骤" name="steps">
+                            <field name="step_ids" readonly="1">
+                                <list editable="bottom">
+                                    <field name="seq"/>
+                                    <field name="code"/>
+                                    <field name="state" widget="badge"/>
+                                    <field name="conclusion"/>
+                                    <field name="updated_at"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="基础料（色素）" name="base">
+                            <field name="base_ids" readonly="1">
+                                <list>
+                                    <field name="market"/>
+                                    <field name="line_count"/>
+                                    <field name="total_ratio"/>
+                                    <field name="source"/>
+                                    <field name="note"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="产物文件" name="artifacts">
+                            <field name="artifact_ids" readonly="1">
+                                <list>
+                                    <field name="step_code"/>
+                                    <field name="market"/>
+                                    <field name="file_name"/>
+                                    <field name="file_size"/>
+                                    <field name="generated_at"/>
+                                    <button name="action_download" type="object" string="下载" icon="fa-download"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="MSDS 第9部分参数" name="msds">
+                            <group>
+                                <field name="msds_density"/>
+                                <field name="msds_solubility"/>
+                                <field name="msds_cap_mg"/>
+                                <field name="msds_appearance"/>
+                                <field name="msds_ph"/>
+                                <field name="msds_maker"/>
+                                <field name="msds_date"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qa_doc_formula_wizard_form" model="ir.ui.view">
+        <field name="name">qa.doc.formula.import.wizard.form</field>
+        <field name="model">qa.doc.formula.import.wizard</field>
+        <field name="arch" type="xml">
+            <form string="导入成分表">
+                <group>
+                    <field name="work_id" invisible="1"/>
+                    <field name="xls_file" filename="xls_filename"/>
+                    <field name="xls_filename" invisible="1"/>
+                    <field name="product_raw"/>
+                    <field name="code"/>
+                    <field name="lot_no"/>
+                    <field name="production_date"/>
+                </group>
+                <footer>
+                    <button name="action_import" type="object" string="导入" class="oe_highlight"/>
+                    <button special="cancel" string="取消"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_qa_doc_coa_wizard_form" model="ir.ui.view">
+        <field name="name">qa.doc.coa.wizard.form</field>
+        <field name="model">qa.doc.coa.wizard</field>
+        <field name="arch" type="xml">
+            <form string="从两张记录表出 CoA">
+                <group>
+                    <field name="work_id" invisible="1"/>
+                    <field name="lab_file" filename="lab_filename"/>
+                    <field name="lab_filename" invisible="1"/>
+                    <field name="ident_file" filename="ident_filename"/>
+                    <field name="ident_filename" invisible="1"/>
+                    <field name="issue_date"/>
+                </group>
+                <footer>
+                    <button name="action_run" type="object" string="识别并出 CoA" class="oe_highlight"/>
+                    <button special="cancel" string="取消"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_qa_doc_batch" model="ir.actions.act_window">
+        <field name="name">批次作业</field>
+        <field name="res_model">qa.doc.batch</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{}</field>
+    </record>
+
+    <record id="action_qa_doc_batch_new" model="ir.actions.server">
+        <field name="name">新建作业单</field>
+        <field name="model_id" ref="model_qa_doc_batch"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_new_blank()</field>
+    </record>
+
+    <menuitem id="menu_docs_batch" name="批次作业" parent="menu_docs_root"
+              action="action_qa_doc_batch" sequence="1"/>
+    <menuitem id="menu_docs_batch_new" name="新建作业单" parent="menu_docs_root"
+              action="action_qa_doc_batch_new" sequence="2"/>
+</odoo>

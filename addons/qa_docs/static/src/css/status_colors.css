@@ -65,3 +65,45 @@
     padding-bottom: 0;
     line-height: 1.2;
 }
+
+/* 应用切换（九宫格）放大 + 顶部导航垂直居中：覆盖面更宽的兜底写法 */
+.o_main_navbar {
+    align-items: center !important;
+}
+.o_main_navbar .o_navbar_apps_menu,
+.o_main_navbar a.o_menu_toggle {
+    display: flex !important;
+    align-items: center !important;
+    align-self: stretch !important;
+    height: 100% !important;
+}
+.o_main_navbar .o_navbar_apps_menu > *,
+.o_main_navbar .o_navbar_apps_menu button,
+.o_main_navbar .o_navbar_apps_menu a,
+.o_main_navbar :is(button, a):has(i[data-icon="apps"]) {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 100% !important;
+    min-width: 3.6rem !important;
+    padding-left: .9rem !important;
+    padding-right: .9rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+.o_main_navbar i[data-icon="apps"],
+.o_main_navbar .o_navbar_apps_menu .oi {
+    font-size: 1.35rem !important;
+    transform: scale(1.45) !important;
+    transform-origin: center center !important;
+}
+.o_main_navbar .o_menu_brand,
+.o_main_navbar .o_menu_sections .o_nav_entry,
+.o_main_navbar .o_menu_sections > .dropdown > .dropdown-toggle {
+    display: flex !important;
+    align-items: center !important;
+    height: 100% !important;
+    line-height: 1.2 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}

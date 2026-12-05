@@ -1401,6 +1401,9 @@ class QaDocsApi(http.Controller):
         work = request.env["qa.doc.batch"].browse(work_id).exists()
         if not work:
             raise UserError("作业单不存在或已删除。")
+        if group != "docs":
+            # 色素成分已合并成一页式编辑页，旧的入口页 / 旧书签统一跳过去
+            return request.redirect("/qa/docs/base/page/%d" % work.id)
         # 每一项：(标题, 说明, 上传页链接, 直接上传的接口或空, 提示行)
         if group == "docs":
             title = "① 成分表 / 记录表"
@@ -3062,7 +3065,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.147.0",
+            "module_version": "20.0.1.148.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

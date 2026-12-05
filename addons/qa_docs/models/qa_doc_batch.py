@@ -102,6 +102,24 @@ class QaDocBatch(models.Model):
     )
     step_ids = fields.One2many("qa.doc.batch.step", "work_id", string="作业步骤")
     base_ids = fields.One2many("qa.doc.base", "work_id", string="基础料（色素）")
+    # ---- 表头按钮变色用（完成一步变绿） ---------------------------------- #
+    step_docs_done = fields.Boolean(compute="_compute_step_done", store=False)
+    step_base_done = fields.Boolean(compute="_compute_step_done", store=False)
+    step_screen_done = fields.Boolean(compute="_compute_step_done", store=False)
+    step_pct_done = fields.Boolean(compute="_compute_step_done", store=False)
+    step_msds_done = fields.Boolean(compute="_compute_step_done", store=False)
+    step_tds_done = fields.Boolean(compute="_compute_step_done", store=False)
+
+    @api.depends("batch_id", "coa_ids", "base_ids.line_ids", "screen_ids.market",
+                 "pct_ids.market", "msds_ids", "tds_ids.market")
+    def _compute_step_done(self):
+        for rec in self:
+            rec.step_docs_done = bool(rec.batch_id) and bool(rec.coa_ids)
+            rec.step_base_done = bool(rec.base_ids.filtered(lambda b: b.line_ids))
+            rec.step_screen_done = len(rec.screen_ids.mapped("market")) >= 2
+            rec.step_pct_done = len(rec.pct_ids.mapped("market")) >= 2
+            rec.step_msds_done = len(rec.msds_ids) >= 4
+            rec.step_tds_done = len(rec.tds_ids.mapped("market")) >= 2
     formula_candidates = fields.Json(string="成分表候选块")
     # ---- 就地上传（不依赖弹窗向导） ---------------------------------------- #
     import_file = fields.Binary(string="成分表（xlsx）", attachment=True)

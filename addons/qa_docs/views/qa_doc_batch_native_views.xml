@@ -409,6 +409,27 @@
             </form>
         </field>
     </record>
+    <record id="view_qa_doc_coa_search" model="ir.ui.view">
+        <field name="name">qa.doc.coa.search</field>
+        <field name="model">qa.doc.coa</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="CoA / 作业单"/>
+                <field name="work_id"/>
+                <field name="product_code"/>
+                <field name="lot"/>
+                <field name="file_name"/>
+                <filter name="f_done" string="已完成" domain="[('state','=','done')]"/>
+                <filter name="f_void" string="已作废" domain="[('state','=','void')]"/>
+                <separator/>
+                <filter name="f_has_file" string="有文件" domain="[('file_name','!=',False)]"/>
+                <filter name="f_today" string="今天生成" domain="[('create_date','>=',context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="g_work" string="按作业单" context="{'group_by':'work_id'}"/>
+                <filter name="g_state" string="按状态" context="{'group_by':'state'}"/>
+            </search>
+        </field>
+    </record>
+
     <record id="action_qa_doc_coa" model="ir.actions.act_window">
         <field name="name">CoA</field>
         <field name="res_model">qa.doc.coa</field>
@@ -426,6 +447,8 @@
                 <field name="issue"/>
                 <field name="file_name"/>
                 <field name="state"/>
+                <button name="action_view_doc" type="object" string="查看" icon="fa-eye"/>
+                <button name="action_download_doc" type="object" string="下载" icon="fa-download"/>
             </list>
         </field>
     </record>
@@ -475,6 +498,7 @@
 
     <record id="action_qa_doc_coa_review" model="ir.actions.act_window">
         <field name="name">审核工作台</field>
+        <field name="search_view_id" ref="view_qa_doc_coa_search"/>
         <field name="res_model">qa.doc.coa</field>
         <field name="view_mode">list,form</field>
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_qa_doc_coa_list')}), (0, 0, {'view_mode': 'form', 'view_id': ref('view_qa_doc_coa_review')})]"/>

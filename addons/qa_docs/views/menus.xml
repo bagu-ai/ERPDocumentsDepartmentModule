@@ -10,6 +10,13 @@
         <field name="url">/qa/docs/help</field>
         <field name="target">new</field>
     </record>
+    <record id="action_qa_doc_batches_page" model="ir.actions.act_url">
+        <field name="name">批次查询</field>
+        <field name="url">/qa/docs/batches</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="menu_docs_batches_page" name="批次查询" parent="menu_docs_root"
+              action="action_qa_doc_batches_page" sequence="2"/>
     <menuitem id="menu_docs_help" name="使用说明" parent="menu_docs_root"
               action="action_qa_doc_help" sequence="1"/>
 

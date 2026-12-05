@@ -14,6 +14,7 @@ class QaDocFormula(models.Model):
             ("shell", "壁材配方"),
             ("mixed", "混合配方"),
         ],
+        string="配方类型",
         default="aroma",
         required=True,
         index=True,
@@ -29,14 +30,17 @@ class QaDocFormula(models.Model):
         help="产品级投放率没有香精维度时用占位符 -，避免唯一键因 NULL 失效",
     )
     variant = fields.Selection(
-        [("customer", "客户版"), ("customs", "海关版")], default="customer", required=True
+        [("customer", "客户版"), ("customs", "海关版")],
+        string="配方版本",
+        default="customer",
+        required=True,
     )
     dosage_rate = fields.Float(
         string="香精投放率",
         digits=(6, 4),
         help="正式字段：0.9 / 1.0 / 0.85 由香精组提供，不由资料部反算；壁材配方不使用。",
     )
-    version = fields.Char(default="v1", required=True)
+    version = fields.Char(string="版本", default="v1", required=True)
     effective_from = fields.Date(default=fields.Date.context_today)
     source_id = fields.Many2one("qa.doc.source", string="成分表来源")
     state = fields.Selection(
@@ -45,7 +49,7 @@ class QaDocFormula(models.Model):
         required=True,
     )
     ingredient_ids = fields.One2many("qa.doc.ingredient", "formula_id", string="成分")
-    line_count = fields.Integer(compute="_compute_line_count")
+    line_count = fields.Integer(string="成分行数", compute="_compute_line_count")
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
     active = fields.Boolean(default=True)
     note = fields.Text()

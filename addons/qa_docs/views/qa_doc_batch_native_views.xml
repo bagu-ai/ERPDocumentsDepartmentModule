@@ -58,20 +58,20 @@
                     <field name="step_msds_page_done" invisible="1"/>
                     <button name="action_choose_docs" type="object" string="① 成分表 / 记录表" invisible="state not in ('draft', 'running') or step_docs_done"/>
                     <button name="action_choose_docs" type="object" string="① 成分表 / 记录表 ✓" class="oe_highlight" invisible="not step_docs_done"/>
-                    <button name="action_choose_base" type="object" string="① 色素成分（基础料）" invisible="state not in ('draft', 'running') or step_base_done"/>
-                    <button name="action_choose_base" type="object" string="① 色素成分（基础料）✓" class="oe_highlight" invisible="not step_base_done"/>
-                    <button name="action_screen" type="object" string="① 成分核对" invisible="state not in ('draft', 'running') or step_screen_done"/>
-                    <button name="action_screen" type="object" string="① 成分核对 ✓" class="oe_highlight" invisible="not step_screen_done"/>
-                    <button name="action_pct" type="object" string="② PCT" invisible="state not in ('draft', 'running') or step_pct_done"/>
-                    <button name="action_pct" type="object" string="② PCT ✓" class="oe_highlight" invisible="not step_pct_done"/>
-                    <button name="action_msds_page" type="object" string="③ 填写 MSDS" invisible="step_msds_page_done"/>
-                    <button name="action_msds_page" type="object" string="③ 填写 MSDS ✓" class="oe_highlight" invisible="not step_msds_page_done"/>
-                    <button name="action_msds" type="object" string="③ MSDS" invisible="state not in ('draft', 'running') or step_msds_done"/>
-                    <button name="action_msds" type="object" string="③ MSDS ✓" class="oe_highlight" invisible="not step_msds_done"/>
-                    <button name="action_open_coa" type="object" string="④ 查看/审核 CoA" invisible="coa_ids"/>
-                    <button name="action_open_coa" type="object" string="④ 查看/审核 CoA ✓" class="oe_highlight" invisible="not coa_ids"/>
-                    <button name="action_tds" type="object" string="⑤ TDS" invisible="state not in ('draft', 'running') or step_tds_done"/>
-                    <button name="action_tds" type="object" string="⑤ TDS ✓" class="oe_highlight" invisible="not step_tds_done"/>
+                    <button name="action_choose_base" type="object" string="② 色素成分（基础料）" invisible="state not in ('draft', 'running') or step_base_done"/>
+                    <button name="action_choose_base" type="object" string="② 色素成分（基础料）✓" class="oe_highlight" invisible="not step_base_done"/>
+                    <button name="action_screen" type="object" string="③ 成分核对" invisible="state not in ('draft', 'running') or step_screen_done"/>
+                    <button name="action_screen" type="object" string="③ 成分核对 ✓" class="oe_highlight" invisible="not step_screen_done"/>
+                    <button name="action_pct" type="object" string="④ PCT" invisible="state not in ('draft', 'running') or step_pct_done"/>
+                    <button name="action_pct" type="object" string="④ PCT ✓" class="oe_highlight" invisible="not step_pct_done"/>
+                    <button name="action_msds_page" type="object" string="⑤ 填写 MSDS" invisible="step_msds_page_done"/>
+                    <button name="action_msds_page" type="object" string="⑤ 填写 MSDS ✓" class="oe_highlight" invisible="not step_msds_page_done"/>
+                    <button name="action_msds" type="object" string="⑥ MSDS" invisible="state not in ('draft', 'running') or step_msds_done"/>
+                    <button name="action_msds" type="object" string="⑥ MSDS ✓" class="oe_highlight" invisible="not step_msds_done"/>
+                    <button name="action_open_coa" type="object" string="⑦ 查看/审核 CoA" invisible="coa_ids"/>
+                    <button name="action_open_coa" type="object" string="⑦ 查看/审核 CoA ✓" class="oe_highlight" invisible="not coa_ids"/>
+                    <button name="action_tds" type="object" string="⑧ TDS" invisible="state not in ('draft', 'running') or step_tds_done"/>
+                    <button name="action_tds" type="object" string="⑧ TDS ✓" class="oe_highlight" invisible="not step_tds_done"/>
                     <button name="action_open_picker" type="object" string="查看核对明细 / 产物文件" class="btn-success" invisible="not step_screen_done"/>
                     <button name="conclude" type="object" string="定论" invisible="state != 'running'"/>
                     <button name="action_print_pdf" type="object" string="打印作业单（PDF）" class="btn-success"/>
@@ -363,10 +363,10 @@
                 <field name="file_name" string="文件名"/>
                 <field name="work_id" string="作业单"/>
                 <filter name="f_check" string="① 核对表" domain="[('step_code','=','check')]"/>
-                <filter name="f_pct" string="② PCT" domain="[('step_code','=','pct')]"/>
-                <filter name="f_msds" string="③ MSDS" domain="[('step_code','=','msds')]"/>
+                <filter name="f_pct" string="④ PCT" domain="[('step_code','=','pct')]"/>
+                <filter name="f_msds" string="⑥ MSDS" domain="[('step_code','=','msds')]"/>
                 <filter name="f_coa" string="④ CoA" domain="[('step_code','=','coa')]"/>
-                <filter name="f_tds" string="⑤ TDS" domain="[('step_code','=','tds')]"/>
+                <filter name="f_tds" string="⑧ TDS" domain="[('step_code','=','tds')]"/>
                 <separator/>
                 <filter name="f_customer" string="客户版" domain="[('market','=','customer')]"/>
                 <filter name="f_customs" string="海关版" domain="[('market','=','customs')]"/>

@@ -1735,11 +1735,18 @@ class QaDocsApi(http.Controller):
         data = self._artifact_bytes(art)
         if data is None:
             raise UserError("磁盘上的文件不在了，请在对应步骤重新生成。")
+        from urllib.parse import quote
+
+        file_name = art.file_name or "file"
+        base, ext = os.path.splitext(file_name)
+        ascii_name = re.sub(r"[^A-Za-z0-9._-]+", "_", base) or "file"
+        cd = "attachment; filename=\"%s%s\"; filename*=UTF-8''%s" % (
+            ascii_name, ext, quote(file_name))
         return request.make_response(
             data,
             headers=[
                 ("Content-Type", "application/octet-stream"),
-                ("Content-Disposition", 'attachment; filename="%s"' % (art.file_name or "file")),
+                ("Content-Disposition", cd),
             ],
         )
 
@@ -3214,7 +3221,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.189.0",
+            "module_version": "20.0.1.191.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

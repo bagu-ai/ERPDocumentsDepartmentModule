@@ -1132,12 +1132,15 @@ class QaDocBatch(models.Model):
                         ),
                     )
                 )
+            file_codes = sorted({b.get("code") for b in book["blocks"] if b.get("code")})
             raise UserError(
-                "成分表里找不到「%s」的配方块（香精编号 %s）。\n\n"
+                "成分表里找不到「%s」的配方块。\n\n"
+                "作业单上的香精编号：%s\n成分表里的香精编号：%s\n"
                 "文件里一共 %d 块，前几块是：%s"
                 % (
                     product_code or "（空）",
                     flavor_code or "（空）",
+                    "、".join(file_codes) or "（空）",
                     len(book["blocks"]),
                     "、".join(b["product_raw"] or b["flavor_raw"] for b in book["blocks"][:5]),
                 )

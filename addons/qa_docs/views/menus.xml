@@ -5,6 +5,14 @@
          模型与数据保留（开发者模式下仍可查），菜单不再暴露。 -->
     <menuitem id="menu_docs_root" name="资料模块" parent="qa_base.menu_qa_root" sequence="20"/>
 
+    <record id="action_qa_doc_help" model="ir.actions.act_url">
+        <field name="name">使用说明</field>
+        <field name="url">/qa/docs/help</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="menu_docs_help" name="使用说明" parent="menu_docs_root"
+              action="action_qa_doc_help" sequence="1"/>
+
     <menuitem id="menu_docs_formula" name="配方与成分" parent="menu_docs_root"
               action="action_qa_doc_formula" sequence="40"/>
     <menuitem id="menu_docs_banlist" name="禁用清单" parent="menu_docs_root"

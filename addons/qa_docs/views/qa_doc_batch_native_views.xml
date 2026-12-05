@@ -55,6 +55,7 @@
                     <field name="step_pct_done" invisible="1"/>
                     <field name="step_msds_done" invisible="1"/>
                     <field name="step_tds_done" invisible="1"/>
+                    <field name="step_msds_page_done" invisible="1"/>
                     <button name="action_choose_docs" type="object" string="① 成分表 / 记录表" invisible="state not in ('draft', 'running') or step_docs_done"/>
                     <button name="action_choose_docs" type="object" string="① 成分表 / 记录表 ✓" class="oe_highlight" invisible="not step_docs_done"/>
                     <button name="action_choose_base" type="object" string="① 色素成分（基础料）" invisible="state not in ('draft', 'running') or step_base_done"/>
@@ -63,7 +64,8 @@
                     <button name="action_screen" type="object" string="① 成分核对 ✓" class="oe_highlight" invisible="not step_screen_done"/>
                     <button name="action_pct" type="object" string="② PCT" invisible="state not in ('draft', 'running') or step_pct_done"/>
                     <button name="action_pct" type="object" string="② PCT ✓" class="oe_highlight" invisible="not step_pct_done"/>
-                    <button name="action_msds_page" type="object" string="③ 填写 MSDS"/>
+                    <button name="action_msds_page" type="object" string="③ 填写 MSDS" invisible="step_msds_page_done"/>
+                    <button name="action_msds_page" type="object" string="③ 填写 MSDS ✓" class="oe_highlight" invisible="not step_msds_page_done"/>
                     <button name="action_msds" type="object" string="③ MSDS" invisible="state not in ('draft', 'running') or step_msds_done"/>
                     <button name="action_msds" type="object" string="③ MSDS ✓" class="oe_highlight" invisible="not step_msds_done"/>
                     <button name="action_open_coa" type="object" string="④ 查看/审核 CoA" invisible="coa_ids"/>

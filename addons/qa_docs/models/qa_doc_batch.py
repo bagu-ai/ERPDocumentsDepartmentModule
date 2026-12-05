@@ -387,7 +387,7 @@ class QaDocBatch(models.Model):
         """「色素成分」入口页（识图 / 手填 / 补英文名 收在一个按钮里）。"""
         self.ensure_one()
         return {"type": "ir.actions.act_url",
-                "url": "/qa/docs/choose/%d/base" % self.id, "target": "self"}
+                "url": "/qa/docs/base/page/%d" % self.id, "target": "self"}
 
     def action_upload_formula_page(self):
         """打开独立的拖拽上传页（成分表）。"""

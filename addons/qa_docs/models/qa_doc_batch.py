@@ -776,6 +776,7 @@ class QaDocBatch(models.Model):
         batch = self.batch_id.sudo()
         self.write({
             "state": "void",
+            "active": False,
             "note": ((self.note or "") + "\n[作废] 原批次：%s / %s" % (
                 batch.name if batch else "-", batch.lot_no if batch else "-")).strip(),
             "batch_id": False,

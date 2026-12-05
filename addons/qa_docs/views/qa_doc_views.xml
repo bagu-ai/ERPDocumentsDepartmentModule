@@ -533,6 +533,7 @@
         <field name="name">配方与成分</field>
         <field name="res_model">qa.doc.formula</field>
         <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_qa_doc_formula_search"/>
     </record>
     <record id="action_qa_doc_source" model="ir.actions.act_window">
         <field name="name">素材</field>

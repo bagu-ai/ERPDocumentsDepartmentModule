@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- 批次作业（五步）——原生视图，按《系统技术架构-v1》§9：Odoo 标准视图 + 少量自定义 -->
+    <!-- ① 核对跑通后的查看弹窗：核对明细 / 产物文件 -->
+    <record id="view_qa_docs_picker_form" model="ir.ui.view">
+        <field name="name">qa.docs.picker.form</field>
+        <field name="model">qa.docs.picker</field>
+        <field name="arch" type="xml">
+            <form string="查看">
+                <field name="work_id" invisible="1"/>
+                <div class="text-muted mb-3">这张单已经跑完成分核对，选一个要看的内容：</div>
+                <div class="d-flex flex-column gap-2">
+                    <button name="open_screens" type="object" string="① 查看核对明细（客户版 / 海关版）" class="btn btn-primary"/>
+                    <button name="open_artifacts" type="object" string="② 查看产物文件（全部步骤）" class="btn btn-secondary"/>
+                    <button name="open_check_artifacts" type="object" string="③ 只看①核对表文件" class="btn btn-light"/>
+                </div>
+                <footer>
+                    <button special="cancel" string="关闭"/>
+                </footer>
+            </form>
+        </field>
+    </record>
     <record id="view_qa_doc_batch_tree" model="ir.ui.view">
         <field name="name">qa.doc.batch.tree</field>
         <field name="model">qa.doc.batch</field>
@@ -42,8 +61,7 @@
                     <button name="action_choose_base" type="object" string="① 色素成分（基础料）✓" class="oe_highlight" invisible="not step_base_done"/>
                     <button name="action_screen" type="object" string="① 成分核对" invisible="state not in ('draft', 'running') or step_screen_done"/>
                     <button name="action_screen" type="object" string="① 成分核对 ✓" class="oe_highlight" invisible="not step_screen_done"/>
-                    <button name="action_open_screens" type="object" string="查看核对明细" invisible="not screen_ids"/>
-                    <button name="action_open_artifacts" type="object" string="查看产物文件" invisible="not artifact_ids"/>
+                    <button name="action_open_picker" type="object" string="查看核对明细 / 产物文件" invisible="not step_screen_done"/>
                     <button name="action_pct" type="object" string="② 出 PCT" invisible="state not in ('draft', 'running') or step_pct_done"/>
                     <button name="action_pct" type="object" string="② 出 PCT ✓" class="oe_highlight" invisible="not step_pct_done"/>
                     <button name="action_msds_page" type="object" string="③ 填 MSDS 第9部分" invisible="state not in ('draft', 'running')"/>

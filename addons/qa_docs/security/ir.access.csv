@@ -1,4 +1,5 @@
 id,name,model_id,group_id/id,operation,domain
+access_qa_docs_picker,qa.docs.picker,qa.docs.picker,qa_docs.group_docs_user,crud,
 access_qa_doc_source_user,qa.doc.source user,qa.doc.source,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"
 access_qa_doc_source_manager,qa.doc.source manager,qa.doc.source,qa_docs.group_docs_manager,crud,"[('company_id', 'in', company_ids)]"
 access_qa_doc_slice_user,qa.doc.source.slice user,qa.doc.source.slice,qa_docs.group_docs_user,crud,"[('company_id', 'in', company_ids)]"

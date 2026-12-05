@@ -338,6 +338,18 @@ class QaDocBatch(models.Model):
         self._apply_screen_conclusion()
         return self.action_open_screens()
 
+    def action_open_picker(self):
+        """① 核对跑通后：一个小窗口，选「核对明细」或「产物文件」。"""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "查看 · %s" % (self.name or ""),
+            "res_model": "qa.docs.picker",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_work_id": self.id},
+        }
+
     def action_open_screens(self):
         """打开这张单的成分核对明细（客户版 / 海关版）。"""
         self.ensure_one()

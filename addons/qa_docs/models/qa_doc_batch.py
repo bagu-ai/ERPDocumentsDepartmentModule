@@ -1001,45 +1001,13 @@ class QaDocBatch(models.Model):
         self._fill_spec_defaults()
         return batch
 
-    def import_formula_sheet(self, path, apply=False, file_name=None,
-                             lot_no=None, production_date=None,
-                             force_product=None, force_code=None):
-        """把调香师给的成分表读成配方行（客户版 / 海关版各一套）。
+    def _pick_blocks(self, book, product_code, flavor_code, force_product, force_code, notes):
+        """按「产品编号 + 香精编号」挑出要导入的块（规则见 import_formula_sheet）。
 
-        挑块规则（照工作台 stages._pick_block 的口径，不替人猜）：
-          1. 先认「产品编号 + 香精编号」都对得上的块；
-          2. 产品对不上就只按香精编号挑，并在结果里说明挑到了哪几块；
-          3. 香精编号对不上就报错，把文件里同一产品的块列出来——让改编号，不猜；
-          4. 块上没有「客户 / 海关」后缀时不动手：两版配方各填各的，猜错就印错表。
-
-        浓度取「最终表」的调整后比例（成品占比，PCT 直接印这个），原料比例另存
-        pct_flavor。kind 沿用库里已有的写法（载体会被记住），新行默认 aroma。
+        返回 (picked, code_is_product)：picked 是命中的块列表，code_is_product 表示
+        用户填的「香精编号」其实是产品编号（后面要把表里的编号写回作业单）。
         """
-        self.ensure_one()
         code_is_product = False
-        book = formula_sheet.load(path)
-        # 草稿单（还没批次）：先从成分表认出是哪一套配方；只有真落库（apply）才建批次，
-        # 预览（dry run）不许改动数据——预览跑一次就多一个批次是事故
-        choice = {}
-        if force_product or force_code:
-            # 用户在「选配方」窗口里点定的那一块：照它认产品与香精编号，不再猜
-            choice = {"product_raw": force_product or "", "flavor_code": force_code or ""}
-            if not self.batch_id and apply:
-                self._bind_draft_batch(choice, lot_no=lot_no, production_date=production_date)
-        elif not self.batch_id:
-            choice = self._draft_choice(book)
-            if apply:
-                self._bind_draft_batch(choice, lot_no=lot_no, production_date=production_date)
-        if apply:
-            # 香型/粒径/单粒重：能按产品名和上一张单推出来的先填上，人再改
-            self._fill_spec_defaults()
-        notes = list(book["notes"])
-        product_code = (naming.code_of(self.product_id.default_code)
-                        or (self.product_id.default_code or "")
-                        or naming.code_of(choice.get("product_raw") or ""))
-        flavor_code = (naming.code_of(self.flavor_code) or (self.flavor_code or "")
-                       or (choice.get("flavor_code") or ""))
-
         def same(a, b):
             """两个编号算不算同一套（只放宽「同一串多了个后缀」，如 HU-72165-2B）。"""
             a = (a or "").strip()
@@ -1145,6 +1113,49 @@ class QaDocBatch(models.Model):
                     "、".join(b["product_raw"] or b["flavor_raw"] for b in book["blocks"][:5]),
                 )
             )
+        return picked, code_is_product
+
+    def import_formula_sheet(self, path, apply=False, file_name=None,
+                             lot_no=None, production_date=None,
+                             force_product=None, force_code=None):
+        """把调香师给的成分表读成配方行（客户版 / 海关版各一套）。
+
+        挑块规则（照工作台 stages._pick_block 的口径，不替人猜）：
+          1. 先认「产品编号 + 香精编号」都对得上的块；
+          2. 产品对不上就只按香精编号挑，并在结果里说明挑到了哪几块；
+          3. 香精编号对不上就报错，把文件里同一产品的块列出来——让改编号，不猜；
+          4. 块上没有「客户 / 海关」后缀时不动手：两版配方各填各的，猜错就印错表。
+
+        浓度取「最终表」的调整后比例（成品占比，PCT 直接印这个），原料比例另存
+        pct_flavor。kind 沿用库里已有的写法（载体会被记住），新行默认 aroma。
+        """
+        self.ensure_one()
+        code_is_product = False
+        book = formula_sheet.load(path)
+        # 草稿单（还没批次）：先从成分表认出是哪一套配方；只有真落库（apply）才建批次，
+        # 预览（dry run）不许改动数据——预览跑一次就多一个批次是事故
+        choice = {}
+        if force_product or force_code:
+            # 用户在「选配方」窗口里点定的那一块：照它认产品与香精编号，不再猜
+            choice = {"product_raw": force_product or "", "flavor_code": force_code or ""}
+            if not self.batch_id and apply:
+                self._bind_draft_batch(choice, lot_no=lot_no, production_date=production_date)
+        elif not self.batch_id:
+            choice = self._draft_choice(book)
+            if apply:
+                self._bind_draft_batch(choice, lot_no=lot_no, production_date=production_date)
+        if apply:
+            # 香型/粒径/单粒重：能按产品名和上一张单推出来的先填上，人再改
+            self._fill_spec_defaults()
+        notes = list(book["notes"])
+        product_code = (naming.code_of(self.product_id.default_code)
+                        or (self.product_id.default_code or "")
+                        or naming.code_of(choice.get("product_raw") or ""))
+        flavor_code = (naming.code_of(self.flavor_code) or (self.flavor_code or "")
+                       or (choice.get("flavor_code") or ""))
+
+        picked, code_is_product = self._pick_blocks(
+            book, product_code, flavor_code, force_product, force_code, notes)
 
         scope_map = {"客户": "customer", "海关": "customs"}
         variants = {}

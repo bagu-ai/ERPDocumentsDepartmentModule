@@ -818,6 +818,13 @@ class QaDocBatch(models.Model):
         if flavor:
             matched = [b for b in blocks
                        if naming.same_code(b.get("code") or "", flavor)]
+            if not matched:
+                # 用户填的可能是产品编号（HU-72260-2），表里香精编号是 SS-102398-5：
+                # 按产品基础编号再筛一次，别因为编号不同就判"认不出"
+                base = naming.base_code(flavor)
+                if base:
+                    matched = [b for b in blocks
+                               if naming.base_code(b.get("product") or "") == base]
             if matched:
                 blocks = matched
         groups = {}

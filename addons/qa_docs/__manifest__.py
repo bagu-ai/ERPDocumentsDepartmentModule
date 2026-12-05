@@ -1,6 +1,6 @@
 {
     "name": "QA Docs 品管资料",
-    "version": "20.0.1.187.0",
+    "version": "20.0.1.188.0",
     "category": "Quality",
     "summary": "品管资料：素材→事实→规则→投影→文档，含判定与限值快照",
     "author": "QA Team",
@@ -21,6 +21,7 @@
     "assets": {
         "web.assets_backend": [
             "qa_docs/static/src/css/status_colors.css",
+            "qa_docs/static/src/js/search_bar_keep_query.js",
         ],
     },
     "installable": True,

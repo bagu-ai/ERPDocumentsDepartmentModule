@@ -12,3 +12,21 @@
     border-color: #b3261e !important;
     color: #fff !important;
 }
+
+/* 应用切换（九宫格）图标放大，点击区域加大 */
+.o_navbar_apps_menu .dropdown-toggle {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-width: 3.2rem;
+    min-height: 2.6rem;
+    padding: 0.45rem 0.8rem !important;
+}
+.o_navbar_apps_menu .dropdown-toggle .oi,
+.o_navbar_apps_menu .dropdown-toggle i {
+    font-size: 1.75rem !important;
+    line-height: 1;
+}
+.o_navbar_apps_menu .dropdown-toggle::after {
+    display: none;
+}

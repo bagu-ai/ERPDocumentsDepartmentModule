@@ -1464,7 +1464,8 @@ class QaDocsApi(http.Controller):
 
     @http.route("/qa/docs/batches", type="http", auth="user", methods=["GET"])
     def batches_page(self, **kw):
-        """批次作业查询窗口：按状态/产品/日期/关键词筛。"""
+        """批次查询已并回列表界面（列表自带筛选/分组），旧地址直接跳回去。"""
+        return request.redirect("/web#action=218&model=qa.doc.batch&view_type=list")
         Work = request.env["qa.doc.batch"]
         q = (kw.get("q") or "").strip()
         state = (kw.get("state") or "").strip()
@@ -3117,7 +3118,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.155.0",
+            "module_version": "20.0.1.156.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

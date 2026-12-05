@@ -222,7 +222,7 @@
         <field name="model">qa.doc.batch</field>
         <field name="arch" type="xml">
             <search>
-                <field name="name" string="作业单 / 批号"/>
+                <field name="name" string="作业单 / 批号" filter_domain="['|', '|', '|', '|', ('name', 'ilike', self), ('lot_no', 'ilike', self), ('product_id.name', 'ilike', self), ('trade_name', 'ilike', self), ('flavor_name', 'ilike', self)]"/>
                 <field name="lot_no"/>
                 <field name="product_id"/>
                 <field name="trade_name"/>

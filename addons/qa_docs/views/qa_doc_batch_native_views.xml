@@ -315,10 +315,34 @@
             </list>
         </field>
     </record>
+    <record id="view_qa_doc_artifact_search" model="ir.ui.view">
+        <field name="name">qa.doc.batch.artifact.search</field>
+        <field name="model">qa.doc.batch.artifact</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="file_name" string="文件名"/>
+                <field name="work_id" string="作业单"/>
+                <filter name="f_check" string="① 核对表" domain="[('step_code','=','check')]"/>
+                <filter name="f_pct" string="② PCT" domain="[('step_code','=','pct')]"/>
+                <filter name="f_msds" string="③ MSDS" domain="[('step_code','=','msds')]"/>
+                <filter name="f_coa" string="④ CoA" domain="[('step_code','=','coa')]"/>
+                <filter name="f_tds" string="⑤ TDS" domain="[('step_code','=','tds')]"/>
+                <separator/>
+                <filter name="f_customer" string="客户版" domain="[('market','=','customer')]"/>
+                <filter name="f_customs" string="海关版" domain="[('market','=','customs')]"/>
+                <separator/>
+                <filter name="f_today" string="今天生成" domain="[('generated_at','>=',context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="g_step" string="按步骤" context="{'group_by':'step_code'}"/>
+                <filter name="g_market" string="按市场" context="{'group_by':'market'}"/>
+                <filter name="g_work" string="按作业单" context="{'group_by':'work_id'}"/>
+            </search>
+        </field>
+    </record>
     <record id="action_qa_doc_artifact" model="ir.actions.act_window">
         <field name="name">文档台账</field>
         <field name="res_model">qa.doc.batch.artifact</field>
         <field name="view_mode">list</field>
+        <field name="search_view_id" ref="view_qa_doc_artifact_search"/>
         <field name="domain">[]</field>
         <field name="context">{'search_default_group_step': 0}</field>
     </record>

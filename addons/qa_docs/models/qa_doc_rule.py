@@ -1,5 +1,5 @@
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 
 class QaDocRule(models.Model):
@@ -75,6 +75,22 @@ class QaDocTemplate(models.Model):
     note = fields.Char()
 
     _uniq = models.Constraint("unique (doc_type, version)", "同类型模板同一版本只能一条")
+
+    def action_view(self):
+        """浏览器里看模板（转 PDF）。"""
+        self.ensure_one()
+        if not self.attachment_id:
+            raise UserError("这个模板还没有附件文件，先上传。")
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/template/%d/view" % self.id, "target": "self"}
+
+    def action_download(self):
+        """原始模板文件下载。"""
+        self.ensure_one()
+        if not self.attachment_id:
+            raise UserError("这个模板还没有附件文件，先上传。")
+        return {"type": "ir.actions.act_url",
+                "url": "/qa/docs/template/%d/download" % self.id, "target": "self"}
 
 
 class QaDocProjection(models.Model):

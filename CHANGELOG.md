@@ -19,6 +19,21 @@
 
 ## 1. 版本历史
 
+### [20.0.1.163.0] — 2026-12-05 — 修模板查看/下载（LocalBinaryFile.content）
+
+- Odoo 20 raw 是 LocalBinaryFile（BinaryValue），没有 read()，内容在 .content
+- helper 改为优先取 .content；模板下载/转 PDF 恢复
+
+### [20.0.1.162.0] — 2026-12-05 — 修模板查看/下载：attachment.raw 是文件对象
+
+- ir.attachment.raw 返回 LocalBinaryFile（不是 bytes），直接返回响应会 200 空包
+- 加 _attachment_bytes() 统一读成 bytes；下载与转 PDF 都走它
+
+### [20.0.1.161.0] — 2026-12-05 — 文档模板列表补「查看 / 下载」
+
+- 模板列表加了查看（转 PDF 内嵌）与下载（原始 docx）两列按钮
+- 新路由 /qa/docs/template/<id>/view 与 /download；模板无附件时给中文提示
+
 ### [20.0.1.160.0] — 2026-12-05 — 未完成步骤按钮去掉紫色高亮（只有完成才紫）
 
 - 现象：没填的步骤也显示紫色，与已完成混淆

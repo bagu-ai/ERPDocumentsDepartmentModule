@@ -555,6 +555,8 @@
                 <field name="version"/>
                 <field name="state"/>
                 <field name="attachment_id" optional="show"/>
+                <button name="action_view" type="object" string="查看" icon="fa-eye"/>
+                <button name="action_download" type="object" string="下载" icon="fa-download"/>
             </list>
         </field>
     </record>

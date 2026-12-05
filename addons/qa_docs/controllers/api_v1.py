@@ -73,6 +73,24 @@ __ROWS__
 PAGE_TEMPLATE = '<!DOCTYPE html>\n<html lang="zh-CN"><head><meta charset="utf-8"><title>__TITLE__</title>\n<style>\n body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f5f7;margin:0;padding:24px;color:#222}\n .card{max-width:780px;margin:0 auto;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:24px}\n h2{margin:0 0 4px;font-size:20px}\n .hint{color:#777;font-size:13px;margin-bottom:18px}\n .drop{border:2px dashed #a9b4c2;border-radius:12px;padding:36px 16px;text-align:center;color:#5b6675;cursor:pointer;transition:.15s;background:#fafbfc}\n .drop.over{border-color:#7c4dff;background:#f3efff;color:#4a2bb8}\n .drop.ready{border-style:solid;border-color:#2e9e5b;background:#f2fbf5}\n .drop .big{font-size:15px;margin-bottom:6px}\n .drop .sub{font-size:12px;color:#8a94a3}\n .drop b{color:#7c4dff}\n .drop.ready b{color:#2e9e5b}\n .files{margin:16px 0 4px;text-align:left}\n .file{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #dfe3e8;border-radius:8px;padding:10px 12px;margin:6px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}\n .file .slot{flex:0 0 64px;font-size:12px;color:#667;background:#eef1f5;border-radius:4px;text-align:center;padding:3px 0}\n .file .name{flex:1;font-size:13px;font-weight:600;color:#24303f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n .file .size{font-size:12px;color:#8a94a3}\n .file .ok{color:#2e9e5b;font-weight:700}\n .file .rm{cursor:pointer;color:#b6bdc7;font-size:16px;line-height:1;padding:0 2px}\n .file .rm:hover{color:#c62828}\n .row{display:flex;align-items:center;gap:10px;margin:12px 0}\n .row label{width:150px;font-size:13px;color:#555}\n .row input[type=text],.row input[type=date]{flex:1;padding:8px;border:1px solid #ccd2da;border-radius:6px}\n .bar{display:flex;align-items:center;gap:12px;margin-top:18px}\n button{padding:10px 20px;border:0;border-radius:6px;background:#7c4dff;color:#fff;font-size:14px;cursor:pointer}\n button:disabled{background:#c3c8d0;cursor:not-allowed}\n a{color:#7c4dff;font-size:13px}\n .msg{margin-top:14px;font-size:13px}\n .ok{color:#1a7f37}.err{color:#c62828}\n</style></head>\n<body><div class="card">\n<h2>__TITLE__</h2>\n<div class="hint">作业单：__WORK__ · 把文件拖到下面虚线框，或点框选文件；拖入成功会显示绿色卡片，确认后点「上传并执行」。</div>\n<div id="drop" class="drop">\n  <div class="big" id="dropTitle">把文件拖到这里\u3000<b>（或点我选文件）</b></div>\n  <div class="sub" id="dropSub">支持拖拽，也可以点击选择</div>\n  <div id="picked" class="files"></div>\n</div>\n__FIELDS__\n<div class="bar"><button id="go" disabled>上传并执行</button><a href="__BACK__">返回作业单</a></div>\n<div id="msg" class="msg"></div>\n</div>\n<script>\n(function(){\n  const KIND = "__KIND__";\n  const ACTION = "__ACTION__";\n  const BACK = "__BACK__";\n  const drop = document.getElementById("drop");\n  const picked = document.getElementById("picked");\n  const dropTitle = document.getElementById("dropTitle");\n  const dropSub = document.getElementById("dropSub");\n  const go = document.getElementById("go");\n  const msg = document.getElementById("msg");\n  const SLOTS = KIND === "coa" ? ["图一","图二"] : ["成分表"];\n  let files = {};\n  function sizeText(n){ return n >= 1048576 ? (n/1048576).toFixed(1) + " MB" : Math.round(n/1024) + " KB"; }\n  function render(){\n    picked.innerHTML = "";\n    SLOTS.forEach(function(slot){\n      var f = files[slot];\n      if (!f) { return; }\n      var row = document.createElement("div");\n      row.className = "file";\n      row.innerHTML = "<span class=\\"slot\\">" + slot + "</span>" +\n        "<span class=\\"name\\">" + f.name + "</span>" +\n        "<span class=\\"size\\">" + sizeText(f.size) + "</span>" +\n        "<span class=\\"ok\\">✓</span>" +\n        "<span class=\\"rm\\" title=\\"移除\\">×</span>";\n      row.querySelector(".rm").addEventListener("click", function(ev){\n        ev.stopPropagation(); delete files[slot]; render();\n      });\n      picked.appendChild(row);\n    });\n    var count = Object.keys(files).length;\n    var ready = SLOTS.every(function(s){ return !!files[s]; });\n    drop.classList.toggle("ready", ready);\n    if (ready){\n      dropTitle.innerHTML = "<b>已就绪</b>\u3000把剩下的文件再拖进来也可以替换";\n      dropSub.textContent = "已选 " + count + " 个文件，点下面「上传并执行」";\n    } else {\n      dropTitle.innerHTML = "把文件拖到这里\u3000<b>（或点我选文件）</b>";\n      dropSub.textContent = count ? ("已选 " + count + " 个，还差 " + (SLOTS.length - count) + " 个") : "支持拖拽，也可以点击选择";\n    }\n    go.disabled = !ready;\n  }\n  function accept(fileList){\n    for (var i = 0; i < fileList.length; i++){\n      var f = fileList[i];\n      var slot = null;\n      if (KIND === "coa"){\n        slot = !files["图一"] ? "图一" : (!files["图二"] ? "图二" : "图一");\n      } else { slot = "成分表"; }\n      files[slot] = f;\n    }\n    render();\n  }\n  drop.addEventListener("click", function(){\n    var inp = document.createElement("input");\n    inp.type = "file"; inp.multiple = (KIND === "coa" || KIND === "base");\n    inp.accept = (KIND === "coa" || KIND === "base") ? "image/*,.xlsx,.xls,.xlsm" : ".xlsx,.xls";\n    inp.onchange = function(){ accept(inp.files); };\n    inp.click();\n  });\n  ["dragenter","dragover"].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.add("over"); }); });\n  ["dragleave","drop"].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.remove("over"); }); });\n  drop.addEventListener("drop", function(e){ if (e.dataTransfer.files) accept(e.dataTransfer.files); });\n  if (KIND === "base") {\n    document.addEventListener("paste", function(ev) {\n      var items = (ev.clipboardData && ev.clipboardData.items) || [];\n      for (var i = 0; i < items.length; i++) {\n        if (items[i].type && items[i].type.indexOf("image/") === 0) {\n          var f = items[i].getAsFile();\n          if (f) { accept([f]); }\n        }\n      }\n    });\n  }\n  go.addEventListener("click", async function(){\n    go.disabled = true; msg.className = "msg"; msg.textContent = "正在上传并执行，稍等（OCR/解析几秒到一分钟）…";\n    try {\n      var fd = new FormData();\n      if (KIND === "coa"){ fd.append("lab", files["图一"]); fd.append("ident", files["图二"]); }\n      else {\n        fd.append("file", files["成分表"]); fd.append("apply", "1");\n        var code = document.getElementById("code"); if (code && code.value) fd.append("flavor_code", code.value);\n        var lot = document.getElementById("lot"); if (lot && lot.value) fd.append("lot_no", lot.value);\n        var dt = document.getElementById("date"); if (dt && dt.value) fd.append("production_date", dt.value);\n        var mk = document.getElementById("market"); if (mk) fd.append("market", mk.value);\n      }\n      var res = await fetch(ACTION, { method:"POST", body: fd, credentials:"same-origin", headers:{"X-Requested-With":"XMLHttpRequest"} });\n      var data = await res.json().catch(function(){ return {}; });\n      if (data.ok){\n        msg.className = "msg ok"; msg.textContent = "成功，正在返回作业单…";\n        setTimeout(function(){ window.location.href = BACK; }, 900);\n      } else {\n        var why = (data.error && (data.error.message\n                    || (data.error.data && data.error.data.message)\n                    || (data.error.data && data.error.data.name)))\n                  || ("HTTP " + res.status + "，服务器没给原因（看 Odoo 日志）");\n        msg.className = "msg err"; msg.textContent = "失败：" + why;\n        go.disabled = false;\n      }\n    } catch (err){ msg.className = "msg err"; msg.textContent = "网络错误：" + err; go.disabled = false; }\n  });\n  render();\n})();\n</script></body></html>'
 
 
+
+def _attachment_bytes(att):
+    """ir.attachment 的二进制内容：raw 可能是文件对象，统一读成 bytes。"""
+    if not att:
+        return b""
+    try:
+        raw = att.raw
+    except Exception:
+        return b""
+    # Odoo 20：raw 是 LocalBinaryFile（BinaryValue），内容在 .content 上
+    content = getattr(raw, "content", None)
+    if content is not None:
+        return content
+    if hasattr(raw, "read"):
+        return raw.read()
+    return raw or b""
+
+
 def _binary_content_bytes(value):
     if not value:
         return b""
@@ -1554,6 +1572,84 @@ class QaDocsApi(http.Controller):
         except Exception:                                        # noqa: BLE001
             pass
         return request.redirect("/web#model=qa.doc.base&view_type=list")
+    # ---- 文档模板：查看（转 PDF）/ 下载 ------------------------------------ #
+    @http.route("/qa/docs/template/<int:tpl_id>/download", type="http", auth="user", methods=["GET"])
+    def template_download(self, tpl_id, **kw):
+        tpl = request.env["qa.doc.template"].browse(tpl_id).exists()
+        if not tpl:
+            raise UserError("模板不存在或已删除。")
+        att = tpl.attachment_id
+        if not att:
+            raise UserError("这个模板没有附件文件。")
+        data = _attachment_bytes(att)
+        if not data:
+            raise UserError("模板附件是空的。")
+        return request.make_response(data, headers=[
+            ("Content-Type", "application/octet-stream"),
+            ("Content-Disposition", 'attachment; filename="%s"' % (att.name or "template.docx")),
+        ])
+
+    @http.route("/qa/docs/template/<int:tpl_id>/view", type="http", auth="user", methods=["GET"])
+    def template_view(self, tpl_id, **kw):
+        """模板文件转 PDF 在浏览器里看（和产物查看同一套缓存）。"""
+        import shutil
+        import tempfile
+
+        tpl = request.env["qa.doc.template"].browse(tpl_id).exists()
+        if not tpl:
+            raise UserError("模板不存在或已删除。")
+        att = tpl.attachment_id
+        data = _attachment_bytes(att) if att else b""
+        if not data:
+            raise UserError("这个模板没有附件文件。")
+        name = att.name or "template.docx"
+        sha = hashlib.sha256(data).hexdigest()
+        cache_dir = os.path.join(odoo_config["data_dir"], "qa_docs", "pdf_cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        cached = os.path.join(cache_dir, sha + ".pdf")
+        if os.path.exists(cached):
+            with open(cached, "rb") as fh:
+                payload = fh.read()
+        else:
+            if not self._soffice_path():
+                raise UserError("服务器没有 LibreOffice，无法预览；请先下载。")
+            import pathlib
+            import subprocess
+
+            tmpdir = tempfile.mkdtemp(prefix="qa_docs_tpl_")
+            try:
+                src = os.path.join(tmpdir, "src" + (os.path.splitext(name)[1] or ".docx"))
+                with open(src, "wb") as fh:
+                    fh.write(data)
+                profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
+                os.makedirs(profile, exist_ok=True)
+                env2 = dict(os.environ)
+                ucrt = r"D:\odoo20\lo_ucrt"
+                if os.path.isdir(ucrt):
+                    env2["PATH"] = ucrt + os.pathsep + env2.get("PATH", "")
+                cmd = [self._soffice_path(), "--headless", "--norestore", "--nofirststartwizard",
+                       "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
+                       "--convert-to", "pdf", "--outdir", tmpdir, src]
+                proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env2)
+                out_pdf = os.path.join(tmpdir, "src.pdf")
+                if not os.path.exists(out_pdf):
+                    raise UserError("转 PDF 失败：%s" % (proc.stderr or b"")[:200].decode("utf-8", "ignore"))
+                with open(out_pdf, "rb") as fh:
+                    payload = fh.read()
+                with open(cached, "wb") as fh:
+                    fh.write(payload)
+            finally:
+                shutil.rmtree(tmpdir, ignore_errors=True)
+        from urllib.parse import quote
+
+        base = os.path.splitext(name)[0]
+        ascii_name = re.sub(r"[^A-Za-z0-9._-]+", "_", base) or "template"
+        cd = 'inline; filename="%s.pdf"; filename*=UTF-8\'\'%s.pdf' % (ascii_name, quote(base))
+        return request.make_response(payload, headers=[
+            ("Content-Type", "application/pdf"),
+            ("Content-Disposition", cd),
+        ])
+
     @http.route("/qa/docs/view/artifact/<int:art_id>", type="http", auth="user", methods=["GET"])
     def artifact_view(self, art_id, **kw):
         """在浏览器里直接看产物：转成 PDF 内联返回（docx/xlsx 都走这条路）。"""
@@ -3118,7 +3214,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.160.0",
+            "module_version": "20.0.1.163.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

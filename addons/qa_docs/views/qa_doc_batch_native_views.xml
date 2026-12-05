@@ -188,10 +188,39 @@
         </field>
     </record>
 
+    <record id="view_qa_doc_batch_search" model="ir.ui.view">
+        <field name="name">qa.doc.batch.search</field>
+        <field name="model">qa.doc.batch</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="作业单 / 批号"/>
+                <field name="lot_no"/>
+                <field name="product_id"/>
+                <field name="trade_name"/>
+                <field name="flavor_name"/>
+                <filter name="f_draft" string="草稿" domain="[('state','=','draft')]"/>
+                <filter name="f_running" string="进行中" domain="[('state','=','running')]"/>
+                <filter name="f_done" string="已完成" domain="[('state','=','done')]"/>
+                <filter name="f_void" string="已作废" domain="[('state','=','void')]"/>
+                <separator/>
+                <filter name="f_mine" string="我录的" domain="[('create_uid','=',uid)]"/>
+                <filter name="f_active" string="未作废" domain="[('state','!=','void')]"/>
+                <filter name="f_no_base" string="色素成分未填" domain="[('base_ids','=',False)]"/>
+                <filter name="f_no_coa" string="还没 CoA" domain="[('coa_ids','=',False)]"/>
+                <separator/>
+                <filter name="g_state" string="按状态" context="{'group_by':'state'}"/>
+                <filter name="g_product" string="按产品" context="{'group_by':'product_id'}"/>
+                <filter name="g_flavor" string="按香型" context="{'group_by':'flavor_name'}"/>
+                <filter name="g_date" string="按生产日期" context="{'group_by':'prod_date:month'}"/>
+            </search>
+        </field>
+    </record>
+
     <record id="action_qa_doc_batch" model="ir.actions.act_window">
         <field name="name">批次作业</field>
         <field name="res_model">qa.doc.batch</field>
         <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_qa_doc_batch_search"/>
         <field name="context">{}</field>
     </record>
 

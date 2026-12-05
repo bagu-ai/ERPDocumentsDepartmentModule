@@ -32,8 +32,12 @@
                     <div class="card h-100">
                         <div class="card-header fw-bold">品管资料模块</div>
                         <div class="card-body">
-                            <p class="text-muted small">测试数据、成分、标准库、报告（队友 B）</p>
-                            <button class="btn btn-outline-secondary btn-sm disabled" disabled="disabled">资料库（待建）</button>
+                            <p class="text-muted small">成分核对 · PCT · MSDS · CoA · TDS</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="btn btn-primary btn-sm" t-on-click="() => this.openAction(218)">批次作业</button>
+                                <button class="btn btn-outline-primary btn-sm" t-on-click="() => this.openAction(221)">文档台账</button>
+                                <button class="btn btn-outline-primary btn-sm" t-on-click="() => this.openAction(223)">审核工作台</button>
+                            </div>
                         </div>
                     </div>
                 </div>

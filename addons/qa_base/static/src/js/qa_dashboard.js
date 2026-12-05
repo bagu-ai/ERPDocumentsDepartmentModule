@@ -10,6 +10,10 @@ export class QaDashboard extends Component {
         this.action = useService("action");
     }
 
+    openAction(actionId) {
+        this.action.doAction(actionId);
+    }
+
     openModel(model, name) {
         this.action.doAction({
             type: "ir.actions.act_window",

@@ -345,16 +345,19 @@
         <field name="name">qa.doc.formula.list</field>
         <field name="model">qa.doc.formula</field>
         <field name="arch" type="xml">
-            <list string="配方组" sample="1">
-                <field name="product_id"/>
-                <field name="formula_type"/>
-                <field name="flavor_code"/>
-                <field name="variant"/>
-                <field name="dosage_rate"/>
-                <field name="version"/>
-                <field name="line_count"/>
-                <field name="approval_count"/>
-                <field name="state"/>
+            <list string="配方与成分" sample="1" create="true">
+                <field name="product_id" width="300"/>
+                <field name="formula_type" width="110"/>
+                <field name="flavor_code" width="150"/>
+                <field name="variant" width="100"/>
+                <field name="version" width="80"/>
+                <field name="line_count" width="90" sum="合计"/>
+                <field name="approval_count" width="90" sum="合计"/>
+                <field name="state" width="100" widget="badge"
+                       decoration-success="state == 'approved'"
+                       decoration-warning="state == 'draft'"
+                       decoration-muted="state == 'archived'"/>
+                <field name="dosage_rate" optional="hide"/>
                 <button name="action_view_batches" type="object" string="查看"
                         icon="fa-list" invisible="not approval_count"/>
             </list>

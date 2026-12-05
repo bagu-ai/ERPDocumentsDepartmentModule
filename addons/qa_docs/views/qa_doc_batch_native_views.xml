@@ -32,21 +32,21 @@
                     <field name="step_msds_done" invisible="1"/>
                     <field name="step_tds_done" invisible="1"/>
                     <button name="action_choose_docs" type="object" string="① 成分表 / 记录表" class="oe_highlight" invisible="state not in ('draft', 'running') or step_docs_done"/>
-                    <button name="action_choose_docs" type="object" string="① 成分表 / 记录表 ✓" class="btn-success" invisible="not step_docs_done"/>
+                    <button name="action_choose_docs" type="object" string="① 成分表 / 记录表 ✓" class="oe_highlight" invisible="not step_docs_done"/>
                     <button name="action_choose_base" type="object" string="① 色素成分（基础料）" invisible="state not in ('draft', 'running') or step_base_done"/>
-                    <button name="action_choose_base" type="object" string="① 色素成分（基础料）✓" class="btn-success" invisible="not step_base_done"/>
+                    <button name="action_choose_base" type="object" string="① 色素成分（基础料）✓" class="oe_highlight" invisible="not step_base_done"/>
                     <button name="action_screen" type="object" string="① 成分核对" invisible="state not in ('draft', 'running') or step_screen_done"/>
-                    <button name="action_screen" type="object" string="① 成分核对 ✓" class="btn-success" invisible="not step_screen_done"/>
+                    <button name="action_screen" type="object" string="① 成分核对 ✓" class="oe_highlight" invisible="not step_screen_done"/>
                     <button name="action_open_screens" type="object" string="查看核对明细" invisible="not screen_ids"/>
                     <button name="action_open_artifacts" type="object" string="查看产物文件" invisible="not artifact_ids"/>
                     <button name="action_pct" type="object" string="② 出 PCT" invisible="state not in ('draft', 'running') or step_pct_done"/>
-                    <button name="action_pct" type="object" string="② 出 PCT ✓" class="btn-success" invisible="not step_pct_done"/>
+                    <button name="action_pct" type="object" string="② 出 PCT ✓" class="oe_highlight" invisible="not step_pct_done"/>
                     <button name="action_msds_page" type="object" string="③ 填 MSDS 第9部分" class="oe_highlight" invisible="state not in ('draft', 'running')"/>
                     <button name="action_msds" type="object" string="③ 出 MSDS" invisible="state not in ('draft', 'running') or step_msds_done"/>
-                    <button name="action_msds" type="object" string="③ 出 MSDS ✓" class="btn-success" invisible="not step_msds_done"/>
+                    <button name="action_msds" type="object" string="③ 出 MSDS ✓" class="oe_highlight" invisible="not step_msds_done"/>
                     <button name="action_open_coa" type="object" string="④ 查看/审核 CoA" invisible="not coa_ids"/>
                     <button name="action_tds" type="object" string="⑤ 出 TDS" invisible="state not in ('draft', 'running') or step_tds_done"/>
-                    <button name="action_tds" type="object" string="⑤ 出 TDS ✓" class="btn-success" invisible="not step_tds_done"/>
+                    <button name="action_tds" type="object" string="⑤ 出 TDS ✓" class="oe_highlight" invisible="not step_tds_done"/>
                     <button name="conclude" type="object" string="定论" invisible="state != 'running'"/>
                     <button name="action_print_pdf" type="object" string="打印作业单（PDF）" class="btn-success"/>
                     <button name="void_now" type="object" string="作废" class="btn-danger" invisible="state == 'void'" confirm="确定作废这张作业单？作废后释放生产批次、文档保留。"/>

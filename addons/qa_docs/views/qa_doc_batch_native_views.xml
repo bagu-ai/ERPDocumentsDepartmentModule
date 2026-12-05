@@ -67,6 +67,7 @@
                             <field name="trade_name" placeholder="默认为产品编号"/>
                             <field name="flavor_code"/>
                             <field name="flavor_name"/>
+                            <field name="spec_preset" placeholder="选一套固定规格，粒径和单粒重自动填"/>
                             <field name="particle_size"/>
                             <field name="unit_weight"/>
                             <button name="action_save_params" type="object" string="保存资料参数" class="oe_highlight" colspan="2"/>

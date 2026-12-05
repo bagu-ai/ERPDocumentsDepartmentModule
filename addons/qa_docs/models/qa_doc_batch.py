@@ -89,6 +89,33 @@ class QaDocBatch(models.Model):
     flavor_code = fields.Char(string="香精编号", index=True)
     particle_size = fields.Char(string="粒径", help="带单位，如 3.50mm")
     unit_weight = fields.Char(string="单粒重", help="如 21.00±1.50mg")
+    # 两套固定规格：选一个就把粒径和单粒重一起填好（也允许手改）
+    spec_preset = fields.Selection(
+        [("3.50", "3.50mm / 21.00±1.50mg"),
+         ("3.00", "3.00mm / 13.50±1.50mg")],
+        string="规格（选一套自动填）",
+    )
+
+    @api.onchange("particle_size")
+    def _onchange_particle_size(self):
+        """手填的粒径若正好是固定规格，下拉跟着选中，避免两边打架。"""
+        size = (self.particle_size or "").replace(" ", "").lower()
+        if size.startswith(("3.50", "3.5")):
+            self.spec_preset = "3.50"
+        elif size.startswith(("3.00", "3.0")):
+            self.spec_preset = "3.00"
+
+    @api.onchange("spec_preset")
+    def _onchange_spec_preset(self):
+        """选了固定规格，粒径和单粒重一起带出来。"""
+        presets = {
+            "3.50": ("3.50mm", "21.00±1.50mg"),
+            "3.00": ("3.00mm", "13.50±1.50mg"),
+        }
+        if self.spec_preset in presets:
+            size, weight = presets[self.spec_preset]
+            self.particle_size = size
+            self.unit_weight = weight
     formula_customer_id = fields.Many2one("qa.doc.formula", string="客户版配方")
     formula_customs_id = fields.Many2one("qa.doc.formula", string="海关版配方")
     state = fields.Selection(

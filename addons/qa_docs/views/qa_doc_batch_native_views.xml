@@ -15,6 +15,8 @@
                 <field name="step_done_count"/>
                 <field name="artifact_count"/>
                 <field name="state" widget="badge" decoration-success="state == 'done'" decoration-warning="state == 'running'"/>
+                <button name="unlink" type="object" string="删除" icon="fa-trash"
+                        confirm="确定删除这张作业单？删除后不可恢复（作废请用「作废」按钮）。"/>
             </list>
         </field>
     </record>
@@ -49,6 +51,9 @@
                     <button name="action_tds" type="object" string="⑤ 出 TDS ✓" class="oe_highlight" invisible="not step_tds_done"/>
                     <button name="conclude" type="object" string="定论" invisible="state != 'running'"/>
                     <button name="action_print_pdf" type="object" string="打印作业单（PDF）" class="btn-success"/>
+                    <button name="unlink" type="object" string="删除" class="btn-danger"
+                            confirm="确定删除这张作业单？删除后不可恢复（作废请用「作废」按钮）。"
+                            invisible="state == 'done'"/>
                     <button name="void_now" type="object" string="作废" class="btn-danger" invisible="state == 'void'" confirm="确定作废这张作业单？作废后释放生产批次、文档保留。"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,running,done"/>
                 </header>

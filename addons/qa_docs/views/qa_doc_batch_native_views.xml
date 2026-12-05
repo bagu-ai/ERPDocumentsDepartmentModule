@@ -221,7 +221,16 @@
         <field name="res_model">qa.doc.batch</field>
         <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_qa_doc_batch_search"/>
-        <field name="context">{}</field>
+        <field name="domain">[('state', '!=', 'void')]</field>
+        <field name="context">{'search_default_f_active': 1}</field>
+    </record>
+    <record id="action_qa_doc_batch_void" model="ir.actions.act_window">
+        <field name="name">作废仓库</field>
+        <field name="res_model">qa.doc.batch</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_qa_doc_batch_search"/>
+        <field name="domain">[('state', '=', 'void')]</field>
+        <field name="context">{'search_default_f_void': 1}</field>
     </record>
 
     <record id="action_qa_doc_batch_new" model="ir.actions.server">
@@ -233,6 +242,8 @@
 
     <menuitem id="menu_docs_batch" name="批次作业" parent="menu_docs_root"
               action="action_qa_doc_batch" sequence="1"/>
+    <menuitem id="menu_docs_batch_void" name="作废仓库" parent="menu_docs_root"
+              action="action_qa_doc_batch_void" sequence="3"/>
     <menuitem id="menu_docs_batch_new" name="新建作业单" parent="menu_docs_root"
               action="action_qa_doc_batch_new" sequence="2"/>
     <!-- ① 成分核对（结果明细） -->

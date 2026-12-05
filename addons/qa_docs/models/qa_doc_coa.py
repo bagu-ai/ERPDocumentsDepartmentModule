@@ -10,7 +10,6 @@
 识别只用本地 PP-OCR（services/base_ocr.py，Odoo venv 里没装时走外部解释器），不联网。
 """
 
-import base64
 import hashlib
 import io
 import os

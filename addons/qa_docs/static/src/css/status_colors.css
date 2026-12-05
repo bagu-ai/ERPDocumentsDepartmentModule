@@ -1,0 +1,14 @@
+.o_form_statusbar .btn-success,
+.o_form_statusbar .btn-success:hover,
+.o_form_statusbar .btn-success:focus {
+    background-color: #1a7f37 !important;
+    border-color: #1a7f37 !important;
+    color: #fff !important;
+}
+.o_form_statusbar .btn-danger,
+.o_form_statusbar .btn-danger:hover,
+.o_form_statusbar .btn-danger:focus {
+    background-color: #b3261e !important;
+    border-color: #b3261e !important;
+    color: #fff !important;
+}

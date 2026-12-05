@@ -837,16 +837,22 @@
         <field name="name">qa.doc.formula.search</field>
         <field name="model">qa.doc.formula</field>
         <field name="arch" type="xml">
-            <search string="配方组">
-                <field name="product_id"/>
-                <field name="flavor_code"/>
+            <search string="配方与成分">
+                <field name="product_id" string="产品"/>
+                <field name="flavor_code" string="香精编号"/>
+                <filter name="f_aroma" string="香精配方" domain="[('formula_type', '=', 'aroma')]"/>
+                <filter name="f_shell" string="壁材配方" domain="[('formula_type', '=', 'shell')]"/>
+                <separator/>
                 <filter name="f_customer" string="客户版" domain="[('variant', '=', 'customer')]"/>
                 <filter name="f_customs" string="海关版" domain="[('variant', '=', 'customs')]"/>
-                <group>
-                    <filter name="g_type" string="配方类型" context="{'group_by': 'formula_type'}"/>
-                    <filter name="g_variant" string="版本" context="{'group_by': 'variant'}"/>
-                    <filter name="g_state" string="状态" context="{'group_by': 'state'}"/>
-                </group>
+                <separator/>
+                <filter name="f_approved" string="已批准" domain="[('state', '=', 'approved')]"/>
+                <filter name="f_draft" string="草稿" domain="[('state', '=', 'draft')]"/>
+                <separator/>
+                <filter name="g_product" string="按产品" context="{'group_by': 'product_id'}"/>
+                <filter name="g_flavor" string="按香精编号" context="{'group_by': 'flavor_code'}"/>
+                <filter name="g_variant" string="按版本" context="{'group_by': 'variant'}"/>
+                <filter name="g_state" string="按状态" context="{'group_by': 'state'}"/>
             </search>
         </field>
     </record>

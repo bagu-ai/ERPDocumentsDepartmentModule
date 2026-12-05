@@ -351,8 +351,8 @@
                 <field name="flavor_code" width="150"/>
                 <field name="variant" width="100"/>
                 <field name="version" width="80"/>
-                <field name="line_count" width="90" sum="合计"/>
-                <field name="approval_count" width="90" sum="合计"/>
+                <field name="line_count" width="90"/>
+                <field name="approval_count" width="90"/>
                 <field name="state" width="100" widget="badge"
                        decoration-success="state == 'approved'"
                        decoration-warning="state == 'draft'"

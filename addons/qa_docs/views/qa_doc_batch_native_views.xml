@@ -15,6 +15,9 @@
                 <field name="step_done_count"/>
                 <field name="artifact_count"/>
                 <field name="state" widget="badge" decoration-success="state == 'done'" decoration-warning="state == 'running'"/>
+                <button name="void_now" type="object" string="作废" icon="fa-ban"
+                        confirm="确定作废这张作业单？作废后进「作废仓库」，文档保留、批次让出。"
+                        invisible="state == 'void'"/>
                 <button name="unlink" type="object" string="删除" icon="fa-trash"
                         confirm="确定删除这张作业单？删除后不可恢复（作废请用「作废」按钮）。"/>
             </list>

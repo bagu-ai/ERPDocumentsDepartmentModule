@@ -50,6 +50,7 @@ class QaDocFormula(models.Model):
     )
     ingredient_ids = fields.One2many("qa.doc.ingredient", "formula_id", string="成分")
     line_count = fields.Integer(string="成分行数", compute="_compute_line_count")
+    approval_count = fields.Integer(string="批准次数", compute="_compute_approval_count")
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
     active = fields.Boolean(default=True)
     note = fields.Text()
@@ -61,6 +62,34 @@ class QaDocFormula(models.Model):
     def _compute_line_count(self):
         for rec in self:
             rec.line_count = len(rec.ingredient_ids)
+
+    def _compute_approval_count(self):
+        """这张配方被多少张**已定论**作业单用过（客户版/海关版任一挂上就算）。"""
+        Batch = self.env["qa.doc.batch"]
+        for rec in self:
+            rec.approval_count = Batch.search_count([
+                ("state", "=", "done"),
+                "|",
+                ("formula_customer_id", "=", rec.id),
+                ("formula_customs_id", "=", rec.id),
+            ])
+
+    def action_view_batches(self):
+        """看这张配方被哪些已定论的作业单用过。"""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "已批准的作业单 · %s" % (self.display_name or ""),
+            "res_model": "qa.doc.batch",
+            "view_mode": "list,form",
+            "domain": [
+                ("state", "=", "done"),
+                "|",
+                ("formula_customer_id", "=", self.id),
+                ("formula_customs_id", "=", self.id),
+            ],
+            "context": {},
+        }
 
 
 class QaDocIngredient(models.Model):

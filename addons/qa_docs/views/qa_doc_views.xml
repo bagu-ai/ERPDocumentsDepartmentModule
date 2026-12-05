@@ -353,7 +353,10 @@
                 <field name="dosage_rate"/>
                 <field name="version"/>
                 <field name="line_count"/>
+                <field name="approval_count"/>
                 <field name="state"/>
+                <button name="action_view_batches" type="object" string="查看"
+                        icon="fa-list" invisible="not approval_count"/>
             </list>
         </field>
     </record>

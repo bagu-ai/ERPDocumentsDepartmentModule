@@ -1296,7 +1296,8 @@ class QaDocsApi(http.Controller):
                 .replace("__CSRF__", request.csrf_token())
                 .replace("__ROWS__", "\n".join(rows))
                 .replace("__BACK__", back))
-        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8")])
+        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8"),
+                                                     ("Cache-Control", "no-store, max-age=0")])
 
     @http.route("/qa/docs/msds/section9/<int:work_id>", type="http", auth="user",
                 methods=["POST"], csrf=True)
@@ -1447,7 +1448,8 @@ class QaDocsApi(http.Controller):
                 .replace("__EXTRA__", extra)
                 .replace("__ITEMS__", "".join(cards))
                 .replace("__ID__", str(work.id)))
-        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8")])
+        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8"),
+                                                     ("Cache-Control", "no-store, max-age=0")])
 
     @http.route("/qa/docs/base/prepare/<int:work_id>", type="http", auth="user", methods=["GET"])
     def base_prepare(self, work_id, **kw):
@@ -1663,14 +1665,16 @@ class QaDocsApi(http.Controller):
             html = (COA_PAGE.replace("__WORK__", work.name or str(work.id))
                     .replace("__ACTION__", action_url)
                     .replace("__BACK__", "/web#id=%d&model=qa.doc.batch&view_type=form" % work.id))
-            return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8")])
+            return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8"),
+                                                     ("Cache-Control", "no-store, max-age=0")])
         html = (PAGE_TEMPLATE.replace("__TITLE__", title)
                 .replace("__ACTION__", action_url)
                 .replace("__KIND__", kind)
                 .replace("__FIELDS__", fields)
                 .replace("__WORK__", work.name or str(work.id))
                 .replace("__BACK__", "/web#id=%d&model=qa.doc.batch&view_type=form" % work.id))
-        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8")])
+        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8"),
+                                                     ("Cache-Control", "no-store, max-age=0")])
 
     @http.route(API + "/artifacts/<int:art_id>/preview", type="http", auth="user", methods=["GET"], csrf=False)
     @api
@@ -3023,7 +3027,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.141.0",
+            "module_version": "20.0.1.142.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

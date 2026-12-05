@@ -838,6 +838,11 @@
         <field name="model">qa.doc.formula</field>
         <field name="arch" type="xml">
             <search string="配方与成分">
+                <searchpanel>
+                    <field name="product_id" string="产品" enable_counters="1"/>
+                    <field name="formula_type" string="配方类型" enable_counters="1"/>
+                    <field name="state" string="状态" enable_counters="1"/>
+                </searchpanel>
                 <field name="product_id" string="产品"/>
                 <field name="flavor_code" string="香精编号"/>
                 <filter name="f_aroma" string="香精配方" domain="[('formula_type', '=', 'aroma')]"/>

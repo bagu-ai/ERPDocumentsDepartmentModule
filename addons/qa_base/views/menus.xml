@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <menuitem id="menu_qa_root" name="品管" sequence="80" action="action_qa_dashboard"/>
+    <menuitem id="menu_qa_root" name="品管" sequence="1" web_icon="qa_docs,static/description/icon.png"
+              action="action_qa_dashboard"/>
 </odoo>

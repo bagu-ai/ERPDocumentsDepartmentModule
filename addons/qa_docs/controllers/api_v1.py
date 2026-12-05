@@ -1180,6 +1180,40 @@ class QaDocsApi(http.Controller):
                 return guess
         return None
 
+    def _to_pdf(self, data, file_name, prefix="qa_docs_pdf"):
+        """任意 office/html 字节 -> PDF 字节（LibreOffice 无头转换；UCRT 补 PATH）。"""
+        import pathlib
+        import shutil
+        import subprocess
+        import tempfile
+
+        soffice = self._soffice_path()
+        if not soffice:
+            raise UserError("服务器没装 LibreOffice，无法转 PDF。")
+        suffix = os.path.splitext(file_name or "")[1] or ".docx"
+        tmpdir = tempfile.mkdtemp(prefix=prefix)
+        try:
+            src_path = os.path.join(tmpdir, "src" + suffix)
+            with open(src_path, "wb") as fh:
+                fh.write(data)
+            profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
+            os.makedirs(profile, exist_ok=True)
+            env = dict(os.environ)
+            ucrt = r"D:\odoo20\lo_ucrt"
+            if os.path.isdir(ucrt):
+                env["PATH"] = ucrt + os.pathsep + env.get("PATH", "")
+            cmd = [soffice, "--headless", "--norestore", "--nofirststartwizard",
+                   "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
+                   "--convert-to", "pdf", "--outdir", tmpdir, src_path]
+            proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env)
+            out_pdf = os.path.join(tmpdir, "src.pdf")
+            if not os.path.exists(out_pdf):
+                raise UserError("转 PDF 失败：%s" % (proc.stderr or b"")[:200].decode("utf-8", "ignore"))
+            with open(out_pdf, "rb") as fh:
+                return fh.read()
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
     @http.route(API + "/artifacts/<int:art_id>/pdf", type="http", auth="user", methods=["GET"], csrf=False)
     @api
     def artifact_pdf(self, art_id, **kw):
@@ -1208,35 +1242,9 @@ class QaDocsApi(http.Controller):
         soffice = self._soffice_path()
         if not soffice:
             raise UserError("服务器没装 LibreOffice，暂时只能下载后用 Word 看（装好后可在系统参数 qa_docs.soffice_path 指定路径）。")
-        suffix = os.path.splitext(art.file_name or "")[1] or ".docx"
-        tmpdir = tempfile.mkdtemp(prefix="qa_docs_pdf_")
-        try:
-            src = os.path.join(tmpdir, "src" + suffix)
-            with open(src, "wb") as fh:
-                fh.write(data)
-            profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
-            os.makedirs(profile, exist_ok=True)
-            cmd = [
-                soffice, "--headless", "--norestore", "--nofirststartwizard",
-                "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
-                "--convert-to", "pdf", "--outdir", tmpdir, src,
-            ]
-            # 这台机器的 System32 缺 api-ms-win-crt-*（UCRT），LibreOffice 起不来：
-            # 把一份 UCRT 放在 D:\odoo20\lo_ucrt，调用时塞进 PATH 即可，不用管理员权限
-            env = dict(os.environ)
-            ucrt = r"D:\odoo20\lo_ucrt"
-            if os.path.isdir(ucrt):
-                env["PATH"] = ucrt + os.pathsep + env.get("PATH", "")
-            proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env)
-            out_pdf = os.path.join(tmpdir, "src.pdf")
-            if not os.path.exists(out_pdf):
-                raise UserError("转 PDF 失败：%s" % (proc.stderr or proc.stdout or b"")[:200].decode("utf-8", "ignore"))
-            with open(out_pdf, "rb") as fh:
-                pdf = fh.read()
-            with open(cached, "wb") as fh:
-                fh.write(pdf)
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
+        pdf = self._to_pdf(data, art.file_name)
+        with open(cached, "wb") as fh:
+            fh.write(pdf)
         return {"file_name": os.path.splitext(art.file_name)[0] + ".pdf",
                 "size": len(pdf), "content_base64": base64.b64encode(pdf).decode("ascii"),
                 "cached": False}
@@ -1611,35 +1619,9 @@ class QaDocsApi(http.Controller):
             with open(cached, "rb") as fh:
                 payload = fh.read()
         else:
-            if not self._soffice_path():
-                raise UserError("服务器没有 LibreOffice，无法预览；请先下载。")
-            import pathlib
-            import subprocess
-
-            tmpdir = tempfile.mkdtemp(prefix="qa_docs_tpl_")
-            try:
-                src = os.path.join(tmpdir, "src" + (os.path.splitext(name)[1] or ".docx"))
-                with open(src, "wb") as fh:
-                    fh.write(data)
-                profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
-                os.makedirs(profile, exist_ok=True)
-                env2 = dict(os.environ)
-                ucrt = r"D:\odoo20\lo_ucrt"
-                if os.path.isdir(ucrt):
-                    env2["PATH"] = ucrt + os.pathsep + env2.get("PATH", "")
-                cmd = [self._soffice_path(), "--headless", "--norestore", "--nofirststartwizard",
-                       "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
-                       "--convert-to", "pdf", "--outdir", tmpdir, src]
-                proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env2)
-                out_pdf = os.path.join(tmpdir, "src.pdf")
-                if not os.path.exists(out_pdf):
-                    raise UserError("转 PDF 失败：%s" % (proc.stderr or b"")[:200].decode("utf-8", "ignore"))
-                with open(out_pdf, "rb") as fh:
-                    payload = fh.read()
-                with open(cached, "wb") as fh:
-                    fh.write(payload)
-            finally:
-                shutil.rmtree(tmpdir, ignore_errors=True)
+            payload = self._to_pdf(data, name, "qa_docs_tpl_")
+            with open(cached, "wb") as fh:
+                fh.write(payload)
         from urllib.parse import quote
 
         base = os.path.splitext(name)[0]
@@ -1680,34 +1662,9 @@ class QaDocsApi(http.Controller):
             with open(cached, "rb") as fh:
                 payload = fh.read()
         else:
-            import pathlib
-            import subprocess
-
-            suffix = os.path.splitext(art.file_name or "")[1] or ".docx"
-            tmpdir = tempfile.mkdtemp(prefix="qa_docs_view_")
-            try:
-                src = os.path.join(tmpdir, "src" + suffix)
-                with open(src, "wb") as fh:
-                    fh.write(data)
-                profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
-                os.makedirs(profile, exist_ok=True)
-                env2 = dict(os.environ)
-                ucrt = r"D:\odoo20\lo_ucrt"
-                if os.path.isdir(ucrt):
-                    env2["PATH"] = ucrt + os.pathsep + env2.get("PATH", "")
-                cmd = [self._soffice_path(), "--headless", "--norestore", "--nofirststartwizard",
-                       "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
-                       "--convert-to", "pdf", "--outdir", tmpdir, src]
-                proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env2)
-                out_pdf = os.path.join(tmpdir, "src.pdf")
-                if not os.path.exists(out_pdf):
-                    raise UserError("转 PDF 失败：%s" % (proc.stderr or b"")[:200].decode("utf-8", "ignore"))
-                with open(out_pdf, "rb") as fh:
-                    payload = fh.read()
-                with open(cached, "wb") as fh:
-                    fh.write(payload)
-            finally:
-                shutil.rmtree(tmpdir, ignore_errors=True)
+            payload = self._to_pdf(data, art.file_name, "qa_docs_view_")
+            with open(cached, "wb") as fh:
+                fh.write(payload)
         # 头字段只能是 latin-1：中文文件名走 RFC 5987 的 filename*，另给一个 ASCII 兜底名
         from urllib.parse import quote
 
@@ -1773,28 +1730,7 @@ class QaDocsApi(http.Controller):
         soffice = self._soffice_path()
         if not soffice:
             raise UserError("服务器没有 LibreOffice，无法转 PDF。")
-        tmpdir = tempfile.mkdtemp(prefix="qa_docs_print_")
-        try:
-            src = os.path.join(tmpdir, "print.html")
-            with open(src, "wb") as fh:
-                fh.write(html)
-            profile = os.path.join(odoo_config["data_dir"], "qa_docs", "lo_profile")
-            os.makedirs(profile, exist_ok=True)
-            env = dict(os.environ)
-            ucrt = r"D:\odoo20\lo_ucrt"
-            if os.path.isdir(ucrt):
-                env["PATH"] = ucrt + os.pathsep + env.get("PATH", "")
-            cmd = [soffice, "--headless", "--norestore", "--nofirststartwizard",
-                   "-env:UserInstallation=" + pathlib.Path(profile).as_uri(),
-                   "--convert-to", "pdf", "--outdir", tmpdir, src]
-            proc = subprocess.run(cmd, capture_output=True, timeout=240, env=env)
-            pdf_path = os.path.join(tmpdir, "print.pdf")
-            if not os.path.exists(pdf_path):
-                raise UserError("转 PDF 失败：%s" % (proc.stderr or b"")[:200].decode("utf-8", "ignore"))
-            with open(pdf_path, "rb") as fh:
-                payload = fh.read()
-        finally:
-            shutil.rmtree(tmpdir, ignore_errors=True)
+        payload = self._to_pdf(html, "print.html", "qa_docs_print_")
         return request.make_response(payload, headers=[
             ("Content-Type", "application/pdf"),
             ("Content-Disposition", 'inline; filename="print-%s.pdf"' % (work.name or work.id)),
@@ -3221,7 +3157,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.192.0",
+            "module_version": "20.0.1.193.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

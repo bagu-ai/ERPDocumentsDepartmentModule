@@ -82,6 +82,23 @@ def same_code(a, b) -> bool:
     return x == y or code_base(x) == code_base(y)
 
 
+def code_conflict(printed, product_code) -> str:
+    """页眉编号与产品编号对不上时给一句人话；一致（含变体后缀）或有一边为空则返回空串。
+
+    2026-12-07 的实例：作业单上是 HU-72318-2B，PCT 页眉却印成 HIU72318-20
+    （识别/手抄把 - 认成 I、B 认成 0），所以生成前要拦一下。
+    """
+    p = base_code(printed)
+    q = base_code(product_code)
+    if not p or not q or p == q:
+        return ""
+    return (
+        "页眉编号「%s」和产品编号「%s」对不上——像是识别或手抄串了"
+        "（例如 HU 读成 HIU、2B 读成 20）。\n\n"
+        "先把作业单的「商品名或俗名」或产品编号核对正确，再生成这份文件。"
+        % (printed, product_code)
+    )
+
 def doc_code_of(trade_name, fallback) -> str:
     """文件名/页眉用的编号：作业单上手填了「商品名或俗名」就用它（取里面的编号串），否则用兜底值。"""
     text = str(trade_name or "").strip()

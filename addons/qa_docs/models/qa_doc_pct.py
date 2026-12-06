@@ -108,6 +108,9 @@ class QaDocPct(models.Model):
             work.trade_name,
             naming.code_of(code_product) or naming.code_of(code_flavor) or code_product or code_flavor,
         )
+        conflict = naming.code_conflict(doc_code, code_product)
+        if conflict:
+            raise UserError(conflict)
         # 「商品名或俗名」可以手改（作业单上填了就用它）；文件名/页眉仍用编号
         ident = {
             "product": (work.trade_name or "").strip() or doc_code,

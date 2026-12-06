@@ -142,6 +142,9 @@ class QaDocTds(models.Model):
             or work.flavor_code
             or coa.product_code
         )
+        conflict = naming.code_conflict(code, (product.default_code or "").strip())
+        if conflict:
+            raise UserError(conflict)
         if not naming.same_code(code, coa.product_code):
             raise UserError(
                 "作业单上的编号是「%s」，这份 CoA 上是「%s」——不是同一批货。\n\n"

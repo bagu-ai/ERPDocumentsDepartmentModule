@@ -111,6 +111,9 @@ class QaDocMsds(models.Model):
             work.trade_name,
             (work.product_id.default_code or work.flavor_code or "").strip(),
         )
+        conflict = naming.code_conflict(code, (work.product_id.default_code or "").strip())
+        if conflict:
+            raise UserError(conflict)
         flavor = (work.flavor_name or "").strip()
         if not code:
             raise UserError("作业单上没有商品名/编号，MSDS 的「其他名称」与第 3 部分填不出来。")

@@ -2555,11 +2555,20 @@ class QaDocsApi(http.Controller):
                 pass
             raise
         issue = (request.httprequest.form.get("issue") or "").strip() or None
+        _lab_raw = _ident_raw = b""
         try:
             result = request.env["qa.doc.coa"].run_for_work(
                 work, lab_path, ident_path, interpreter=self._ocr_python(),
                 issue=issue, lab_name=lab_name, ident_name=ident_name,
             )
+            # 先把两张原图读进来（下面的 finally 会把临时文件删掉）
+            try:
+                with open(lab_path, "rb") as fh:
+                    _lab_raw = fh.read()
+                with open(ident_path, "rb") as fh:
+                    _ident_raw = fh.read()
+            except OSError:
+                _lab_raw = _ident_raw = b""
         except ValueError as exc:
             raise UserError(str(exc)) from exc
         finally:
@@ -2568,13 +2577,6 @@ class QaDocsApi(http.Controller):
                     os.remove(path)
                 except OSError:
                     pass
-        try:
-            with open(lab_path, "rb") as fh:
-                _lab_raw = fh.read()
-            with open(ident_path, "rb") as fh:
-                _ident_raw = fh.read()
-        except OSError:
-            _lab_raw = _ident_raw = b""
         _rec = work.coa_ids[:1]
         _parts = (_rec.parts or {}) if _rec else {}
         self._archive_intake(work, "lab", lab_name, _lab_raw,
@@ -3204,7 +3206,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.200.0",
+            "module_version": "20.0.1.201.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

@@ -1281,8 +1281,12 @@ class QaDocsApi(http.Controller):
             try:
                 result = work.import_base_file(path, market=market, apply=True)
             except UserError as exc:
+                self._archive_intake(work, "base", upload.filename or "基础料文件", raw,
+                                     marker="导入失败：%s" % str(exc).splitlines()[0][:120])
                 return err("识别失败：%s" % exc)
             except ValueError as exc:
+                self._archive_intake(work, "base", upload.filename or "基础料文件", raw,
+                                     marker="导入失败：%s" % str(exc).splitlines()[0][:120])
                 return err("识别失败：%s" % exc)
             self._archive_intake(work, "base", upload.filename or "基础料文件", raw,
                                  parsed=result, marker="已写入基础料")
@@ -1546,6 +1550,46 @@ class QaDocsApi(http.Controller):
     def help_page(self, **kw):
         return request.make_response(HELP_PAGE, headers=[("Content-Type", "text/html; charset=utf-8"),
                                                          ("Cache-Control", "no-store, max-age=0")])
+
+    @http.route("/qa/docs/about", type="http", auth="user", methods=["GET"])
+    def about_page(self, **kw):
+        """系统信息：各模块版本、数据库、Odoo 版本——升级/排查时先看这里。"""
+        import odoo.release
+
+        names = ["qa_docs", "qa_base", "platform_core", "qa_capsule", "qa_flavor"]
+        mods = request.env["ir.module.module"].sudo().search([("name", "in", names)])
+        by_name = {m.name: m for m in mods}
+        rows = []
+        for name in names:
+            mod = by_name.get(name)
+            rows.append(
+                "<tr><td>%s</td><td>%s</td><td>%s</td></tr>"
+                % (name,
+                   mod.latest_version if mod else "未安装",
+                   "已安装" if mod and mod.state == "installed" else (mod.state if mod else "—")))
+        html = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>系统信息</title><style>
+body{font-family:system-ui,"Microsoft YaHei",sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#1f2d3d}
+h1{font-size:22px}table{border-collapse:collapse;width:100%%;margin:12px 0}
+td,th{border:1px solid #dde3ea;padding:8px 10px;text-align:left;font-size:14px}
+th{background:#f5f7fa}code{background:#f2f4f7;padding:1px 5px;border-radius:4px}
+.note{background:#fff8e6;border:1px solid #ffe1a8;padding:10px 12px;border-radius:8px;font-size:14px}
+</style></head><body>
+<h1>成分合规工作台 · 系统信息</h1>
+<table>
+<tr><th>模块</th><th>版本</th><th>状态</th></tr>
+%s
+</table>
+<p>Odoo 版本：<code>%s</code>　数据库：<code>%s</code></p>
+<div class="note">
+升级方法：停 Odoo → 用新版 <code>addons</code> 覆盖 → 
+<code>python odoo-bin -c odoo.conf -d %s -u qa_docs --stop-after-init</code> → 启动。
+</div>
+<p style="margin-top:18px"><a href="/web">← 返回系统</a></p>
+</body></html>""" % (
+            "".join(rows), odoo.release.version, request.env.cr.dbname, request.env.cr.dbname)
+        return request.make_response(html, headers=[("Content-Type", "text/html; charset=utf-8"),
+                                                    ("Cache-Control", "no-store, max-age=0")])
 
     @http.route("/qa/docs/base/page/<int:work_id>", type="http", auth="user", methods=["GET"])
     def base_page(self, work_id, **kw):
@@ -2351,6 +2395,10 @@ class QaDocsApi(http.Controller):
                                  marker="已写入配方" if apply else "仅预览")
         except UserError as exc:
             msg = str(exc)
+            # 失败的导入也留一条，回头知道当时传的是哪份表、报的什么错
+            self._archive_intake(work, "formula", file_name,
+                                 self._read_file_bytes(path),
+                                 marker="导入失败：%s" % msg.splitlines()[0][:120])
             # 「成分表里有 N 套配方」：把候选块带回去，让页面点选后重传（同一份文件）
             if "认不准用哪一套" in msg:
                 blocks = list(work.formula_candidates or [])
@@ -2369,6 +2417,9 @@ class QaDocsApi(http.Controller):
                 return {"ambiguous_blocks": blocks, "ambiguous_message": msg}
             raise
         except ValueError as exc:
+            self._archive_intake(work, "formula", file_name,
+                                 self._read_file_bytes(path),
+                                 marker="导入失败：%s" % str(exc).splitlines()[0][:120])
             raise UserError(str(exc)) from exc
         finally:
             try:
@@ -2570,6 +2621,11 @@ class QaDocsApi(http.Controller):
             except OSError:
                 _lab_raw = _ident_raw = b""
         except ValueError as exc:
+            _lab_raw = self._read_file_bytes(lab_path)
+            _ident_raw = self._read_file_bytes(ident_path)
+            _why = "导入失败：%s" % str(exc).splitlines()[0][:120]
+            self._archive_intake(work, "lab", lab_name, _lab_raw, marker=_why)
+            self._archive_intake(work, "ident", ident_name, _ident_raw, marker=_why)
             raise UserError(str(exc)) from exc
         finally:
             for path in (lab_path, ident_path):
@@ -2579,10 +2635,23 @@ class QaDocsApi(http.Controller):
                     pass
         _rec = work.coa_ids[:1]
         _parts = (_rec.parts or {}) if _rec else {}
+        # CoA 记录里已经存了两张原图（coa.lab_image / ident_image），导入资料直接
+        # 挂这两个现成附件，不再复制一份，省一半空间
+        _att = request.env["ir.attachment"].sudo()
+        _lab_att = _ident_att = _att.browse()
+        if _rec:
+            _lab_att = _att.search([
+                ("res_model", "=", "qa.doc.coa"), ("res_id", "=", _rec.id),
+                ("res_field", "=", "lab_image")], limit=1)
+            _ident_att = _att.search([
+                ("res_model", "=", "qa.doc.coa"), ("res_id", "=", _rec.id),
+                ("res_field", "=", "ident_image")], limit=1)
         self._archive_intake(work, "lab", lab_name, _lab_raw,
-                             parsed=_parts.get("lab"), marker="已生成 CoA")
+                             parsed=_parts.get("lab"), marker="已生成 CoA",
+                             attachment=_lab_att or None)
         self._archive_intake(work, "ident", ident_name, _ident_raw,
-                             parsed=_parts.get("ident"), marker="已生成 CoA")
+                             parsed=_parts.get("ident"), marker="已生成 CoA",
+                             attachment=_ident_att or None)
         rec = work.coa_ids[:1]
         return {
             "coa": self._ser_coa(rec, with_values=True),
@@ -2941,13 +3010,22 @@ class QaDocsApi(http.Controller):
         return path, (upload.filename or os.path.basename(path))
 
     @staticmethod
-    def _archive_intake(work, kind, file_name, data, parsed=None, marker=None):
+    def _archive_intake(work, kind, file_name, data, parsed=None, marker=None, attachment=None):
         """把这次导入的原文件与识别结果存进数据库（导入资料），回头能查、能下载。"""
         try:
             request.env["qa.doc.intake"].sudo().archive(
-                work, kind, file_name, data, parsed=parsed, marker=marker)
+                work, kind, file_name, data, parsed=parsed, marker=marker,
+                attachment=attachment)
         except Exception:                                    # noqa: BLE001
             _logger.exception("导入资料没存上：%s", file_name)
+
+    @staticmethod
+    def _read_file_bytes(path):
+        try:
+            with open(path, "rb") as fh:
+                return fh.read()
+        except OSError:
+            return b""
 
     def _ocr_python(self):
         """外部识别解释器：先看系统参数 qa_docs.ocr_python；没配就自己找一个能用的，
@@ -2997,6 +3075,8 @@ class QaDocsApi(http.Controller):
         try:
             got = ocr_service.read_base_any(path, self._ocr_python())
         except ValueError as exc:
+            self._archive_intake(work, "base", _name, self._read_file_bytes(path),
+                                 marker="识别失败：%s" % str(exc).splitlines()[0][:120])
             raise UserError("这张图没认成：%s" % exc) from exc
         finally:
             try:
@@ -3067,6 +3147,8 @@ class QaDocsApi(http.Controller):
         try:
             rows, note = ocr_service.parse_base_sheet(path)
         except ValueError as exc:
+            self._archive_intake(work, "base", _name, self._read_file_bytes(path),
+                                 marker="识别失败：%s" % str(exc).splitlines()[0][:120])
             raise UserError("这个 Excel 没读成：%s" % exc) from exc
         finally:
             try:
@@ -3206,7 +3288,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.201.0",
+            "module_version": "20.0.1.202.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

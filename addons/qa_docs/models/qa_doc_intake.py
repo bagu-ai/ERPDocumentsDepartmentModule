@@ -48,17 +48,22 @@ class QaDocIntake(models.Model):
             )
 
     @api.model
-    def archive(self, work, kind, file_name, data, parsed=None, marker=None):
-        """把一次导入存起来：原文件进附件，识别结果进 parsed。返回记录。"""
+    def archive(self, work, kind, file_name, data, parsed=None, marker=None, attachment=None):
+        """把一次导入存起来：原文件进附件，识别结果进 parsed。返回记录。
+
+        attachment 传了就用现成的（CoA 的图已经存在 coa.lab_image 的附件里，
+        再存一份等于同一张图吃两倍空间），没传才新建。
+        """
         work.ensure_one()
         data = data or b""
-        attachment = self.env["ir.attachment"].create({
-            "name": file_name or "导入文件",
-            "raw": data,
-            "mimetype": "application/octet-stream",
-            "res_model": "qa.doc.batch",
-            "res_id": work.id,
-        })
+        if not attachment:
+            attachment = self.env["ir.attachment"].create({
+                "name": file_name or "导入文件",
+                "raw": data,
+                "mimetype": "application/octet-stream",
+                "res_model": "qa.doc.batch",
+                "res_id": work.id,
+            })
         if parsed is not None:
             # 识别结果里可能带 date/Decimal，Json 字段只收 JSON 能放的东西
             parsed = json.loads(json.dumps(parsed, ensure_ascii=False, default=str))
@@ -72,6 +77,20 @@ class QaDocIntake(models.Model):
             "parsed": parsed or {},
             "marker": marker or "",
         })
+
+    @api.model
+    def clear_for_work(self, work):
+        """清掉这张作业单的导入资料（只删自己存的附件，CoA 那边的原图不动）。"""
+        work.ensure_one()
+        records = self.search([("work_id", "=", work.id)])
+        attachments = records.mapped("attachment_id")
+        records.unlink()
+        own = attachments.filtered(
+            lambda a: a.res_model == "qa.doc.batch" and a.res_id == work.id and not a.res_field
+        )
+        if own:
+            own.unlink()
+        return len(records)
 
     def action_view(self):
         self.ensure_one()

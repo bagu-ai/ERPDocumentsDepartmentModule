@@ -788,6 +788,20 @@ class QaDocBatch(models.Model):
         self.env["qa.doc.tds"].run_for_work(self, coa.file_path, coa.file_name)
         return self.action_open_artifacts("tds")
 
+    def action_clear_intakes(self):
+        """清空这张作业单的导入资料（主管/管理员）。"""
+        self.ensure_one()
+        user = self.env.user
+        if not (user.has_group("qa_docs.group_docs_manager") or user.has_group("base.group_system")):
+            raise UserError("只有资料组·主管能清空导入资料。")
+        n = self.env["qa.doc.intake"].clear_for_work(self)
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {"title": "已清空", "message": "删除了 %d 条导入资料" % n,
+                       "type": "success", "sticky": False},
+        }
+
     def void_now(self):
         """作废这张单：状态置「已作废」，并把批次让出来（同批次要能重新开单）。"""
         self.ensure_one()

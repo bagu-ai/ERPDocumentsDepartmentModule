@@ -120,12 +120,14 @@ def _sheet_rows(wb, sheet):
 
     i_prod = col("编号及英文品名", "及英文品名", "产品编号")
     i_flavor = col("香精编号", "香精批号")
-    i_cn = col("香精中文成分", "中文成分", "中文名称")
-    i_en = col("英文名称", "英文名")
+    i_cn = col("香精中文成分", "中文成分", "中文名称", "香精成分", "成分中文名",
+               "中文品名", "成分名称")
+    i_en = col("英文名称", "英文名", "英文成分")
     i_cas = col("CAS")
     if i_cn < 0:
         raise ValueError(
-            "「%s」里找不到「香精中文成分」这一列。现在读到的表头是：%s"
+            "「%s」里找不到中文成分这一列（可叫：香精中文成分 / 中文成分 / 香精成分 / 成分名称）。"
+            "现在读到的表头是：%s"
             % (sheet, " / ".join(h for h in header if h) or "（空）")
         )
     if i_prod < 0 and i_flavor < 0:

@@ -17,3 +17,4 @@ from . import qa_doc_coa
 from . import qa_doc_msds
 from . import qa_doc_batch_wizard
 from . import qa_docs_picker
+from . import qa_doc_intake

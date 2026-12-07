@@ -152,6 +152,21 @@
                                 </list>
                             </field>
                         </page>
+                        <page string="导入资料" name="intakes">
+                            <div class="text-muted mb-2">拖进来的成分表、两张记录表、基础料图/表，原文件都存这里，随时能查看、下载。</div>
+                            <field name="intake_ids" readonly="1">
+                                <list>
+                                    <field name="imported_at" string="时间"/>
+                                    <field name="kind" string="类型"/>
+                                    <field name="file_name" string="文件"/>
+                                    <field name="file_size" string="大小"/>
+                                    <field name="marker" string="处理结果"/>
+                                    <field name="operator_id" string="导入人"/>
+                                    <button name="action_view" type="object" string="查看" icon="fa-eye"/>
+                                    <button name="action_download" type="object" string="下载" icon="fa-download"/>
+                                </list>
+                            </field>
+                        </page>
                         <page string="MSDS 第9部分参数" name="msds">
                             <div class="mb-2">
                                 <button name="action_msds_page" type="object" string="打开填写页（独立页面）" class="oe_highlight"/>

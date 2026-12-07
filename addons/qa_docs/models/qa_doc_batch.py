@@ -183,6 +183,7 @@ class QaDocBatch(models.Model):
     msds_maker = fields.Char(string="制表人")
     msds_date = fields.Date(string="MSDS 制表日期", help="第 16 部分印的那个日期；空着就印今天")
     artifact_ids = fields.One2many("qa.doc.batch.artifact", "work_id", string="产物文件")
+    intake_ids = fields.One2many("qa.doc.intake", "work_id", string="导入资料")
     step_done_count = fields.Integer(compute="_compute_progress")
     step_total = fields.Integer(compute="_compute_progress")
     artifact_count = fields.Integer(compute="_compute_progress")

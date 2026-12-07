@@ -13,6 +13,7 @@ from . import test_pending_batch
 from . import test_conclude
 from . import test_tds
 from . import test_code_guard
+from . import test_intake
 from . import test_coa
 from . import test_toxlib
 from . import test_hazard

@@ -1284,6 +1284,8 @@ class QaDocsApi(http.Controller):
                 return err("识别失败：%s" % exc)
             except ValueError as exc:
                 return err("识别失败：%s" % exc)
+            self._archive_intake(work, "base", upload.filename or "基础料文件", raw,
+                                 parsed=result, marker="已写入基础料")
         finally:
             try:
                 os.remove(path)
@@ -2339,6 +2341,14 @@ class QaDocsApi(http.Controller):
                 lot_no=lot_no, production_date=prod_date,
                 force_product=force_product, force_code=force_code,
             )
+            try:
+                with open(path, "rb") as fh:
+                    _raw_formula = fh.read()
+            except OSError:
+                _raw_formula = b""
+            self._archive_intake(work, "formula", file_name, _raw_formula,
+                                 parsed=summary,
+                                 marker="已写入配方" if apply else "仅预览")
         except UserError as exc:
             msg = str(exc)
             # 「成分表里有 N 套配方」：把候选块带回去，让页面点选后重传（同一份文件）
@@ -2558,6 +2568,19 @@ class QaDocsApi(http.Controller):
                     os.remove(path)
                 except OSError:
                     pass
+        try:
+            with open(lab_path, "rb") as fh:
+                _lab_raw = fh.read()
+            with open(ident_path, "rb") as fh:
+                _ident_raw = fh.read()
+        except OSError:
+            _lab_raw = _ident_raw = b""
+        _rec = work.coa_ids[:1]
+        _parts = (_rec.parts or {}) if _rec else {}
+        self._archive_intake(work, "lab", lab_name, _lab_raw,
+                             parsed=_parts.get("lab"), marker="已生成 CoA")
+        self._archive_intake(work, "ident", ident_name, _ident_raw,
+                             parsed=_parts.get("ident"), marker="已生成 CoA")
         rec = work.coa_ids[:1]
         return {
             "coa": self._ser_coa(rec, with_values=True),
@@ -2915,6 +2938,15 @@ class QaDocsApi(http.Controller):
                      upload.filename, os.path.basename(path), len(data), digest)
         return path, (upload.filename or os.path.basename(path))
 
+    @staticmethod
+    def _archive_intake(work, kind, file_name, data, parsed=None, marker=None):
+        """把这次导入的原文件与识别结果存进数据库（导入资料），回头能查、能下载。"""
+        try:
+            request.env["qa.doc.intake"].sudo().archive(
+                work, kind, file_name, data, parsed=parsed, marker=marker)
+        except Exception:                                    # noqa: BLE001
+            _logger.exception("导入资料没存上：%s", file_name)
+
     def _ocr_python(self):
         """外部识别解释器：先看系统参数 qa_docs.ocr_python；没配就自己找一个能用的，
         找到后写回系统参数（看得见、也改得动）。"""
@@ -2966,12 +2998,19 @@ class QaDocsApi(http.Controller):
             raise UserError("这张图没认成：%s" % exc) from exc
         finally:
             try:
+                with open(path, "rb") as fh:
+                    _raw_img = fh.read()
+            except OSError:
+                _raw_img = b""
+            try:
                 os.remove(path)
             except OSError:
                 pass
-        # 图上只认得出「中文名 + 百分比」；英文名和 CAS 用库里的成分资料补（对不上就留空，让人补）
         got = self._enrich_base_rows(got)
+        self._archive_intake(work, "base", _name, _raw_img,
+                             parsed=got, marker="识别（未落库）")
         return got
+        # 图上只认得出「中文名 + 百分比」；英文名和 CAS 用库里的成分资料补（对不上就留空，让人补）
 
     @staticmethod
     def _enrich_base_rows(got):
@@ -3029,9 +3068,17 @@ class QaDocsApi(http.Controller):
             raise UserError("这个 Excel 没读成：%s" % exc) from exc
         finally:
             try:
+                with open(path, "rb") as fh:
+                    _raw_xlsx = fh.read()
+            except OSError:
+                _raw_xlsx = b""
+            try:
                 os.remove(path)
             except OSError:
                 pass
+        self._archive_intake(work, "base", _name, _raw_xlsx,
+                             parsed={"rows": rows, "note": note},
+                             marker="识别（未落库）")
         return {"rows": rows, "note": note, "blocks": len(rows)}
 
     # ---- ② PCT ---------------------------------------------------------- #
@@ -3157,7 +3204,7 @@ class QaDocsApi(http.Controller):
         return {
             "db": request.db,
             "app": "资料部工作台",
-            "module_version": "20.0.1.199.0",
+            "module_version": "20.0.1.200.0",
             "uid": request.session.uid or None,
             "logged_in": bool(request.session.uid),
         }

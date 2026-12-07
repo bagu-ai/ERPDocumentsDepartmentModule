@@ -190,8 +190,14 @@ class QaDocCoa(models.Model):
         for label, path in (("图一", lab_path), ("图二", ident_path)):
             if not path or not os.path.exists(str(path)):
                 raise UserError("%s没收到：请把两张记录表的图片都放上来。" % label)
-        lab_tokens = base_ocr.read_tokens_any(lab_path, interpreter)
-        ident_tokens = base_ocr.read_tokens_any(ident_path, interpreter)
+        # 两张图各起一个识别进程，并行跑（每张要起一次 PP-OCR 模型，串行要等两遍）
+        import concurrent.futures
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            fut_lab = pool.submit(base_ocr.read_tokens_any, lab_path, interpreter)
+            fut_ident = pool.submit(base_ocr.read_tokens_any, ident_path, interpreter)
+            lab_tokens = fut_lab.result()
+            ident_tokens = fut_ident.result()
         lab_sheet = coa_ocr.read_tokens(lab_tokens)
         ident_sheet = coa_ocr.read_tokens(ident_tokens)
         # 两张放反了就自己换回来（页面上两个格子长得差不多，人会拖错）

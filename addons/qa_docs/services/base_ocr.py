@@ -264,16 +264,47 @@ def read_tokens_external(path, interpreter):
     return got["data"]
 
 
+def _cached(path, kind, producer):
+    """按文件内容 sha256 缓存识别结果（同一张图重试时不用再跑一遍 OCR）。"""
+    import hashlib
+    import os
+
+    try:
+        with open(path, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+    except OSError:
+        return producer()
+    cache_dir = os.path.join(os.path.dirname(os.path.abspath(path)), "_ocr_cache")
+    cache_file = os.path.join(cache_dir, "%s.%s.json" % (digest, kind))
+    if os.path.exists(cache_file):
+        try:
+            with open(cache_file, encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            pass
+    result = producer()
+    try:
+        os.makedirs(cache_dir, exist_ok=True)
+        with open(cache_file, "w", encoding="utf-8") as fh:
+            json.dump(result, fh, ensure_ascii=False)
+    except OSError:
+        pass
+    return result
+
 def read_tokens_any(path, interpreter=None):
-    """拿一张图的所有字块：能就地跑就就地跑，不行换装了 rapidocr 的解释器。"""
-    if engine_available():
-        return tokens_of(path)
-    if not interpreter:
-        raise ValueError(
-            "这台 Odoo 的 Python 里没装 rapidocr_onnxruntime，也没配置外部识别解释器。"
-            "在「系统参数」里把 qa_docs.ocr_python 指到一个装了 rapidocr 的 python.exe。"
-        )
-    return read_tokens_external(path, interpreter)
+    """拿一张图的所有字块：能就地跑就就地跑，不行换装了 rapidocr 的解释器（结果按 sha 缓存）。"""
+
+    def _run():
+        if engine_available():
+            return tokens_of(path)
+        if not interpreter:
+            raise ValueError(
+                "这台 Odoo 的 Python 里没装 rapidocr_onnxruntime，也没配置外部识别解释器。"
+                "在「系统参数」里把 qa_docs.ocr_python 指到一个装了 rapidocr 的 python.exe。"
+            )
+        return read_tokens_external(path, interpreter)
+
+    return _cached(path, "tokens", _run)
 
 
 def read_base_external(path, interpreter):
@@ -327,7 +358,15 @@ def pick_interpreter(candidates):
 
 
 def read_base_any(path, interpreter=None):
-    """认图：能就地跑就就地跑，不行就换解释器跑同一个文件。返回 read_base() 的结果。"""
+    """认图：能就地跑就就地跑，不行就换解释器跑同一个文件（结果按 sha 缓存）。"""
+
+    def _run():
+        return _read_base_any_uncached(path, interpreter)
+
+    return _cached(path, "base", _run)
+
+
+def _read_base_any_uncached(path, interpreter=None):
     if engine_available():
         return read_base(path)
     if not interpreter:

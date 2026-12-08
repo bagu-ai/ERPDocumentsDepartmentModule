@@ -86,7 +86,8 @@ class QaDocMsds(models.Model):
             base = [pct_service.FormRow(r["cn"], r["en"], float(r["pct"] or 0), r["cas"])
                     for r in pct_service.template_base_rows(path)]
         for row in base:
-            rows.append((row.name_cn, row.name_en, row.cas or "", float(row.ratio or 0)))
+            rows.append((row.name_cn, naming.en_name(row.name_en), row.cas or "",
+                         float(row.ratio or 0)))
         formulas = work._ensure_formulas()
         formula = formulas.get(scope)
         if not formula:
@@ -95,7 +96,8 @@ class QaDocMsds(models.Model):
                 % dict(SCOPES)[scope]
             )
         for line in formula.ingredient_ids.sorted(lambda r: (r.seq, r.id)):
-            rows.append((line.material_name_cn or "", line.material_name_en or "",
+            rows.append((line.material_name_cn or "",
+                         naming.en_name(line.material_name_en or ""),
                          line.cas_no or "", float(line.pct_finished or 0)))
         return rows
 

@@ -37,20 +37,39 @@ _LANG_ALIAS = {"CN": CN, "CH": CN, "中文": CN, "中": CN, "EN": EN, "英文": 
 _CODE_RE = re.compile(r"([A-Z]{1,4}-\d+(?:-\d+)?(?:[A-Z]{0,3}\d{0,3})?)")
 
 
-def en_name(text) -> str:
-    """英文成分名：每个词首字母大写、其余小写；数字/希腊字母/连字符/括号原样。
+# 标题式大写里「不首字母大写」的小词（介词/冠词/连词）。
+# 用户 2026-12-08 明确：to / of 这类词不要首字母大写，例如 Oil of Lemon。
+_MINOR_WORDS = {
+    "a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into",
+    "nor", "of", "on", "onto", "or", "over", "per", "so", "the", "to", "up",
+    "via", "with", "within", "without",
+}
 
-    968  → 2,5-Dimethylpyrazine；L-MENTHOL → L-Menthol；3(2H)-FURANONE → 3(2H)-Furanone。
+
+def en_name(text) -> str:
+    """英文成分名：标题式大写（实词首字母大写，to/of/and 等小词不大写）。
+
+    968  → 2,5-Dimethylpyrazine；L-MENTHOL → L-Menthol；3(2H)-FURANONE → 3(2H)-Furanone；
+    LEMON OIL, EXPRESSED → Lemon Oil, Expressed；OIL OF LEMON → Oil of Lemon。
+    第一个词一律大写（哪怕是 of/the）；数字/希腊字母/连字符/括号原样。
     没有英文字母（纯中文）不动。
     """
     s = str(text or "").strip()
     if not s or not re.search(r"[A-Za-z]", s):
         return s
-    return re.sub(
-        r"[A-Za-z]+",
-        lambda m: m.group(0)[:1].upper() + m.group(0)[1:].lower(),
-        s,
-    )
+    seen_word = [False]
+
+    def _fix(m):
+        word = m.group(0)
+        low = word.lower()
+        is_first = not seen_word[0]
+        seen_word[0] = True
+        # 连字符/斜杠里的小词按整段判断：-of- 里的 of 也不大写
+        if not is_first and low in _MINOR_WORDS:
+            return low
+        return word[:1].upper() + word[1:].lower()
+
+    return re.sub(r"[A-Za-z]+", _fix, s)
 
 
 def code_of(text) -> str:

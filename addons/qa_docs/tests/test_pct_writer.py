@@ -74,6 +74,13 @@ class TestPctWriter(PctFileCleanup):
         self.assertEqual(naming.en_name("L-MENTHOL"), "L-Menthol")
         # 纯中文不动
         self.assertEqual(naming.en_name("叶醇"), "叶醇")
+        # 小词（to / of / and / with / the …）不首字母大写，第一个词例外
+        self.assertEqual(naming.en_name("OIL OF LEMON"), "Oil of Lemon")
+        self.assertEqual(naming.en_name("LEMON OIL, EXPRESSED"), "Lemon Oil, Expressed")
+        self.assertEqual(naming.en_name("aroma capsule with vitamin e"),
+                         "Aroma Capsule with Vitamin E")
+        self.assertEqual(naming.en_name("oil-of-lemon"), "Oil-of-Lemon")
+        self.assertEqual(naming.en_name("to lemon"), "To Lemon")
 
     def test_file_stem_and_header(self):
         stem = naming.file_stem("PCT", "HU-72164-2", "20261020", "004", "客户")

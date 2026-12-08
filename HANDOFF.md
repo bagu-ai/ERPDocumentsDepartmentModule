@@ -26,8 +26,18 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
   另有文档台账、审核工作台、配方与成分、导入资料归档、系统信息页。
 - 仓库：`D:\odoo20\erp-qc`，分支 **main**，GitHub：
   https://github.com/bagu-ai/ERPDocumentsDepartmentModule
-- 最近提交：`f333bdd`（tag `qa_docs-20.0.1.203.0`）
-- 测试：116 项，0 失败（命令见 §3）
+- 最近提交：`acea4d7`（版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上）
+- 测试：**118 项，0 失败**（命令见 §3；2026-12-08 复核连跑 3 次均 118/118）
+
+### 1.1 接手复核记录（2026-12-08 16:20 实测，可直接对照）
+
+| 检查项 | 复核结果 |
+|---|---|
+| `dev_check.ps1` | PostgreSQL 运行中 / Odoo 2 进程 / 8069 可访问 / 登录页 HTTP 200 / qa_docs 20.0.1.203.0 |
+| 自动化测试 | `erp_qc_docs_dev` **118 项 0 失败**（连跑 3 次一致；日志 `D:\odoo20\logs\odoo.log` 搜 `odoo.tests.result`） |
+| 桌面三包 | 升级包 v203.0 / 完整部署包 / 离线包 均与 `acea4d7` **逐字节一致**（272 个文件，0 差异、0 缺漏） |
+| 分支 | 本地 `main` 已快进到 `acea4d7` 并跟踪 `origin/main`；旧工作线 `feature/qa-docs-extensible` 与之同一提交，已删除 |
+| 版本自检页 | http://127.0.0.1:8069/qa/docs/about → 20.0.1.203.0 |
 
 ## 2. 环境（这台机器已验证）
 
@@ -104,7 +114,7 @@ $addons = "D:\odoo20\erp-qc\addons,D:\odoo20\src\addons"
 1. 桌面版「成分合规工作台」exe 的源码不在本机，HIU 编号防呆等修复同步不过去——需要源工程。
 2. 把「导入资料」的历史（升级前）补录脚本（可选）。
 3. 控制器 `api_v1.py` 仍 3000+ 行，可继续拆分页面模板与路由。
-4. 每次合并前跑 116 项测试；发包前更新版本号 + 重打三个包。
+4. 每次合并前跑 118 项测试；发包前更新版本号 + 重打三个包。
 
 ## 8. Git
 

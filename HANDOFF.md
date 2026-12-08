@@ -6,8 +6,8 @@
 ## 0. 接手 5 分钟（照抄即可跑起来）
 
 ```powershell
-# 1) 自检：看 PostgreSQL / Odoo / 8069 状态
-powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1
+# 1) 自检：看 PostgreSQL / Odoo / 8069 状态（加 -Smoke 顺便核对 27 条页面/接口指纹）
+powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 -Smoke
 
 # 2) 起环境（自动起 PG、停旧 Odoo、起 8069、打开浏览器）
 powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_start.ps1
@@ -89,7 +89,19 @@ $addons = "D:\odoo20\erp-qc\addons,D:\odoo20\src\addons"
 & $py D:\odoo20\erp-qc\scripts\smoke_routes.py --url http://127.0.0.1:8069 --db erp_qc_test --out $env:TEMP\after.txt --baseline $env:TEMP\before.txt  # 改之后，要求「与基线一致」
 ```
 
+```powershell
+# 更省事：自检里带指纹比对（默认只警告；-Strict 不一致就退出 1，适合脚本/发布前）
+powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 -Smoke -Strict
+```
+
 改代码后固定动作：**升级 → 起服务 → 打开页面验证 → 跑测试**，不要只改不升级。
+
+基线怎么维护（`scripts/smoke-baseline-<版本号>.txt`，`dev_check.ps1 -Smoke` 默认取与版本号同名的那份）：
+
+- 改了页面/接口**且确认是有意的** → 重存基线：`python scripts\smoke_routes.py --out scripts\smoke-baseline-<新版本号>.txt`，并删掉旧的那份；
+- 数据变了（新增批次、批次 52 不再是第一条）→ 指纹必然漂移，同样重存基线；
+- 换库/换机器 → 用 `-Baseline` 指定文件，或重存（基线里带记录 id，跨库不可复用）；
+- 退出码：0=一致，1=指纹不一致，2=登录/连接失败（`-Strict` 时原样透出）。
 
 ## 4. 版本与打包（给别的电脑用）
 
@@ -120,7 +132,9 @@ $addons = "D:\odoo20\erp-qc\addons,D:\odoo20\src\addons"
 10. **中文乱码**：PowerShell 输出中文可能显示乱码，文件本身是 UTF-8；判断内容用 read 工具/编辑器。
 11. **`controllers/` 是 10 个文件（20.0.1.204.0 起拆的）**：覆盖升级必须**整目录覆盖**，只覆盖 `api_v1.py`
     会让 82 条路由全丢（页面全 404）。硬约束：全模块只能有一个 `http.Controller` 子类、mixin 里不写 `super()`，
-    详见 `addons/qa_docs/controllers/AGENTS.md`；动控制器前后用 `scripts/smoke_routes.py` 比对响应。
+    详见 `addons/qa_docs/controllers/AGENTS.md`；动控制器前后用 `scripts\dev_check.ps1 -Smoke` 或 `scripts/smoke_routes.py` 比对响应。
+12. **改 `.ps1` 必须保留 UTF-8 BOM**（本仓库脚本都带 BOM）：存成不带 BOM 的 UTF-8，Windows PowerShell 5.1 会按 GBK 解码，中文全乱 + 报 `Unexpected token` / 字符串没结束。
+    改完自检：`[IO.File]::ReadAllBytes($path)[0..2] -join ' '` 应输出 `EF BB BF`。
 
 ## 6. 常见“运行失败”排查顺序
 

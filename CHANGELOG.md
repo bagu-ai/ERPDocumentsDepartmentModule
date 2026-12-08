@@ -28,7 +28,8 @@
 - 82 条路由清单拆分前后完全相同；27 个页面/接口响应与拆分前**逐字节一致**（把 `api_v1.py` 换回旧版对跑验证）。
 - 118 项自动化测试 0 失败（拆分前、拆分后各跑一遍）。
 - 新增 `scripts/smoke_routes.py`：登录后 GET 27 个页面/接口，存基线比对，动控制器前后各跑一次。
-- 新增 `scripts/make_packs.py`：一条命令重打桌面三个交付包，`--check` 逐文件 sha256 核对包内 addons 与仓库一致。
+- 新增 `scripts/make_packs.py`：一条命令重打桌面三个交付包，`--check` 逐文件 sha256 核对包内 addons 与仓库一致；顺带把包内 `一键升级.ps1` 里的版本号改成当前版本。
+- 自检升级：`scripts/dev_check.ps1 -Smoke` 把 27 条页面/接口指纹比对并进环境自检（默认只警告，`-Strict` 不一致退出 1）；发布基线 `scripts/smoke-baseline-20.0.1.204.0.txt` 随仓库走；`smoke_routes.py` 增加 `--quiet` 与退出码 2（登录/连接失败），基线读取容错 BOM。
 - 硬约束写进 `addons/qa_docs/controllers/AGENTS.md`：全模块只能有一个 `http.Controller` 子类、mixin 里不写 `super()`（否则路由重复注册或 helper 解析不到）。
 - 交付包：升级包 v20.0.1.204.0 / 完整部署包 / 离线安装包，281 个 addons 文件与 HEAD 逐字节一致（`scripts/make_packs.py --check` 复核）。
 

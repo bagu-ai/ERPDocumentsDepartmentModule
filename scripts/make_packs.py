@@ -14,6 +14,7 @@
 约定：旧包放在桌面，文件名见下面 PACKS；重打后旧包被替换（升级包改名会留 .old）。
 """
 import argparse
+import glob
 import hashlib
 import os
 import re
@@ -48,11 +49,13 @@ UPGRADE_STEPS = [
 
 PACKS = [
     ('成分合规工作台-升级包-v{old}.zip', '成分合规工作台-升级包-v{v}.zip',
-     ['一键升级.ps1']),
+     ['一键升级.ps1'], '成分合规工作台-升级包-v*.zip'),
     ('成分合规工作台-完整部署包-{date}.zip', '成分合规工作台-完整部署包-{date}.zip',
-     ['一键部署.ps1', '启动.ps1', '停止.ps1', '验证.ps1', '安装说明.md', 'AGENTS.md']),
+     ['一键部署.ps1', '启动.ps1', '停止.ps1', '验证.ps1', '安装说明.md', 'AGENTS.md'],
+     '成分合规工作台-完整部署包-*.zip'),
     ('成分合规工作台-离线安装包-{date}.zip', '成分合规工作台-离线安装包-{date}.zip',
-     ['一键部署.ps1', '启动.ps1', '停止.ps1', '验证.ps1', '安装说明.md', 'AGENTS.md']),
+     ['一键部署.ps1', '启动.ps1', '停止.ps1', '验证.ps1', '安装说明.md', 'AGENTS.md'],
+     '成分合规工作台-离线安装包-*.zip'),
 ]
 PACK_DATE = '20261207'   # 完整包/离线包里带的日期后缀，沿用旧名，不随打包日变
 
@@ -149,6 +152,14 @@ def rebuild(src_zip, out_zip, tops):
     print('  写好 %s（%.2f MB）' % (os.path.basename(out_zip), os.path.getsize(out_zip) / 1e6))
 
 
+def _patch_versions(data, vers):
+    """包内脚本里写死的旧版本号（如一键升级.ps1 的“确认版本为 20.0.1.202.0”）换成当前版本。"""
+    has_bom = data.startswith(b'\xef\xbb\xbf')
+    text = data.decode('utf-8-sig', 'replace')
+    text = re.sub(r'(qa_docs 版本为\s*)20\.0\.\d+\.\d+(?:\.\d+)?', r'\g<1>' + vers['qa_docs'], text)
+    return (b'\xef\xbb\xbf' if has_bom else b'') + text.encode('utf-8')
+
+
 def top_payload(src_zip, keep, vers, head):
     out = {'版本信息.txt': version_txt(vers, head), '升级说明.md': upgrade_md(vers)}
     with zipfile.ZipFile(src_zip) as z:
@@ -156,8 +167,21 @@ def top_payload(src_zip, keep, vers, head):
             if '/' in n or n in out:
                 continue
             if n in keep:
-                out[n] = z.read(n)
+                data = z.read(n)
+                if n.endswith(('.ps1', '.md', '.txt')):
+                    data = _patch_versions(data, vers)
+                out[n] = data
     return out
+
+
+def pick_source(src_name, out_name, pattern):
+    # 优先用旧包（-v203.0）当模板；找不到就用同名 / 同系列现有包
+    for name in (src_name, out_name):
+        if os.path.exists(os.path.join(DESK, name)):
+            return os.path.join(DESK, name), name
+    for path in sorted(glob.glob(os.path.join(DESK, pattern)), key=os.path.getmtime, reverse=True):
+        return path, os.path.basename(path)
+    return None, None
 
 
 def check(pack):
@@ -189,26 +213,27 @@ def main():
     print('版本 qa_docs %s / 提交 %s' % (vers['qa_docs'], head))
 
     targets = []
-    for src_tpl, out_tpl, keep in PACKS:
+    for src_tpl, out_tpl, keep, pattern in PACKS:
         ctx = {'old': '20.0.1.203.0', 'v': vers['qa_docs'], 'date': PACK_DATE}
-        targets.append((src_tpl.format(**ctx), out_tpl.format(**ctx), keep))
+        targets.append((src_tpl.format(**ctx), out_tpl.format(**ctx), keep, pattern))
 
     if args.check:
-        return 1 if sum(check(out) for _src, out, _k in targets) else 0
+        return 1 if sum(check(out) for _src, out, _k, _p in targets) else 0
 
-    for src_name, out_name, keep in targets:
-        if args.only == 'small' and '离线' in src_name:
+    for src_name, out_name, keep, pattern in targets:
+        is_big = '离线' in out_name
+        if args.only == 'small' and is_big:
             continue
-        if args.only == 'big' and '离线' not in src_name:
+        if args.only == 'big' and not is_big:
             continue
-        src = os.path.join(DESK, src_name)
+        src, real_src = pick_source(src_name, out_name, pattern)
         out = os.path.join(DESK, out_name)
-        if not os.path.exists(src):
-            print('== 跳过（找不到旧包）: %s' % src_name)
+        if not src:
+            print('== 跳过（桌面找不到同系列的包当模板）: %s' % src_name)
             continue
-        print('== %s → %s' % (src_name, out_name))
+        print('== %s → %s' % (real_src, out_name))
         rebuild(src, out, top_payload(src, keep, vers, head))
-        if src_name != out_name:
+        if real_src != out_name:
             os.replace(src, src + '.old')
     print('完成。核对：python scripts/make_packs.py --check')
     return 0

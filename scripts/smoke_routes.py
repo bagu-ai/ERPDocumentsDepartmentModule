@@ -6,6 +6,9 @@
     python scripts/smoke_routes.py --url http://127.0.0.1:8069 --db erp_qc_test
     python scripts/smoke_routes.py --url ... --out before.txt     # 存基线
     python scripts/smoke_routes.py --url ... --out after.txt --baseline before.txt
+    python scripts/smoke_routes.py --quiet --baseline scripts/smoke-baseline-20.0.1.204.0.txt
+
+退出码：0=与基线一致，1=指纹不一致，2=登录/连接失败。
 
 用途：控制器拆分 / 改页面模板这类改动，模型层测试覆盖不到 HTTP 层，
 用它对比改动前后的响应是否一致（指纹相同 = 页面内容没变）。
@@ -32,6 +35,10 @@ NORMALIZE = [
     # web 客户端注入的会话信息（uid/tz/cache_hashes 等），随会话变化
     (re.compile(r'odoo\.__session_info__\s*=\s*\{.*?\};', re.S), 'odoo.__session_info__ = <session_info>;'),
 ]
+
+
+class SmokeError(Exception):
+    """环境问题（登录失败、连不上）——退出码 2，与「指纹不一致」(1) 区分开。"""
 
 
 def normalize(payload):
@@ -63,10 +70,10 @@ class Client:
         with self.opener.open(req, timeout=60) as resp:
             data = json.loads(resp.read().decode('utf-8'))
         if data.get('error'):
-            raise SystemExit('登录失败：%s' % data['error'].get('data', {}).get('message', data['error']))
+            raise SmokeError('登录失败：%s' % data['error'].get('data', {}).get('message', data['error']))
         uid = (data.get('result') or {}).get('uid')
         if not uid:
-            raise SystemExit('登录失败：没有拿到 uid（检查库名/账号/密码）')
+            raise SmokeError('登录失败：没有拿到 uid（检查库名/账号/密码）')
         return uid
 
     def get(self, path):
@@ -139,19 +146,29 @@ def main():
     ap.add_argument('--password', default='admin')
     ap.add_argument('--out')
     ap.add_argument('--baseline', help='与基线文件对比，不同则退出码 1')
+    ap.add_argument('--quiet', action='store_true', help='不逐条打印，只在比对失败时输出差异')
     args = ap.parse_args()
 
     client = Client(args.url, args.db, args.login, args.password)
     client.login, client.password = args.login, args.password
-    uid = client.authenticate()
-    print('# uid=%s  base=%s  db=%s' % (uid, args.url, args.db), file=sys.stderr)
+    try:
+        uid = client.authenticate()
+    except SmokeError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except Exception as exc:                      # 连不上/超时
+        print('连不上 %s：%s' % (args.url, exc), file=sys.stderr)
+        return 2
+    if not args.quiet:
+        print('# uid=%s  base=%s  db=%s' % (uid, args.url, args.db), file=sys.stderr)
 
     rows = []
     for path in build_targets(client):
         status, payload = client.get(path)
         text = normalize(payload)
         rows.append('%3d  %7d  %s  %s' % (status, len(text), fingerprint(text), path))
-        print(rows[-1], file=sys.stderr)
+        if not args.quiet:
+            print(rows[-1], file=sys.stderr)
 
     lines = sorted(rows)
     if args.out:
@@ -161,7 +178,7 @@ def main():
 
     if args.baseline:
         old = {ln.split('  ', 3)[-1]: ln for ln in
-               open(args.baseline, encoding='utf-8').read().splitlines() if ln.strip()}
+               open(args.baseline, encoding='utf-8-sig').read().splitlines() if ln.strip()}
         new = {ln.split('  ', 3)[-1]: ln for ln in lines}
         diff = [p for p in sorted(set(old) | set(new)) if old.get(p) != new.get(p)]
         if diff:

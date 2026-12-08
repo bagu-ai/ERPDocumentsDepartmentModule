@@ -29,8 +29,9 @@ HTTP 接口层：`/api/v1/docs/*`（JSON）与 `/qa/docs/*`（网页/上传/查�
 
 ## 4. 改完必须做
 
-1. `python scripts/smoke_routes.py --url http://127.0.0.1:8069 --db erp_qc_test --out before.txt`（改动前）
-   → 改完再跑一次带 `--baseline before.txt`，必须「与基线一致」；它抓 27 个 GET 端点做指纹比对，专门补 HTTP 层没有单测的空档。
+1. 最省事：`scripts\dev_check.ps1 -Smoke`（自检 + 27 条指纹比对，默认只警告）、`scripts\dev_check.ps1 -Smoke -Strict`（不一致退出 1，发布前用）。
+   手工版：`python scripts/smoke_routes.py --out before.txt`（改动前）→ 改完带 `--baseline before.txt` 再跑，必须「与基线一致」；
+   它抓 27 个 GET 端点做状态码/长度/指纹比对（退出码 0=一致、1=不一致、2=登录或连接失败），专门补 HTTP 层没有单测的空档。
 2. 跑 118 项测试（见根目录 HANDOFF §3）。
 3. `__manifest__.py` 与 `api_v1.py` 的 `module_version` 一起加版本号。
 

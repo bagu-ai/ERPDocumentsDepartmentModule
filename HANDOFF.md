@@ -17,16 +17,16 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 ```
 
 打开 `http://127.0.0.1:8069/web/login`，登录后：左上角九宫格 →「品管」→ 资料模块 → 批次作业。
-版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.203.0**。
+版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.204.0**。
 
 ## 1. 项目现状（2026-12-08）
 
-- 模块：`qa_docs` **20.0.1.203.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
+- 模块：`qa_docs` **20.0.1.204.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
 - 功能：一张作业单五步生成 11 份文件（成分核对 xlsx ×2 / PCT ×2 / MSDS ×4 / CoA ×1 / TDS ×2），
   另有文档台账、审核工作台、配方与成分、导入资料归档、系统信息页。
 - 仓库：`D:\odoo20\erp-qc`，分支 **main**，GitHub：
   https://github.com/bagu-ai/ERPDocumentsDepartmentModule
-- 最近提交：`acea4d7`（版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上）
+- 最近提交：代码 `c077dbc`（重构）+ 紧随其后的文档同步提交（同一版本 204.0；上一个版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上）
 - 测试：**118 项，0 失败**（命令见 §3；2026-12-08 复核连跑 3 次均 118/118）
 
 ### 1.1 接手复核记录（2026-12-08 16:20 实测，可直接对照）
@@ -37,7 +37,19 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 | 自动化测试 | `erp_qc_docs_dev` **118 项 0 失败**（连跑 3 次一致；日志 `D:\odoo20\logs\odoo.log` 搜 `odoo.tests.result`） |
 | 桌面三包 | 升级包 v203.0 / 完整部署包 / 离线包 均与 `acea4d7` **逐字节一致**（272 个文件，0 差异、0 缺漏） |
 | 分支 | 本地 `main` 已快进到 `acea4d7` 并跟踪 `origin/main`；旧工作线 `feature/qa-docs-extensible` 与之同一提交，已删除 |
-| 版本自检页 | http://127.0.0.1:8069/qa/docs/about → 20.0.1.203.0 |
+| 版本自检页 | http://127.0.0.1:8069/qa/docs/about → 20.0.1.203.0（当时） |
+
+### 1.2 20.0.1.204.0 控制器拆分（2026-12-08 16:45 实测）
+
+| 项 | 结果 |
+|---|---|
+| 拆分 | `controllers/api_v1.py` 3319 行 / 195 KB → **10 个文件**：page_templates 35、common 172、serializers 117、mixin_pages 559、mixin_documents 910、mixin_batches 618、mixin_outputs 804、mixin_tools 68、api_v1 62（只做组合） |
+| 路由 | 82 条与拆分前**逐条相同**（函数名 + route 参数 + kwargs 全比对） |
+| HTTP 回归 | `scripts/smoke_routes.py`：27 个 GET 端点指纹，拆分前后**全部一致**；只有 `/api/v1/docs/bootstrap` 因版本号 203→204 变化 |
+| 测试 | `erp_qc_docs_dev` **118 项 0 失败**（拆分后连跑 2 次） |
+| 交付包 | 升级包 v204.0 / 完整部署包 / 离线包 均已重打，**281 个 addons 文件与当前 HEAD 逐字节一致**（含 `controllers/AGENTS.md`） |
+| 组合方式 | 只有一个 `http.Controller` 子类，其余 5 个是普通 mixin（原文件 0 处 `super()`，路由不会重复注册） |
+| 目录说明 | `addons/qa_docs/controllers/AGENTS.md`（改哪块去哪个文件、拆分硬约束、改完要跑的检查） |
 
 ## 2. 环境（这台机器已验证）
 
@@ -71,17 +83,26 @@ $addons = "D:\odoo20\erp-qc\addons,D:\odoo20\src\addons"
 & $py $bin -c D:\odoo20\odoo.conf -d erp_qc_docs_dev --addons-path $addons --test-enable --test-tags "/qa_docs" --stop-after-init --http-port 8073
 ```
 
+```powershell
+# 改了控制器（巡检 HTTP 层，模型测试覆盖不到）：抓 27 个端点做指纹比对
+& $py D:\odoo20\erp-qc\scripts\smoke_routes.py --url http://127.0.0.1:8069 --db erp_qc_test --out $env:TEMP\before.txt   # 改之前
+& $py D:\odoo20\erp-qc\scripts\smoke_routes.py --url http://127.0.0.1:8069 --db erp_qc_test --out $env:TEMP\after.txt --baseline $env:TEMP\before.txt  # 改之后，要求「与基线一致」
+```
+
 改代码后固定动作：**升级 → 起服务 → 打开页面验证 → 跑测试**，不要只改不升级。
 
 ## 4. 版本与打包（给别的电脑用）
 
-- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.203.0）。
+- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.204.0）。
 - 交付包都放桌面（发微信/拷 U 盘）：
-  - `成分合规工作台-升级包-v20.0.1.203.0.zip`（1.6 MB，已部署的电脑用，一键升级）
-  - `成分合规工作台-完整部署包-20261207.zip`（1.6 MB，新电脑联网部署）
-  - `成分合规工作台-离线安装包-20261207.zip`（738 MB，含 Odoo + PostgreSQL 安装程序）
-- 打包方式：包内 `addons/` 从 `D:\odoo20\erp-qc\addons` 复制 5 个模块
-  （qa_docs / qa_base / platform_core / qa_capsule / qa_flavor），再加脚本与说明，用 7z 或 Compress-Archive 压缩。
+  - `成分合规工作台-升级包-v20.0.1.204.0.zip`（1.64 MB，已部署的电脑用，一键升级）
+  - `成分合规工作台-完整部署包-20261207.zip`（1.65 MB，新电脑联网部署）
+  - `成分合规工作台-离线安装包-20261207.zip`（773 MB，含 Odoo + PostgreSQL 安装程序）
+- 打包方式：`python scripts/make_packs.py` —— 以桌面旧包为模板，把包内 `addons/` 换成**当前仓库 HEAD**
+  的 5 个模块（qa_docs / qa_base / platform_core / qa_capsule / qa_flavor，跳过 `__pycache__` / `.pyc`），
+  重写 `版本信息.txt` 与 `升级说明.md`，顶层脚本与安装程序沿用旧包原文（大安装程序按原压缩方式原样搬运）。
+- 打完核对：`python scripts/make_packs.py --check`（逐文件 sha256 比对包内 addons 与仓库，三个包应各 281 个文件全一致）。
+- 注意：离线包 / 完整包文件名里的 `20261207` 是历史命名，**不随打包日改**（脚本里的 `PACK_DATE`）。
 
 ## 5. 接手必须知道的坑（都踩过）
 
@@ -97,6 +118,9 @@ $addons = "D:\odoo20\erp-qc\addons,D:\odoo20\src\addons"
 8. **filestore GC 偶发 WinError 5**：日志噪声，不影响功能/测试。
 9. **LibreOffice**：查看/打印转 PDF 需要；路径可写系统参数 `qa_docs.soffice_path`。
 10. **中文乱码**：PowerShell 输出中文可能显示乱码，文件本身是 UTF-8；判断内容用 read 工具/编辑器。
+11. **`controllers/` 是 10 个文件（20.0.1.204.0 起拆的）**：覆盖升级必须**整目录覆盖**，只覆盖 `api_v1.py`
+    会让 82 条路由全丢（页面全 404）。硬约束：全模块只能有一个 `http.Controller` 子类、mixin 里不写 `super()`，
+    详见 `addons/qa_docs/controllers/AGENTS.md`；动控制器前后用 `scripts/smoke_routes.py` 比对响应。
 
 ## 6. 常见“运行失败”排查顺序
 
@@ -113,7 +137,7 @@ $addons = "D:\odoo20\erp-qc\addons,D:\odoo20\src\addons"
 
 1. 桌面版「成分合规工作台」exe 的源码不在本机，HIU 编号防呆等修复同步不过去——需要源工程。
 2. 把「导入资料」的历史（升级前）补录脚本（可选）。
-3. 控制器 `api_v1.py` 仍 3000+ 行，可继续拆分页面模板与路由。
+3. ~~控制器 `api_v1.py` 仍 3000+ 行~~ → 已在 20.0.1.204.0 拆分完成（10 个文件，见 §1.2 与 `addons/qa_docs/controllers/AGENTS.md`）。下一个可动的点：`mixin_outputs.py`（804 行）与 `mixin_documents.py`（910 行）还能按「MSDS / CoA / TDS / PCT」再分。
 4. 每次合并前跑 118 项测试；发包前更新版本号 + 重打三个包。
 
 ## 8. Git

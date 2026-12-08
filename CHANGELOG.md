@@ -19,6 +19,19 @@
 
 ## 1. 版本历史
 
+> 说明：20.0.1.183.0–203.0 期间的改动没有逐版记录在本文件（历史缺失，不补造）；从 204.0 起恢复逐版记录。
+
+### [20.0.1.204.0] — 2026-12-08 — 控制器拆分（纯重构，行为不变）
+
+- `controllers/api_v1.py`（3319 行）拆成 10 个文件：`page_templates.py`（HTML 模板）/ `common.py`（基础设施）/ `serializers.py`（通用序列化）+ 5 个功能域 mixin（`mixin_pages` / `mixin_documents` / `mixin_batches` / `mixin_outputs` / `mixin_tools`）；
+  `api_v1.py` 只剩唯一的 `class QaDocsApi(...)` 与 `bootstrap` / `docs_spa`（62 行）。
+- 82 条路由清单拆分前后完全相同；27 个页面/接口响应与拆分前**逐字节一致**（把 `api_v1.py` 换回旧版对跑验证）。
+- 118 项自动化测试 0 失败（拆分前、拆分后各跑一遍）。
+- 新增 `scripts/smoke_routes.py`：登录后 GET 27 个页面/接口，存基线比对，动控制器前后各跑一次。
+- 新增 `scripts/make_packs.py`：一条命令重打桌面三个交付包，`--check` 逐文件 sha256 核对包内 addons 与仓库一致。
+- 硬约束写进 `addons/qa_docs/controllers/AGENTS.md`：全模块只能有一个 `http.Controller` 子类、mixin 里不写 `super()`（否则路由重复注册或 helper 解析不到）。
+- 交付包：升级包 v20.0.1.204.0 / 完整部署包 / 离线安装包，281 个 addons 文件与 HEAD 逐字节一致（`scripts/make_packs.py --check` 复核）。
+
 ### [20.0.1.182.0] — 2026-12-05 — CoA 列表表头中文
 
 - PRODUCT CODE → 产品编号（PRODUCT CODE）；LOT NUMBER → 生产批次（LOT NUMBER）

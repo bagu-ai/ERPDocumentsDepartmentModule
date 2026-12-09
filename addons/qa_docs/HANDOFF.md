@@ -80,7 +80,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（164 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.211.0）
+# 只跑资料部测试（168 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.213.0）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init
@@ -149,6 +149,14 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
   所以同一份 43 行友民版式，6 个香精成分出 40 行、12 个出 45 行，都对。
     坑：`resolve()` 给的模板是 `io.BytesIO`（附件流），打开模板一律走 `_open()`——
     `Document(str(流))` 会把流拼成 `<_io.BytesIO object at ...>` 报 `Package not found`。
+8. **入口页的「多套配方」是点选，不是报错（20.0.1.213.0）**：草稿单拖整本成分表时
+   `_draft_choice()` 认不出唯一一套 → 控制器把 `formula_candidates` 当 `ambiguous_blocks` 返回，
+   页面（`controllers/page_templates.py` 的 `CHOOSE_PAGE`）用 `showBlocks()` 渲染成按钮
+   （`产品 → 香精编号（N 行）`），点一下用**同一份文件**重传、带 `block_product`/`block_code`，
+   后端走 `_pick_blocks()` 的 force 分支精确挑。137.0–212.0 这段里 `showBlocks()` 只有调用没有
+   定义，所以一点就是 `ReferenceError: showBlocks is not defined`（被外层 `catch` 吞成「网络错误」）。
+   改 `CHOOSE_PAGE` 之后必须验语法：把 `<script>` 抠出来跑 `node --check`（本机 node 在
+   `C:\Users\HP\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe`）。
 
 ## 8. 边界（必须遵守）
 

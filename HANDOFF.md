@@ -17,17 +17,17 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 ```
 
 打开 `http://127.0.0.1:8069/web/login`，登录后：左上角九宫格 →「品管」→ 资料模块 → 批次作业。
-版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.212.0**。
+版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.213.0**。
 
 ## 1. 项目现状（2026-12-09）
 
-- 模块：`qa_docs` **20.0.1.212.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
+- 模块：`qa_docs` **20.0.1.213.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
 - 功能：一张作业单五步生成 11 份文件（成分核对 xlsx ×2 / PCT ×2 / MSDS ×4 / CoA ×1 / TDS ×2），
   另有文档台账、审核工作台、配方与成分、导入资料归档、系统信息页。
 - 仓库：`D:\odoo20\erp-qc`，分支 **main**，GitHub：
   https://github.com/bagu-ai/ERPDocumentsDepartmentModule
-- 最近提交：212.0「修模板（续）：CoA 成分行数跟着成分表走」（版本线：204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据、207.0 客户文档路线、208.0 开单选客户页、209.0 友民只出 5 份、210.0 改路线刷已有单）
-- 测试：**166 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
+- 最近提交：213.0「修入口页：成分表多套配方时是红条报错，不是让你点」（版本线：204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据、207.0 客户文档路线、208.0 开单选客户页、209.0 友民只出 5 份、210.0 改路线刷已有单、211.0 友民 CoA 版式、212.0 成分行数跟着成分表）
+- 测试：**168 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
 
 ### 1.1 接手复核记录（2026-12-08 16:20 实测，可直接对照）
 
@@ -180,6 +180,18 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 | 测试 | `erp_qc_docs_dev` **166 项 0 失败**（新增 2 项：香精 6 个成分 → 40 行且不留旧成分、模板外多 2 个成分 → 45 行） |
 | 冒烟基线 | 版本号变了 → `scripts/smoke-baseline-20.0.1.212.0.txt` |
 
+### 1.11 20.0.1.213.0 入口页「多套配方 → 点一套继续」（2026-12-09 实测）
+
+| 项 | 结果 |
+|---|---|
+| 起因 | 作业单 #66 拖成分表弹红条「网络错误: ReferenceError: showBlocks is not defined」——137.0 撤掉候选块列表时把函数删了、调用还留着；ReferenceError 被外层 `catch` 吞成「网络错误」，于是「多套配方 → 点一套继续」这条路整条是死的 |
+| 修法 | `CHOOSE_PAGE` 补回 `showBlocks(list)`：按 `data.ambiguous_blocks` 渲染按钮（`产品 → 香精编号（N 行）`），点一下用**同一份文件**重传并带 `block_product` / `block_code`，走 `_pick_blocks` 的 force 分支精确挑；候选 >8 条给过滤框、最多渲染 200 条；没有产品/香精编号的块只给一句提示 |
+| 文案 | `_draft_choice()` 分三种说明：没填编号 / 编号对上多套（产品不同）/ 编号根本不在表里（点名用户填的那个编号），三种都含「认不准用哪一套」——控制器靠这句把候选块转给页面 |
+| 坑（测试） | Odoo 的 `assertRaises` 会开 savepoint 并在异常时回滚，`_draft_choice` 落在作业单上的 `formula_candidates` 会一起丢；要断言候选块就用 `try/except UserError`，别用 `assertRaises` |
+| 验证 | 内联脚本用 node `--check` 过语法（以后改 `CHOOSE_PAGE` 都这么验一次）；`erp_qc_docs_dev` **168 项 0 失败**；生产库升级 + 8069 重启后冒烟 27 条全绿 |
+| 测试 | 新增 2 项（编号对不上 → 报错点名编号 + 候选块 2 条；编号对上两个产品 → 「对上 2 套配方」） |
+| 冒烟基线 | 版本号变了 → `scripts/smoke-baseline-20.0.1.213.0.txt` |
+
 ## 2. 环境（这台机器已验证）
 
 | 项 | 值 |
@@ -234,7 +246,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 
 ## 4. 版本与打包（给别的电脑用）
 
-- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.212.0）。
+- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.213.0）。
 - 交付包都放桌面（发微信/拷 U 盘）：
   - `成分合规工作台-升级包-v20.0.1.207.0.zip`（1.67 MB，已部署的电脑用，一键升级）
   - `成分合规工作台-完整部署包-20261207.zip`（1.67 MB，新电脑联网部署）
@@ -281,7 +293,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 1. 桌面版「成分合规工作台」exe 的源码不在本机，HIU 编号防呆等修复同步不过去——需要源工程。
 2. 把「导入资料」的历史（升级前）补录脚本（可选）。
 3. ~~控制器 `api_v1.py` 仍 3000+ 行~~ → 已在 20.0.1.204.0 拆分完成（10 个文件，见 §1.2 与 `addons/qa_docs/controllers/AGENTS.md`）。下一个可动的点：`mixin_outputs.py`（804 行）与 `mixin_documents.py`（910 行）还能按「MSDS / CoA / TDS / PCT」再分。
-4. 每次合并前跑全部测试（当前 166 项）；发包前更新版本号 + 重打三个包。
+4. 每次合并前跑全部测试（当前 168 项）；发包前更新版本号 + 重打三个包。
 
 ## 8. Git
 

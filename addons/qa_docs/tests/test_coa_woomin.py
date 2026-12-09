@@ -23,6 +23,8 @@ MODULE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(coa
 BUILTIN = os.path.join(MODULE_DIR, "static", "docx", "coa.docx")
 WOOMIN = os.path.join(MODULE_DIR, "static", "docx", "partners", "coa_woomin.docx")
 
+WOOMIN_SHELL = ["Gellan Gum", "Guar Gum", "Methylcellulose"]
+
 WOOMIN_DATA = {
     "product_code": "TB-72370", "lot": "20261130",
     "description": "Wine Grape mint capsule",
@@ -35,11 +37,23 @@ WOOMIN_DATA = {
     "weight_result": "14.25", "shelf_life": "One Year", "packaging": "2kg",
     "mfg": "2026.11.30", "issue": "2026.12.04",
     "lister": "冯善巧", "audit": "李春雪",
-    "components": {
-        "Gellan Gum": "48.00", "Guar Gum": "26.00", "Methylcellulose": "26.00",
-        "Ethyl Maltol": "2.60", "Caprylic Capric Triglyceride": "68.80",
-    },
+    # 成分表（第②步）的顺序就是 COA 上印的顺序：壳层在前、香精在后
+    "components": [
+        ("Gellan Gum", "48.00"), ("Guar Gum", "26.00"), ("Methylcellulose", "26.00"),
+        ("Ethyl Maltol", "2.60"), ("β-Damascone", "1.70"),
+        ("Ethyl 2-Methylbutyrate", "3.10"), ("Ethyl Acetoacetate", "0.90"),
+        ("Leaf Alcohol", "1.40"), ("Vanillin", "2.50"), ("Benzyl Benzoate", "4.30"),
+        ("D,L-Menthol", "14.70"), ("Caprylic Capric Triglyceride", "68.80"),
+    ],
+    "components_shell": WOOMIN_SHELL,
 }
+
+# 香精成分只有 6 个的那份（TB-71997-1 就是 41 行、TB-72370 是 43 行）
+WOOMIN_FLAVOR_6 = [
+    ("D,L-Menthol", "28.00"), ("Peppermint Oil", "1.50"), ("Spearmint Oil", "12.00"),
+    ("N,2,3-Trimethyl-2-Isopropylbutamide", "1.50"), ("L-Carvone", "2.50"),
+    ("Caprylic Capric Triglyceride", "54.50"),
+]
 
 
 def _rows(document):
@@ -95,8 +109,11 @@ class TestWoominLayout(TransactionCase):
         self.assertEqual(rows[29][2], "Conforms")
         # 包装措辞跟模板走（这家是 bottle），只换重量数字
         self.assertEqual(rows[37][1], "Food grade bottle containing 2kg capsules")
-        self.assertEqual(rows[42][0], "Lister:Shanqiao,Feng")
-        self.assertEqual(rows[42][1], "Audit:Chunxue,Li")
+        # 保质期照模板措辞（这家印 One Year，内置那份印 365 Days，是一回事）
+        self.assertEqual(rows[34][1], "One Year")
+        # 署名照模板写法：这家用全角冒号，只换名字
+        self.assertEqual(rows[42][0], "Lister：Shanqiao,Feng")
+        self.assertEqual(rows[42][1], "Audit：Chunxue,Li")
         # 友民版式没有 Expiration Date 行：没有就不印，别硬塞
         self.assertFalse([r for r in rows if r[0].lower().startswith("expiration")])
         heads = [p.text for p in document.paragraphs]
@@ -113,11 +130,48 @@ class TestWoominLayout(TransactionCase):
 
     def test_components_match_case_insensitive(self):
         data = dict(WOOMIN_DATA)
-        data["components"] = {"gellan gum": "48.00"}
+        data["components"] = {
+            "GeLLan Gum": "48.00", "guar gum": "26.00", "METHYLCELLULOSE": "26.00",
+        }
         document, _vals, _missing = coa.fill(WOOMIN, data)
         rows = _rows(document)
-        self.assertEqual(rows[14][2], "48.00%")
-        self.assertEqual(rows[15][2], "26.00%")         # 没给的成分留模板原值
+        self.assertEqual(len(rows), 43)                 # 只给壳层：香精那 9 行不动
+        self.assertEqual(rows[14], ["Gellan Gum Percentage", "Report Only", "48.00%"])
+        self.assertEqual(rows[15][2], "26.00%")
+
+    def test_flavor_rows_follow_composition(self):
+        """香精只有 6 个成分（TB-71997-1 那种）：行数跟着成分表缩，不留上一批的残留。"""
+        data = dict(WOOMIN_DATA)
+        data["components"] = [c for c in WOOMIN_DATA["components"][:3]] + WOOMIN_FLAVOR_6
+        document, _vals, missing = coa.fill(WOOMIN, data)
+        self.assertEqual(missing, [])
+        rows = _rows(document)
+        self.assertEqual(len(rows), 40)                 # 43 - 9 + 6
+        self.assertEqual(rows[17], ["2.Flavor Component Contents", "", ""])
+        self.assertEqual(rows[18], ["D,L-Menthol Percentage", "Report Only", "28.00%"])
+        self.assertEqual(rows[23], ["Caprylic Capric Triglyceride Percentage",
+                                    "Report Only", "54.50%"])
+        self.assertEqual(rows[24], ["", "", ""])        # 缩完直接接空行
+        self.assertEqual(rows[25], ["Microbiological Analysis", "", ""])
+        self.assertEqual(rows[-1][0], "Lister：Shanqiao,Feng")
+        # 上一批那 3 个成分（Ethyl Maltol / β-Damascone / Ethyl Acetoacetate）不能留着
+        self.assertFalse([r for r in rows if r[0].startswith(("Ethyl Maltol", "β-Damascone"))])
+
+    def test_flavor_rows_grow_past_template(self):
+        data = dict(WOOMIN_DATA)
+        data["components"] = list(WOOMIN_DATA["components"]) + [
+            ("Linalool", "0.80"), ("Vanillin Acetate", "0.40"),
+        ]
+        document, _vals, missing = coa.fill(WOOMIN, data)
+        self.assertEqual(missing, [])
+        rows = _rows(document)
+        self.assertEqual(len(rows), 45)                 # 43 + 2，多出来的行照最后一行的格式补
+        self.assertEqual(rows[26], ["Caprylic Capric Triglyceride Percentage",
+                                    "Report Only", "68.80%"])
+        self.assertEqual(rows[27], ["Linalool Percentage", "Report Only", "0.80%"])
+        self.assertEqual(rows[28], ["Vanillin Acetate Percentage", "Report Only", "0.40%"])
+        self.assertEqual(rows[29], ["", "", ""])
+        self.assertEqual(rows[-1][1], "Audit：Chunxue,Li")
 
     def test_builtin_layout_still_29_rows(self):
         document, _vals, _missing = coa.fill(BUILTIN, {
@@ -215,10 +269,12 @@ class TestCoaOneSheet(TransactionCase):
         self.assertFalse(rec.ident_image)
         self.assertEqual(vals["per_kg"], "70175")
         rows = _rows(docx.Document(io.BytesIO(rec.attachment_id.raw)))
-        self.assertEqual(len(rows), 43)
+        # 成分表只有一条香精成分：香精段就只印一行（模板那 9 行照成分表缩）
+        self.assertEqual(len(rows), 35)
         self.assertEqual(rows[10][2], "70175")
         self.assertEqual(rows[14][2], "48.00%")         # 成分表里 Gellan 4.80 / 壳层 10.00
-        self.assertEqual(rows[26][2], "100.00%")        # 只有一条香精成分，占满 100%
+        self.assertEqual(rows[18][2], "100.00%")        # 只有一条香精成分，占满 100%
+        self.assertEqual(rows[19], ["", "", ""])
 
     def test_lab_image_required(self):
         with self.assertRaises(Exception) as ctx:

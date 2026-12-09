@@ -19,12 +19,18 @@ r"""第④步 CoA（Certificate of Analysis）：记录表 → 一份英文 CoA�
   · 署名印英文（李国澳 → Guoao,Li）；模板里留的是上一批的名字，得换。
   · 成分百分比（Gellan Gum Percentage 这类行）按成分表（第②步）算：
     壳层成分 / 壳层合计、香精成分 / 香精合计，两位小数带百分号。
+  · 成分行数是活的：友民同一套版式，TB-72370 香精 9 个成分（43 行）、
+    TB-71997-1 只有 6 个（40 行；客户那份 41 行，多的一行是 Heavy Metals
+    前的空行，四份样例里只有两份有，属于手工排版，不复制）。所以按
+    「1. Shell / 2. Flavor Component Contents」两段分组，行数跟着成分表
+    补/删，绝不留上一批的成分名和数字。
 
 数值规则：结果两位小数；合格率去百分号；规格列「3.50±0.10mm,≥95.00」。
 """
 
 from __future__ import annotations
 
+import copy
 import re
 from datetime import date, datetime, timedelta
 
@@ -63,6 +69,11 @@ LABEL_RULES = [
 # 签名行：两家都是「Lister：Guoao,Li ‖ Audit：Chunxue,Li」占两格（中英文冒号都有）
 _SIG_RE = re.compile(r"lister|audit", re.I)
 _SIG_SPLIT = re.compile(r"^(?:lister|audit)\s*[:：]\s*", re.I)
+
+# 成分行与分组标题：友民版式把成分分两段印（1. Shell / 2.Flavor Component Contents），
+# 同一家不同产品的成分个数还不一样（6 / 7 / 8 / 9 个都见过），行数得跟着成分表走。
+_COMP_HEAD = re.compile(r"^(?:\d+\s*[.、)]\s*)?(shell|flavor)\s+component\s+contents?$", re.I)
+_COMP_ROW = re.compile(r"^(.*?)\s*percentage$", re.I)
 
 # 老版式兜底：万一模板一行标签都没认出来（版式被换成别的写法），
 # 还按内置 HU 那份的行号落格，总比整份空着强。
@@ -254,9 +265,14 @@ def _put_cell(cell, text):
         p._element.getparent().remove(p._element)
 
 
+def _cells_of(table, tr):
+    """一行（<w:tr> 元素）的真格子：r23 起右边两格横向合并，row.cells 会把同一格重复两遍。"""
+    return [_Cell(tc, table) for tc in tr.tc_lst]
+
+
 def _real_cells(row):
-    """表格一行的真格子：r23 起右边两格是横向合并的，row.cells 会把同一格重复两遍。"""
-    return [_Cell(tc, row.table) for tc in row._tr.tc_lst]
+    """表格一行的真格子。"""
+    return _cells_of(row.table, row._tr)
 
 
 def _norm_label(text):
@@ -392,31 +408,154 @@ def _packaging_text(tpl_text, value):
     return re.sub(r"\d+(?:\.\d+)?\s*(?:kg|KG|Kg)", m.group(1) + "kg", t, count=1)
 
 
-def _fill_components(table, comps):
-    """「Gellan Gum Percentage」这类行：按成分名去成分表里找百分比。"""
-    norm = {_norm_label(k).replace(" percentage", ""): v for k, v in comps.items()}
-    squashed = {re.sub(r"[^a-z0-9]", "", k): v for k, v in norm.items()}
-    hits = []
+def _shelf_days(text):
+    """保质期换成天：365 Days / One Year / 一年 -> 365，Two Years -> 730。"""
+    t = _txt(text).lower()
+    m = re.search(r"(\d+)\s*(?:days?|天)", t)
+    if m:
+        return int(m.group(1))
+    if re.search(r"(?:one|1|一)\s*(?:year|years|年)", t):
+        return 365
+    if re.search(r"(?:two|2|两|二)\s*(?:year|years|年)", t):
+        return 730
+    return 0
+
+
+def _shelf_text(tpl_text, value):
+    """保质期照模板的措辞：内置那份印「365 Days」、友民印「One Year」，说的是同一回事。"""
+    t = " ".join((_txt(tpl_text) or "").split())
+    a = _shelf_days(t)
+    if t and a and a == _shelf_days(value):
+        return t
+    return value
+
+
+def _sig_text(tpl_text, name):
+    """署名格照模板的写法：内置那份印半角「Lister:Guoao,Li」，友民印全角「Lister：Guoao,Li」。
+
+    前缀（含冒号与后面的空格）从模板原格子里取，只换名字 —— 换个客户版式也不用改代码。
+    """
+    t = " ".join((_txt(tpl_text) or "").split())
+    m = re.match(r"(?i)(lister|audit)\s*([:：])(\s*)", t)
+    if not m:
+        return name
+    return "%s%s%s%s" % (m.group(1), m.group(2), m.group(3), name)
+
+
+def _comp_key(name):
+    """成分名比对用：小写、去空格与标点（D,L-Menthol 与 D,L Menthol 算同一个）。"""
+    return re.sub(r"[\W_]+", "", _norm_label(name))
+
+
+def _component_items(comps):
+    """成分表：{"Gellan Gum": "48.00"} 或 [("Gellan Gum", "48.00"), ...]，保持给的顺序。"""
+    if not comps:
+        return []
+    pairs = comps.items() if isinstance(comps, dict) else comps
+    out = []
+    for pair in pairs:
+        try:
+            name, v = pair
+        except (TypeError, ValueError):
+            continue
+        name, v = _txt(name), _txt(v)
+        if name and v:
+            out.append((re.sub(r"\s*percentage$", "", name, flags=re.I), v))
+    return out
+
+
+def _component_groups(table):
+    """模板里的成分行分组：[(kind, [<w:tr>, ...]), ...]，kind 是 "shell" / "flavor"。
+
+    友民版式把成分分成「1. Shell Component Contents」「2.Flavor Component Contents」
+    两段；一个分组标题都没有时，把全部成分行塞进一个 (None, rows) 组。
+    """
+    groups, cur, loose = [], None, []
     for row in table.rows:
         cells = _real_cells(row)
+        if not cells:
+            continue
+        label = _norm_label(cells[0].text)
+        head = _COMP_HEAD.match(label)
+        if head and len(cells) >= 2:
+            cur = []
+            groups.append((head.group(1).lower(), cur))
+            continue
+        if _COMP_ROW.match(label) and len(cells) >= 3:
+            (cur if cur is not None else loose).append(row._tr)
+            continue
+        cur = None
+    groups = [(k, v) for k, v in groups if v]
+    if groups:
+        return groups
+    return [(None, loose)] if loose else []
+
+
+def _fit_rows(trs, need):
+    """把一组成分行凑成 need 行：多了从末尾删，少了照最后一行的格式复制。"""
+    trs = list(trs)
+    while len(trs) > need:
+        tr = trs.pop()
+        tr.getparent().remove(tr)
+    while trs and len(trs) < need:
+        new = copy.deepcopy(trs[-1])
+        trs[-1].addnext(new)
+        trs.append(new)
+    return trs
+
+
+def _write_comp_rows(table, trs, items):
+    """一组成分行按 items 逐行写：标签列「<成分名> Percentage」、结果列百分比。
+
+    规格列（模板上印的 Report Only）不动 —— 那是客户版式的一部分。
+    """
+    for tr, (name, v) in zip(trs, items):
+        cells = _cells_of(table, tr)
         if len(cells) < 3:
             continue
-        m = re.match(r"^(.*?)\s*percentage$", _norm_label(cells[0].text))
-        if not m:
-            continue
-        key = m.group(1).strip()
-        v = norm.get(key) or squashed.get(re.sub(r"[^a-z0-9]", "", key))
-        if not v:
-            continue
+        # 同一个成分：留模板上印的那个写法（客户版式里 D,L-Menthol、β-Damascone 都是他们定的），
+        # 只有模板里没有的新成分才用成分表上的名字
+        m = _COMP_ROW.match(_norm_label(cells[0].text))
+        if not m or _comp_key(m.group(1)) != _comp_key(name):
+            _put_cell(cells[0], "%s Percentage" % name)
         _put_cell(cells[-1], _pct_text(v))
-        hits.append(key)
-    return hits
+
+
+def _fill_components(table, comps, shell_names=()):
+    """成分行：按成分表逐行填，行数跟着成分表走（少了补、多了删）。
+
+    TB-72370 香精 9 个成分印 43 行、TB-71997-1 只有 6 个印 40 行（客户那份 41 行，多的是
+    Heavy Metals 前的空行，不补），同一套版式两种行数，
+    所以不能只改已有行 —— 剩的行会留着上一批的成分名和数字。
+    返回没落下的成分名（模板里连成分行都没有时，调用方据此报缺）。
+    """
+    items = _component_items(comps)
+    groups = _component_groups(table)
+    if not groups:
+        return [n for n, _v in items]
+    if not items:
+        return []
+    if not any(k for k, _rows in groups):
+        _write_comp_rows(table, _fit_rows(groups[0][1], len(items)), items)
+        return []
+    shell_keys = {_comp_key(n) for n in shell_names if _txt(n)}
+    shell_items = [it for it in items if _comp_key(it[0]) in shell_keys]
+    flavor_items = [it for it in items if _comp_key(it[0]) not in shell_keys]
+    for kind, trs in groups:
+        pool = shell_items if kind == "shell" else flavor_items
+        if not pool:
+            continue            # 这组没数据：模板原样留着，别把行删空
+        _write_comp_rows(table, _fit_rows(trs, len(pool)), pool)
+    return []
 
 
 def normalize(data, template):
     """把进来的数据补齐成模板要的一整套值：缺的用模板默认值。"""
     d = dict(data or {})
     comps = d.pop("components", None) or {}
+    shell_names = d.pop("components_shell", None) or ()
+    if isinstance(shell_names, str):
+        shell_names = [shell_names]
     out = dict(DEFAULTS)
     for k, v in d.items():
         if _txt(v):
@@ -460,10 +599,9 @@ def normalize(data, template):
                             ("diameter_spec2", "mm", True)):
         if out.get(key):
             out[key] = spec_num(out[key], unit=unit, rate=rate, limit=limits.get(key, ""))
-    for key, pre in (("lister", "Lister:"), ("audit", "Audit:")):
-        v = _txt(out.get(key))
-        v = _SIG_SPLIT.sub("", v)
-        out[key] = pre + _person_en(v)
+    # 署名只留英文名：「Lister」这个前缀由模板那格自己带着（两家冒号写法还不一样）
+    for key in ("lister", "audit"):
+        out[key] = _person_en(_SIG_SPLIT.sub("", _txt(out.get(key))))
     pk = _txt(out.get("packaging"))
     m = re.search(r"(\d+(?:\.\d+)?)\s*(?:kg|KG|Kg|公斤)", pk)
     if m and "bag" not in pk.lower() and "bottle" not in pk.lower():
@@ -488,7 +626,9 @@ def normalize(data, template):
                 if converted and not _has_cjk(converted):
                     v = converted
             out[k] = v[:1].upper() + v[1:]
-    out["components"] = {_norm_label(k): v for k, v in comps.items() if _txt(v)}
+    # 成分行按成分表顺序印：[(名, 百分比), ...]，另记哪些属于壳层（模板里分两段）
+    out["components"] = _component_items(comps)
+    out["components_shell"] = [_txt(n) for n in shell_names if _txt(n)]
     return out
 
 
@@ -529,6 +669,8 @@ def fill(template, data):
                 continue
             if key == "packaging":
                 v = _packaging_text(cells[ci].text, v)
+            elif key == "shelf_life":
+                v = _shelf_text(cells[ci].text, v)
             _put_cell(cells[ci], v)
             used.append(key)
         if sig is not None and sig < len(tb.rows):
@@ -540,7 +682,12 @@ def fill(template, data):
                 if not v:
                     missing.append(key)
                     continue
-                _put_cell(cells[ci], v)
+                _put_cell(cells[ci], _sig_text(cells[ci].text, v))
                 used.append(key)
-        _fill_components(tb, vals.get("components") or {})
+        if vals.get("components"):
+            if _fill_components(tb, vals.get("components"), vals.get("components_shell") or ()):
+                missing.append("components")
+        elif _component_groups(tb):
+            # 模板有成分行、成分表却没导入：行会留着模板里上一批的名字和数字
+            missing.append("components")
     return doc, vals, missing

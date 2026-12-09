@@ -183,19 +183,26 @@ class QaDocCoa(models.Model):
 
         COA 的 Raw material Analysis 段逐个成分列百分比（Report Only），
         分子是成分浓度，分母是同一段的合计——Gellan 4.80 / 壳层 10.00 = 48.00%。
+
+        返回 (成分 -> 百分比, 壳层成分名)。名字与条数都来自成分表：模板那两段
+        （1. Shell / 2.Flavor Component Contents）的行数跟着它走，香精 6 个就印 6 行。
         """
         pct = self.env["qa.doc.pct"].search([("work_id", "=", work.id)], limit=1)
         if not pct:
-            return {}
+            return {}, []
         base = sum(l.ratio or 0.0 for l in pct.line_ids if l.is_base)
         flav = sum(l.ratio or 0.0 for l in pct.line_ids if not l.is_base)
-        out = {}
-        for line in pct.line_ids:
+        out, shells = {}, []
+        # 壳层在前、香精在后：模板印的两段就是这个顺序
+        for line in [l for l in pct.line_ids if l.is_base] + [l for l in pct.line_ids if not l.is_base]:
             total = base if line.is_base else flav
-            if not total or not (line.name_en or "").strip():
+            name = (line.name_en or "").strip()
+            if not total or not name:
                 continue
-            out[line.name_en.strip()] = "%.2f" % ((line.ratio or 0.0) * 100.0 / total)
-        return out
+            out[name] = "%.2f" % ((line.ratio or 0.0) * 100.0 / total)
+            if line.is_base:
+                shells.append(name)
+        return out, shells
 
     def run_for_work(self, work, lab_path, ident_path=None, interpreter=None,
                      issue=None, lister=None, audit=None,
@@ -270,9 +277,10 @@ class QaDocCoa(models.Model):
             data["lot"] = work.lot_no
         if not data.get("mfg") and work.prod_date:
             data["mfg"] = work.prod_date
-        comps = self._components_of(work)
+        comps, shells = self._components_of(work)
         if comps:
             data["components"] = comps
+            data["components_shell"] = shells
         if issue:
             data["issue"] = issue
         elif not data.get("issue"):

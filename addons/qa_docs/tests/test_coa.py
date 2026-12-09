@@ -85,7 +85,8 @@ class TestCoaOcr(TransactionCase):
         self.assertEqual(vals["mfg"], "04 Dec, 2026")
         self.assertEqual(vals["exp"], "03 Dec, 2027")
         self.assertEqual(vals["packaging"], "Food grade bag 5.0kg capsules")
-        self.assertEqual(vals["lister"], "Lister:Guoao,Li")
+        # 署名只留英文名，前缀「Lister」由模板那格自己带着（两家冒号写法还不一样）
+        self.assertEqual(vals["lister"], "Guoao,Li")
 
 
 class TestCoaFill(TransactionCase):

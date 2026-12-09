@@ -25,12 +25,14 @@ LAB_FIELDS = [
     ("code", ["编号"]),
     ("mfg", ["生产日期"]),
     ("weight_10", ["10粒平均值", "10 粒平均值"]),
+    ("weight_single", ["单粒平均值", "单粒平均"]),
     ("click_avg", ["压力值均值"]),
     ("click_rate", ["压力值合格率"]),
     ("click_spec", ["压力值范围"]),
     ("diameter_avg", ["粒径均值", "径均值"]),
     ("diameter_rate", ["粒径合格率", "径合格率", "拉径合格率"]),
     ("diameter_spec", ["粒径范围1", "粒径范围 1", "粒径范围"]),
+    ("diameter_spec2", ["粒径范围2", "粒径范围 2"]),
     ("break_result", ["压陷量"]),
     ("shape_result", ["粒形"]),
     ("color", ["颜色"]),
@@ -64,6 +66,9 @@ FIELDS = [
     ("diameter_spec", "Filter Additive Diameter · 规格列", "粒径范围1"),
     ("diameter_rate", "Filter Additive Diameter · 实测列", "粒径合格率%"),
     ("weight_result", "Weights Of Each Capsule(mg) · 实测", "10粒平均值"),
+    ("per_kg", "Number of capsules per kilogram", "每公斤粒数"),
+    ("diameter_spec2", "Qualified Rate of Diameter · 规格列（第二档）", "粒径范围2"),
+    ("diameter_rate2", "Qualified Rate of Diameter · 实测列（第二档）", "粒径合格率%（第二档）"),
     ("shape_result", "Shape Ratio", "粒形"),
     ("break_spec", "Distance At Breakage(mm) · 规格列", "压陷量·规格列"),
     ("break_result", "Distance At Breakage(mm)", "压陷量"),
@@ -346,6 +351,20 @@ def appearance_en(color: str, form: str = "capsule") -> str:
     return ("%s %s" % (c, form)).strip()
 
 
+def _split_spec_rate(text):
+    """「3.0±0.15mm=99.99%」这种一格两用：规格在前、合格率在后。"""
+    s0 = _norm(text or "")
+    if not s0:
+        return "", ""
+    m = re.search(r"[=＝]\s*(\d+(?:\.\d+)?)\s*%?", s0)
+    if m:
+        return s0[:m.start()].strip(" =＝,，"), m.group(1)
+    m = re.search(r"(\d+(?:\.\d+)?)\s*%", s0)
+    if m and "±" in s0:
+        return s0[:m.start()].strip(" ,，"), m.group(1)
+    return s0, ""
+
+
 def merge(lab: dict, ident: dict, flavor: str = "", form: str = "capsule",
           trace: dict | None = None, diameter: str = "") -> dict:
     """两张表的值合成 CoA 要的一套：图二管身份/包装/日期，图一管指标。"""
@@ -378,8 +397,11 @@ def merge(lab: dict, ident: dict, flavor: str = "", form: str = "capsule",
               "diameter_avg", "diameter_rate", "diameter_spec",
               "break_result", "shape_result"):
         put(k, a.get(k) or "", "lab")
+    spec2, rate2 = _split_spec_rate(a.get("diameter_spec2"))
+    put("diameter_spec2", spec2, "lab")
+    put("diameter_rate2", rate2, "lab")
     put("break_spec", coa.break_spec_for(pick(diameter, a.get("diameter_spec"))), "calc")
-    put("weight_result", a.get("weight_10") or "", "lab")
+    put("weight_result", a.get("weight_single") or a.get("weight_10") or "", "lab")
     put("shelf_life", b.get("shelf_life") or "", "ident")
     return dict((k, v) for k, v in out.items() if v)
 

@@ -178,45 +178,83 @@ class QaDocCoa(models.Model):
 
     # ---- 填 -------------------------------------------------------------- #
     @api.model
-    def run_for_work(self, work, lab_path, ident_path, interpreter=None,
+    def _components_of(self, work):
+        """成分百分比：第②步成分表里各成分占「壳层合计 / 香精合计」的比例。
+
+        COA 的 Raw material Analysis 段逐个成分列百分比（Report Only），
+        分子是成分浓度，分母是同一段的合计——Gellan 4.80 / 壳层 10.00 = 48.00%。
+        """
+        pct = self.env["qa.doc.pct"].search([("work_id", "=", work.id)], limit=1)
+        if not pct:
+            return {}
+        base = sum(l.ratio or 0.0 for l in pct.line_ids if l.is_base)
+        flav = sum(l.ratio or 0.0 for l in pct.line_ids if not l.is_base)
+        out = {}
+        for line in pct.line_ids:
+            total = base if line.is_base else flav
+            if not total or not (line.name_en or "").strip():
+                continue
+            out[line.name_en.strip()] = "%.2f" % ((line.ratio or 0.0) * 100.0 / total)
+        return out
+
+    def run_for_work(self, work, lab_path, ident_path=None, interpreter=None,
                      issue=None, lister=None, audit=None,
                      lab_name=None, ident_name=None):
-        """两张记录表图 → 一份 CoA（落库 + 附件 + 产物登记）。"""
+        """记录表图 → 一份 CoA（落库 + 附件 + 产物登记）。
+
+        图一（胶囊检测记录表）必须有——指标都在它上面；图二（标识管理记录表）
+        可有可无：客户只给一张检测记录表时，批号/生产日期从作业单与批次上取。
+        """
         work.ensure_one()
         if not work.batch_id:
             raise UserError(
                 "这张单还没有产品和香精编号：先在第①步导入成分表（产品从表里认），"
                 "再拖这两张记录表——批号/生产日期要记到批次上。"
             )
-        for label, path in (("图一", lab_path), ("图二", ident_path)):
-            if not path or not os.path.exists(str(path)):
-                raise UserError("%s没收到：请把两张记录表的图片都放上来。" % label)
+        if not lab_path or not os.path.exists(str(lab_path)):
+            raise UserError(
+                "图一（胶囊检测记录表）没收到：这张必须有——粒径/压力/单粒重都在它上面。"
+                "\n\n图二（标识管理记录表）可有可无，客户只给一张就只放图一。"
+            )
+        have_ident = bool(ident_path) and os.path.exists(str(ident_path))
         # 两张图各起一个识别进程，并行跑（每张要起一次 PP-OCR 模型，串行要等两遍）
         import concurrent.futures
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             fut_lab = pool.submit(base_ocr.read_tokens_any, lab_path, interpreter)
-            fut_ident = pool.submit(base_ocr.read_tokens_any, ident_path, interpreter)
+            fut_ident = pool.submit(base_ocr.read_tokens_any, ident_path, interpreter) if have_ident else None
             lab_tokens = fut_lab.result()
-            ident_tokens = fut_ident.result()
+            ident_tokens = fut_ident.result() if fut_ident else []
         lab_sheet = coa_ocr.read_tokens(lab_tokens)
-        ident_sheet = coa_ocr.read_tokens(ident_tokens)
-        # 两张放反了就自己换回来（页面上两个格子长得差不多，人会拖错）
-        if lab_sheet.get("sheet") == "ident" and ident_sheet.get("sheet") == "lab":
-            lab_sheet, ident_sheet = ident_sheet, lab_sheet
+        ident_sheet = coa_ocr.read_tokens(ident_tokens) if have_ident else {
+            "sheet": "", "raw": {}, "notes": [], "text": []}
         labels = {"lab": "胶囊检测记录表", "ident": "标识管理记录表", "": "没认出来"}
-        if lab_sheet.get("sheet") != "lab":
+        if have_ident:
+            # 两张放反了就自己换回来（页面上两个格子长得差不多，人会拖错）
+            if lab_sheet.get("sheet") == "ident" and ident_sheet.get("sheet") == "lab":
+                lab_sheet, ident_sheet = ident_sheet, lab_sheet
+            if lab_sheet.get("sheet") != "lab":
+                raise UserError(
+                    "图一（%s）认出来的是「%s」，不是「胶囊检测记录表」。\n\n"
+                    "标题要能看到这几个字；把两张图放正（图一检测记录表、图二标识管理记录表）再试。"
+                    % (os.path.basename(str(lab_name or lab_path)),
+                       labels.get(lab_sheet.get("sheet") or "", "没认出来"))
+                )
+            if ident_sheet.get("sheet") != "ident":
+                raise UserError(
+                    "图二认出来的是「%s」，不是「标识管理记录表」。\n\n"
+                    "标题要能看到这几个字；只放一张检测记录表也可以。"
+                    % labels.get(ident_sheet.get("sheet") or "", "没认出来")
+                )
+        elif lab_sheet.get("sheet") == "ident":
             raise UserError(
-                "图一（%s）认出来的是「%s」，不是「胶囊检测记录表」。\n\n"
-                "标题要能看到这几个字；把两张图放正（图一检测记录表、图二标识管理记录表）再试。"
-                % (os.path.basename(str(lab_name or lab_path)),
-                   labels.get(lab_sheet.get("sheet") or "", "没认出来"))
+                "收到的这张是「标识管理记录表」（图二），指标不在它上面。\n\n"
+                "把「胶囊检测记录表」（图一）放上来；图二可有可无。"
             )
-        if ident_sheet.get("sheet") != "ident":
+        elif lab_sheet.get("sheet") != "lab":
             raise UserError(
-                "图二认出来的是「%s」，不是「标识管理记录表」。\n\n"
-                "标题要能看到这几个字；把两张图放正（图一检测记录表、图二标识管理记录表）再试。"
-                % labels.get(ident_sheet.get("sheet") or "", "没认出来")
+                "这张图认不出是「胶囊检测记录表」（标题要能看到这几个字）。\n\n"
+                "拍清楚点、放正了再试。"
             )
         flavor = str(work.flavor_name or "").strip()
         if not flavor:
@@ -227,11 +265,21 @@ class QaDocCoa(models.Model):
         trace = {}
         data = coa_ocr.build(lab_sheet, ident_sheet, flavor=flavor,
                              diameter=work.particle_size or "", trace=trace)
+        # 只有一张记录表时，图二本来负责的批号/生产日期/包装从作业单与批次上取
+        if not data.get("lot") and work.lot_no:
+            data["lot"] = work.lot_no
+        if not data.get("mfg") and work.prod_date:
+            data["mfg"] = work.prod_date
+        comps = self._components_of(work)
+        if comps:
+            data["components"] = comps
         if issue:
             data["issue"] = issue
         elif not data.get("issue"):
             # 没让人选签发日期：用图上认到的「检测日期」，认不到再fallback 今天（writer 自己兜）
-            inspect = (lab_sheet.get("inspect_date") or ident_sheet.get("inspect_date") or "").strip()
+            raw_lab = lab_sheet.get("raw") or {}
+            raw_ident = ident_sheet.get("raw") or {}
+            inspect = str(raw_lab.get("inspect_date") or raw_ident.get("inspect_date") or "").strip()
             if inspect:
                 data["issue"] = inspect
         if lister:
@@ -282,15 +330,18 @@ class QaDocCoa(models.Model):
             # Odoo 20 的 Binary 字段只收 BinaryValue（不收裸 bytes）
             with open(lab_path, "rb") as fh:
                 lab_bin = BinaryBytes(fh.read(), filename=os.path.basename(lab_path or ""))
-            with open(ident_path, "rb") as fh:
-                ident_bin = BinaryBytes(fh.read(), filename=os.path.basename(ident_path or ""))
+            if have_ident:
+                with open(ident_path, "rb") as fh:
+                    ident_bin = BinaryBytes(fh.read(), filename=os.path.basename(ident_path or ""))
+            else:
+                ident_bin = False
         except OSError:
             lab_bin = ident_bin = False
         vals_rec = {
             "work_id": work.id,
             "lab_image": lab_bin, "ident_image": ident_bin,
             "lab_name": os.path.basename(str(lab_name or lab_path)),
-            "ident_name": os.path.basename(str(ident_name or ident_path)),
+            "ident_name": os.path.basename(str(ident_name or ident_path)) if have_ident else False,
             "flavor": str(vals.get("description") or "").replace(" Capsule", "") or flavor,
             "product_code": vals.get("product_code"), "lot": vals.get("lot"),
             "issue": vals.get("issue"),

@@ -118,8 +118,11 @@ class TestTemplatePartner(TransactionCase):
         self.assertNotEqual(one, two)
         # 通用版式也是独立的一条
         plain = self._tpl(doc_type="coa", version="v1")
-        self.assertEqual(self.Template.search_count([("doc_type", "=", "coa"),
-                                                    ("version", "=", "v1")]), 3)
+        # 只数这三条（v1 全库还有友民自带的那条 CoA 版式，不掺进来）
+        self.assertEqual(self.Template.search_count([
+            ("doc_type", "=", "coa"), ("version", "=", "v1"),
+            ("partner_id", "in", [False, self.alice.id, self.bob.id]),
+        ]), 3)
         self.assertFalse(plain.partner_id)
 
     def test_duplicate_for_same_partner_blocked(self):
@@ -186,26 +189,31 @@ class TestTemplatePartner(TransactionCase):
     def test_shipper_template_count_and_button(self):
         """列表上的「专用版式」计数 = 绑到这一家的在用版式数；按钮只出这一家的。"""
         woomin = self.env.ref("qa_docs.partner_woomin")
-        self.assertEqual(woomin.qa_doc_template_count, 0)
+        # 友民自带一条 CoA 客户版式（211.0 起随模块装进来），在它上面加
+        baseline = woomin.qa_doc_template_count
+        self.assertGreaterEqual(baseline, 1)
         tpl = self._tpl(doc_type="pct_customer", partner=woomin, name="友民 PCT 客户版",
                         content=_docx_bytes("pct_customer.docx"))
         woomin.invalidate_recordset()  # 计数是算出来的，换了数据要让缓存失效
-        self.assertEqual(woomin.qa_doc_template_count, 1)
+        self.assertEqual(woomin.qa_doc_template_count, baseline + 1)
         action = woomin.action_open_qa_doc_templates()
         self.assertEqual(action["domain"], [("partner_id", "=", woomin.id)])
         # 归档后不再算专用版式
         tpl.state = "archived"
         woomin.invalidate_recordset()
-        self.assertEqual(woomin.qa_doc_template_count, 0)
+        self.assertEqual(woomin.qa_doc_template_count, baseline)
         # 「配了专用版式」筛选走的就是这个计数的 search
-        self.assertNotIn(woomin, self.env["res.partner"].search(
+        self.assertIn(woomin, self.env["res.partner"].search(
+            [("qa_doc_template_count", ">", 0)]))
+        self.assertNotIn(self.alice, self.env["res.partner"].search(
             [("qa_doc_template_count", ">", 0)]))
 
     def test_woomin_route_independent_from_fimo(self):
         """两家的版式互不串台：只给友民挂了，菲莫国际还是内置那几份。"""
         woomin = self.env.ref("qa_docs.partner_woomin")
         fimo = self.env.ref("qa_docs.partner_fimo")
-        tpl = self._tpl(doc_type="coa", partner=woomin, name="友民 CoA 版")
+        # 自带的 v1 之上再加一版 v2：取版式按版本倒序，拿到的是新的这版
+        tpl = self._tpl(doc_type="coa", partner=woomin, name="友民 CoA 版", version="v2")
         self.assertEqual(self.Template.resolve("coa", woomin)[2], tpl)
         src, label, rec = self.Template.resolve("coa", fimo)
         self.assertIsInstance(src, str)

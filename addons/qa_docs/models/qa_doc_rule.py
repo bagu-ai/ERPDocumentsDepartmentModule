@@ -61,6 +61,21 @@ class QaDocRuleRun(models.Model):
     company_id = fields.Many2one(related="document_id.company_id", store=True, index=True)
 
 
+# 客户专属版式：文件跟着模块走，装/升级时挂成 qa.doc.template 记录（幂等）。
+# 只登记「客户样例已到手、版式已定」的那几家；以后客户再给新版式，
+# 在这里加一条（或者干脆在界面里上传新版本），CoA 就按这家的样子印。
+SEED_PARTNER_TEMPLATES = [
+    {
+        "partner": "qa_docs.partner_woomin",
+        "doc_type": "coa",
+        "version": "v1",
+        "name": "韩国-友民 CoA（客户版式）",
+        "rel": "partners/coa_woomin.docx",
+        "note": "43 行版式：两条粒径、每公斤粒数、Raw material Analysis 逐成分百分比，无 Expiration Date 行。",
+    },
+]
+
+
 class QaDocTemplate(models.Model):
     """模板版本：锚点 schema 跟模板一起版本化，避免模板改版后投影全错。"""
 
@@ -121,6 +136,47 @@ class QaDocTemplate(models.Model):
             raise UserError("这个模板还没有附件文件，先上传。")
         return {"type": "ir.actions.act_url",
                 "url": "/qa/docs/template/%d/download" % self.id, "target": "self"}
+
+    @api.model
+    def _qa_doc_seed_partner_templates(self):
+        """把模块里放着的客户专属版式挂成模板记录（装/升级都跑一遍，幂等）。"""
+        for spec in SEED_PARTNER_TEMPLATES:
+            partner = self.env.ref(spec["partner"], raise_if_not_found=False)
+            path = os.path.join(_MODULE_DIR, "static", "docx", spec["rel"])
+            if not partner or not os.path.exists(path):
+                continue
+            with open(path, "rb") as fh:
+                raw = fh.read()
+            file_name = os.path.basename(path)
+            tpl = self.search(
+                [
+                    ("doc_type", "=", spec["doc_type"]),
+                    ("partner_id", "=", partner.id),
+                    ("version", "=", spec["version"]),
+                ],
+                limit=1,
+            )
+            if tpl and tpl.attachment_id and tpl.attachment_id.raw == raw:
+                continue
+            if tpl:
+                if tpl.attachment_id:
+                    tpl.attachment_id.write({"raw": raw, "name": file_name})
+                else:
+                    tpl.attachment_id = self.env["ir.attachment"].create(
+                        {"name": file_name, "raw": raw}
+                    ).id
+                continue
+            att = self.env["ir.attachment"].create({"name": file_name, "raw": raw})
+            self.create(
+                {
+                    "name": spec["name"],
+                    "doc_type": spec["doc_type"],
+                    "version": spec["version"],
+                    "partner_id": partner.id,
+                    "attachment_id": att.id,
+                    "note": spec.get("note") or False,
+                }
+            )
 
     # ---- 取版式：客户/发货商专属 → 通用 → 内置 ---------------------------- #
     @api.model

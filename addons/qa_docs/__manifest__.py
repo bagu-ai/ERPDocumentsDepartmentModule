@@ -1,6 +1,6 @@
 {
     "name": "QA Docs 品管资料",
-    "version": "20.0.1.210.0",
+    "version": "20.0.1.211.0",
     "category": "Quality",
     "summary": "品管资料：素材→事实→规则→投影→文档，含判定与限值快照",
     "author": "QA Team",
@@ -29,6 +29,7 @@
             "qa_docs/static/src/js/search_bar_keep_query.js",
         ],
     },
+    "post_init_hook": "hooks.post_init_hook",
     "installable": True,
     "application": False,
 }

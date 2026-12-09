@@ -70,3 +70,21 @@ class QaDocRouteLine(models.Model):
     note = fields.Char(string="备注")
 
     _uniq = models.Constraint("unique (partner_id, kind)", "同一客户同一份文档只留一行")
+
+    # ---- 改路线 = 这一家已经开出来的单也要跟着变 ----------------------- #
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines.partner_id._qa_doc_reapply_route()
+        return lines
+
+    def write(self, vals):
+        res = super().write(vals)
+        if {"kind", "enabled"} & set(vals):
+            self.partner_id._qa_doc_reapply_route()
+        return res
+
+    def unlink(self):
+        partners = self.partner_id
+        res = super().unlink()
+        partners._qa_doc_reapply_route()
+        return res

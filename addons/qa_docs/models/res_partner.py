@@ -98,6 +98,16 @@ class ResPartner(models.Model):
             return set(ALL_KINDS)
         return {line.kind for line in lines if line.enabled}
 
+    def _qa_doc_reapply_route(self):
+        """路线改了以后，把这一家已经开出来的作业单按新路线刷一遍。
+
+        不刷的话会出现「客户路线已经改成 5 份了，手上那张单子还挂着 TDS 这一步」。
+        """
+        works = self.env["qa.doc.batch"].search([("customer_id", "in", self.ids)])
+        if works:
+            works._apply_route()
+        return True
+
     def action_qa_doc_route_fill_full(self):
         """按全量把 10 行建出来，再逐行取消不用的（比从空开始点更省事）。"""
         self.ensure_one()

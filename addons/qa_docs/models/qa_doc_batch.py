@@ -216,7 +216,7 @@ class QaDocBatch(models.Model):
                 marked = (step.conclusion or "").startswith(ROUTE_SKIP_PREFIX)
                 if want and step.state == "skip" and marked:
                     step.write({"state": "todo", "conclusion": False})
-                elif not want and step.state != "skip":
+                elif not want and step.state in ("todo", "running"):
                     step.write({
                         "state": "skip",
                         "conclusion": "%s（%s）" % (ROUTE_SKIP_PREFIX, who),

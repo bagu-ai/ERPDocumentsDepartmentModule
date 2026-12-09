@@ -262,4 +262,53 @@ class TestRoutePerCustomer(TransactionCase):
         work.invalidate_recordset()
         self.assertTrue(work.step_msds_done)
 
+    # ---- 210.0 改路线：已经开出来的单跟着变 ----------------------------- #
+    def test_route_change_reaches_open_work(self):
+        """客户从「全量」改成「只要 CoA」：手上那张单的其余步骤立刻标不适用。"""
+        partner = self.Partner.create({"name": "改路线的客户"})
+        work = self._work(partner)
+        self.assertEqual(self._step(work, "tds").state, "todo")
+        self.env["qa.doc.route.line"].create([{"partner_id": partner.id, "kind": "coa"}])
+        work.invalidate_recordset()
+        self.assertEqual(work._route_kinds(), {"coa"})
+        for code in ("check", "pct", "msds", "tds"):
+            step = self._step(work, code)
+            self.assertEqual(step.state, "skip", code)
+            self.assertTrue(step.conclusion.startswith(ROUTE_SKIP_PREFIX), code)
+        self.assertEqual(self._step(work, "coa").state, "todo")
+
+    def test_route_line_disabled_reaches_open_work(self):
+        """把一行取消勾选（不是删掉）：同一个效果，步骤立刻变成不适用。"""
+        partner = self.Partner.create({"name": "取消勾选路线的客户"})
+        line = self.env["qa.doc.route.line"].create([{"partner_id": partner.id, "kind": "check"}])
+        work = self._work(partner)
+        self.assertEqual(self._step(work, "coa").state, "skip")
+        line.write({"enabled": False})
+        work.invalidate_recordset()
+        self.assertEqual(work._route_kinds(), set())
+        for code in ("check", "coa", "tds"):
+            self.assertEqual(self._step(work, code).state, "skip", code)
+
+    def test_route_cleared_restores_steps(self):
+        """路线清空 = 回到全量：之前标的「不适用」自动恢复成未开始，结论也清掉。"""
+        work = self._work(self.picky)
+        self.assertEqual(self._step(work, "check").state, "skip")
+        self.picky.qa_doc_route_line_ids.unlink()
+        work.invalidate_recordset()
+        self.assertEqual(set(work.step_ids.mapped("state")), {"todo"})
+        for step in work.step_ids:
+            self.assertFalse(step.conclusion, step.code)
+
+    def test_route_change_keeps_done_step(self):
+        """已经做完的步骤不因为改路线被抹成「不适用」（改路线不该抹掉做过的结论）。"""
+        partner = self.Partner.create({"name": "做完又改路线的客户"})
+        work = self._work(partner)
+        self._step(work, "coa").write({"state": "done", "conclusion": "已出 1 份"})
+        self.env["qa.doc.route.line"].create([{"partner_id": partner.id, "kind": "check"}])
+        work.invalidate_recordset()
+        coa = self._step(work, "coa")
+        self.assertEqual(coa.state, "done")
+        self.assertEqual(coa.conclusion, "已出 1 份")
+        self.assertEqual(self._step(work, "tds").state, "skip")
+
 

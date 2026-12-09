@@ -217,3 +217,49 @@ class TestRoutePerCustomer(TransactionCase):
         with self.assertRaises(UserError):
             self._work().action_open_customer_route()
 
+    # ---- 209.0 韩国-友民：只出客户版、不做 TDS -------------------------- #
+    def _woomin(self):
+        return self.env.ref("qa_docs.partner_woomin")
+
+    def test_woomin_seed_route_is_customer_only(self):
+        """友民（预置）= 5 份：核对表 / PCT 客户版 / MSDS 客户版中英 / CoA；无海关版、无 TDS。"""
+        woomin = self._woomin()
+        kinds = woomin._qa_doc_route_kinds()
+        self.assertEqual(kinds, {
+            "check", "pct_customer", "msds_customer_ch", "msds_customer_en", "coa",
+        })
+        self.assertEqual(woomin.qa_doc_route_count, 5)
+        self.assertFalse(kinds & {
+            "pct_customs", "msds_customs_ch", "msds_customs_en", "tds_customer", "tds_customs",
+        })
+
+    def test_woomin_work_has_no_customs_and_no_tds(self):
+        """按友民开单：PCT 只出客户版、MSDS 只出客户版中英；TDS 那一步整步不适用。"""
+        work = self._work(self._woomin())
+        self.assertEqual(work._route_markets("pct"), ["customer"])
+        self.assertEqual(work._route_msds_pairs(), [("customer", "ch"), ("customer", "en")])
+        self.assertTrue(work.step_msds_on)
+        self.assertFalse(work.step_tds_on)
+        tds = self._step(work, "tds")
+        self.assertEqual(tds.state, "skip")
+        self.assertTrue(tds.conclusion.startswith(ROUTE_SKIP_PREFIX))
+        for code in ("check", "pct", "msds", "coa"):
+            self.assertEqual(self._step(work, code).state, "todo", code)
+
+    def test_woomin_tds_is_blocked_server_side(self):
+        """友民点 TDS（或走老链接）→ 明确报错，不是静默出一份空文件。"""
+        work = self._work(self._woomin())
+        with self.assertRaises(UserError):
+            work.action_tds()
+
+    def test_woomin_msds_done_needs_only_two(self):
+        """友民的 MSDS 只要客户版中英两份：出两份就算这一步做完（不要求海关版）。"""
+        work = self._work(self._woomin())
+        for scope, lang in (("customer", "ch"), ("customer", "en")):
+            self.env["qa.doc.msds"].create({
+                "work_id": work.id, "scope": scope, "lang": lang,
+            })
+        work.invalidate_recordset()
+        self.assertTrue(work.step_msds_done)
+
+

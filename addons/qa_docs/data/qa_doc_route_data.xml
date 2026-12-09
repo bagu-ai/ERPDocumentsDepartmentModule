@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- 两家预置客户的「文档路线」：先把 10 份都摆出来（全开），
+    <!-- 两家预置客户的「文档路线」：10 行都摆出来，勾上的是这一家真要的。
          不同发货商要得少，就在「客户 / 发货商」里把不要的那几行取消勾选。
-         noupdate=1：界面里改过/删过，升级不覆盖。 -->
+         noupdate=1：界面里改过/删过，升级不覆盖（改预置结论要走 migrations/）。
+
+         韩国-友民（用户 2026-12-09 口径）：「步骤基本相同，不分客户版和海关版，
+         制作的所有按照客户版来就行了，另外不做 TDS 表」→ 出 5 份：
+         核对表 / PCT 客户版 / MSDS 客户版·中文 / MSDS 客户版·英文 / CoA；
+         海关版（PCT、MSDS 中英）与 TDS 客户版/海关版全部关掉（TDS 那一步整个不适用）。 -->
     <data noupdate="1">
         <record id="route_partner_fimo_1" model="qa.doc.route.line">
             <field name="partner_id" ref="partner_fimo"/>
@@ -67,7 +72,7 @@
         <record id="route_partner_woomin_3" model="qa.doc.route.line">
             <field name="partner_id" ref="partner_woomin"/>
             <field name="kind">pct_customs</field>
-            <field name="enabled" eval="True"/>
+            <field name="enabled" eval="False"/>
         </record>
         <record id="route_partner_woomin_4" model="qa.doc.route.line">
             <field name="partner_id" ref="partner_woomin"/>
@@ -82,12 +87,12 @@
         <record id="route_partner_woomin_6" model="qa.doc.route.line">
             <field name="partner_id" ref="partner_woomin"/>
             <field name="kind">msds_customs_ch</field>
-            <field name="enabled" eval="True"/>
+            <field name="enabled" eval="False"/>
         </record>
         <record id="route_partner_woomin_7" model="qa.doc.route.line">
             <field name="partner_id" ref="partner_woomin"/>
             <field name="kind">msds_customs_en</field>
-            <field name="enabled" eval="True"/>
+            <field name="enabled" eval="False"/>
         </record>
         <record id="route_partner_woomin_8" model="qa.doc.route.line">
             <field name="partner_id" ref="partner_woomin"/>
@@ -97,12 +102,12 @@
         <record id="route_partner_woomin_9" model="qa.doc.route.line">
             <field name="partner_id" ref="partner_woomin"/>
             <field name="kind">tds_customer</field>
-            <field name="enabled" eval="True"/>
+            <field name="enabled" eval="False"/>
         </record>
         <record id="route_partner_woomin_10" model="qa.doc.route.line">
             <field name="partner_id" ref="partner_woomin"/>
             <field name="kind">tds_customs</field>
-            <field name="enabled" eval="True"/>
+            <field name="enabled" eval="False"/>
         </record>
     </data>
 </odoo>

@@ -17,17 +17,17 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 ```
 
 打开 `http://127.0.0.1:8069/web/login`，登录后：左上角九宫格 →「品管」→ 资料模块 → 批次作业。
-版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.207.0**。
+版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.208.0**。
 
 ## 1. 项目现状（2026-12-09）
 
-- 模块：`qa_docs` **20.0.1.207.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
+- 模块：`qa_docs` **20.0.1.208.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
 - 功能：一张作业单五步生成 11 份文件（成分核对 xlsx ×2 / PCT ×2 / MSDS ×4 / CoA ×1 / TDS ×2），
   另有文档台账、审核工作台、配方与成分、导入资料归档、系统信息页。
 - 仓库：`D:\odoo20\erp-qc`，分支 **main**，GitHub：
   https://github.com/bagu-ai/ERPDocumentsDepartmentModule
-- 最近提交：207.0「新建作业单先选客户，出的表单跟客户走」（上一个版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上，204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据）
-- 测试：**143 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
+- 最近提交：208.0「新建作业单改开客户选择**页面**（卡片，一家一张）」（上一个版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上，204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据）
+- 测试：**148 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
 
 ### 1.1 接手复核记录（2026-12-08 16:20 实测，可直接对照）
 
@@ -101,6 +101,25 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 | 代价（如实记） | `qa.doc.batch.customer_id` 由 `related` 改成普通字段（related 在 `batch_id` 为空时静默写不进去，见 CHANGELOG 207.0）。**后果：改批次上的客户不再回头改已有作业单** |
 | 测试 | `erp_qc_docs_dev` **143 项 0 失败**（新增 13 项，见 `tests/test_route_per_customer.py`） |
 
+### 1.6 20.0.1.208.0 「新建作业单」= 客户选择**页面**（卡片版，2026-12-09 实测）
+
+| 项 | 结果 |
+|---|---|
+| 一句话 | 「新建作业单」不再先弹框，而是**直接开一页客户/发货商卡片**，点卡片上的按钮建单；207.0 的弹框退到次要入口 |
+| 页面地址 | `/odoo/action-qa_docs.action_qa_doc_partner_pick`（菜单：资料模块 → 作业单 → **新建作业单**） |
+| 卡片上有什么 | 客户名 / 国家 / 文档路线摘要（这一家出哪几份）/ **「N 份」徽标**（`qa_doc_route_count`）/ 专用版式数 |
+| 卡片上能做什么 | **「按这一家开始」**= 直接建一张带客户的作业单并进表单；**「带批次开单」**= 进向导，可同时挑生产批次 |
+| 列表视图 | 同一份记录换成列表，行上也有「按这一家开始」；搜索视图两个字段 + 「只看客户/发货商」筛选 |
+| 别处也能起单 | 客户/发货商表单上加了「按这一家开始作业单」「带批次 / 柜号开单」两个按钮 |
+| 作业单那头 | 客户框后面多了「看 / 改这一家的文档路线」按钮，一键跳到这家的路线页；没选客户时明确提示，不静默跳错 |
+| 老做法还在 | `action_qa_doc_batch_new` 服务器动作、`action_new_blank()`、`action_qa_doc_full_work()` 全部保留（脚本/测试照旧） |
+| 测试 | `erp_qc_docs_dev` **148 项 0 失败**（新增 5 项：选择页是 res.partner 看板且只列发货商、卡片建单带路线、份数徽标 2 vs 10、空白单不带客户、作业单跳自己的路线） |
+| 踩坑 | Odoo 20 search view 不接受 `<group expand="0">`（`RELAXNG_ERR_INVALIDATTR: Invalid attribute expand for element group`），别再加回去 |
+| 安装包 | **本轮没重打**（用户明确「先不管安装包的事情」），桌面三个包仍是 207.0 的内容；发版前记得补 `make_packs.py` |
+
+> 注意：菲莫国际与韩国-友民现在**都是 10 行全开**，所以在选择页上两家卡片看着一样（都写「10 份」）。
+> 要让两家真的「出不同的表单」，得先把友民不要的路线行取消勾选——这一步在等用户确认友民到底要哪几份。
+
 ## 2. 环境（这台机器已验证）
 
 | 项 | 值 |
@@ -155,7 +174,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 
 ## 4. 版本与打包（给别的电脑用）
 
-- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.207.0）。
+- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.208.0）。
 - 交付包都放桌面（发微信/拷 U 盘）：
   - `成分合规工作台-升级包-v20.0.1.207.0.zip`（1.67 MB，已部署的电脑用，一键升级）
   - `成分合规工作台-完整部署包-20261207.zip`（1.67 MB，新电脑联网部署）
@@ -202,7 +221,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 1. 桌面版「成分合规工作台」exe 的源码不在本机，HIU 编号防呆等修复同步不过去——需要源工程。
 2. 把「导入资料」的历史（升级前）补录脚本（可选）。
 3. ~~控制器 `api_v1.py` 仍 3000+ 行~~ → 已在 20.0.1.204.0 拆分完成（10 个文件，见 §1.2 与 `addons/qa_docs/controllers/AGENTS.md`）。下一个可动的点：`mixin_outputs.py`（804 行）与 `mixin_documents.py`（910 行）还能按「MSDS / CoA / TDS / PCT」再分。
-4. 每次合并前跑 118 项测试；发包前更新版本号 + 重打三个包。
+4. 每次合并前跑 148 项测试；发包前更新版本号 + 重打三个包。
 
 ## 8. Git
 

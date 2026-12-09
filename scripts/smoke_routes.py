@@ -6,7 +6,7 @@
     python scripts/smoke_routes.py --url http://127.0.0.1:8069 --db erp_qc_test
     python scripts/smoke_routes.py --url ... --out before.txt     # 存基线
     python scripts/smoke_routes.py --url ... --out after.txt --baseline before.txt
-    python scripts/smoke_routes.py --quiet --baseline scripts/smoke-baseline-20.0.1.212.0.txt
+    python scripts/smoke_routes.py --quiet --baseline scripts/smoke-baseline-20.0.1.213.0.txt
 
 退出码：0=与基线一致，1=指纹不一致，2=登录/连接失败。
 
@@ -127,7 +127,8 @@ def build_targets(client):
                     '/qa/docs/base/page/%d' % work_id,
                     '/qa/docs/upload/batch/%d' % work_id,
                     '/qa/docs/msds/section9/%d' % work_id,
-                    '/qa/docs/choose/%d/base' % work_id]
+                    '/qa/docs/choose/%d/base' % work_id,
+                    '/qa/docs/choose/%d/docs' % work_id]
     doc_id = first_id(json_of(client, '/api/v1/docs/documents'))
     if doc_id:
         targets.append('/api/v1/docs/documents/%d' % doc_id)

@@ -1,6 +1,6 @@
 {
     "name": "QA Docs 品管资料",
-    "version": "20.0.1.205.0",
+    "version": "20.0.1.206.0",
     "category": "Quality",
     "summary": "品管资料：素材→事实→规则→投影→文档，含判定与限值快照",
     "author": "QA Team",
@@ -12,10 +12,12 @@
         "security/ir.access.csv",
         "data/qa_doc_field_data.xml",
         "data/qa_doc_pct_data.xml",
+        "data/qa_doc_partner_data.xml",
         "reports/qa_doc_reports.xml",
     "views/qa_doc_views.xml",
     "views/qa_doc_batch_native_views.xml",
         "views/product_views.xml",
+        "views/res_partner_views.xml",
         "views/menus.xml",
     ],
     "assets": {

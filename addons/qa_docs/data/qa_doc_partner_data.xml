@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 出厂预置的客户/发货商。noupdate="1"：以后在界面里改名、改地址、停用都不会被升级覆盖。
+         一家的「产生路线」由两样东西决定：作业单上选的是哪家 + 绑到它名下的专用版式
+         （qa.doc.template 的 doc_type × partner_id）。没绑专用版式的家，出的就是通用/内置那几份。 -->
+    <data noupdate="1">
+        <record id="partner_fimo" model="res.partner">
+            <field name="name">菲莫国际</field>
+            <field name="is_company" eval="True"/>
+            <field name="qa_doc_is_shipper" eval="True"/>
+            <field name="comment">客户/发货商。现行全量路线：核对表（客户+海关）、PCT（客户+海关）、MSDS（客户中/英 + 海关中/英）、CoA、TDS（客户+海关）。</field>
+        </record>
+        <record id="partner_woomin" model="res.partner">
+            <field name="name">韩国-友民</field>
+            <field name="is_company" eval="True"/>
+            <field name="qa_doc_is_shipper" eval="True"/>
+            <field name="comment">客户/发货商（韩国）。要哪几份文件、各份版式长什么样，等客户样例 docx 到手后按样例绑专用版式。</field>
+        </record>
+    </data>
+</odoo>

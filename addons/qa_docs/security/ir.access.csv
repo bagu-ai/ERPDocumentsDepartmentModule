@@ -99,3 +99,4 @@ access_qa_doc_source_slice_system,qa.doc.source.slice system,qa.doc.source.slice
 access_qa_doc_intake_user,qa.doc.intake user,qa.doc.intake,qa_docs.group_docs_user,crud,
 access_qa_doc_intake_manager,qa.doc.intake manager,qa.doc.intake,qa_docs.group_docs_manager,crud,
 access_qa_doc_intake_system,qa.doc.intake system,qa.doc.intake,base.group_system,crud,
+access_res_partner_docs_manager,res.partner docs manager,res.partner,qa_docs.group_docs_manager,cu,

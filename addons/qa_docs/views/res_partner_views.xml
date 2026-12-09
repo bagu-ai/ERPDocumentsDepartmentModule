@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 客户/发货商：资料模块自己的入口。只列勾了「客户/发货商」的伙伴，
+         从这里新建的伙伴自动勾上（context default），不用再去联系人里翻。 -->
+    <record id="view_qa_doc_partner_list" model="ir.ui.view">
+        <field name="name">res.partner.qa.docs.list</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <list string="客户/发货商" create="true">
+                <field name="name"/>
+                <field name="qa_doc_template_count" string="专用版式"/>
+                <field name="country_id"/>
+                <field name="phone" optional="show"/>
+                <field name="email" optional="show"/>
+                <field name="qa_doc_is_shipper" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_qa_doc_partner_search" model="ir.ui.view">
+        <field name="name">res.partner.qa.docs.search</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <search string="客户/发货商">
+                <field name="name" string="名称"/>
+                <field name="country_id"/>
+                <filter name="f_with_template" string="配了专用版式"
+                        domain="[('qa_doc_template_count', '&gt;', 0)]"/>
+                <group>
+                    <filter name="g_country" string="国家/地区" context="{'group_by': 'country_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_qa_doc_partner" model="ir.actions.act_window">
+        <field name="name">客户/发货商</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('view_qa_doc_partner_list')})]"/>
+        <field name="domain">[('qa_doc_is_shipper', '=', True)]</field>
+        <field name="context">{'default_qa_doc_is_shipper': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">还没有客户/发货商</p>
+            <p>这里加的是「这批文档给谁」。加了之后，在「文档模板」里给这一家单独挂版式；
+               没挂专用版式的家，出的就是通用/内置那几份。</p>
+        </field>
+    </record>
+    <menuitem id="menu_docs_partner" name="客户/发货商" parent="menu_docs_root"
+              action="action_qa_doc_partner" sequence="66"/>
+
+    <!-- 联系人表单上加一个「专用版式」计数入口（与产品上的「资料事实」同一个做法） -->
+    <record id="view_partner_form_docs_templates" model="ir.ui.view">
+        <field name="name">res.partner.form.docs.templates</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <field name="qa_doc_is_shipper" invisible="1"/>
+                <button name="action_open_qa_doc_templates" type="object"
+                        class="oe_stat_button" icon="fa-file-text-o"
+                        groups="qa_docs.group_docs_user,base.group_system"
+                        invisible="not qa_doc_is_shipper"
+                        help="这一家专用的 CoA / TDS / PCT / MSDS 版式">
+                    <field name="qa_doc_template_count" widget="statinfo" string="专用版式"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 新建作业单上的「客户」框：从这里创建的联系人自动勾上「客户/发货商」，
+         免得在作业单里新建的客户不进「客户/发货商」列表、也找不到专用版式入口。
+         不改 domain：老库里已有的客户没有这个勾，过滤掉会让它们突然从下拉里消失。 -->
+    <record id="view_qa_batch_form_customer_shipper" model="ir.ui.view">
+        <field name="name">qa.batch.form.customer.shipper</field>
+        <field name="model">qa.batch</field>
+        <field name="inherit_id" ref="qa_base.view_qa_batch_form"/>
+        <field name="arch" type="xml">
+            <field name="customer_id" position="attributes">
+                <attribute name="context">{'default_qa_doc_is_shipper': True}</attribute>
+                <attribute name="placeholder">这批文档给谁；新建的客户自动归入「客户/发货商」</attribute>
+            </field>
+        </field>
+    </record>
+</odoo>

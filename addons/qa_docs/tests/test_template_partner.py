@@ -164,3 +164,50 @@ class TestTemplatePartner(TransactionCase):
         rec2 = self.env["qa.doc.pct"].run_for_work(work, "customer")
         self.assertIn("「客户甲」专用版式", rec2.template_text)
         self.assertIn("PCT 客户甲版", rec2.template_text)
+
+    # ---- 出厂预置的客户/发货商（20.0.1.206.0）------------------------- #
+    def test_seeded_shippers_exist(self):
+        """预置两家：菲莫国际（现行全量路线）、韩国-友民（等样例）。"""
+        fimo = self.env.ref("qa_docs.partner_fimo")
+        woomin = self.env.ref("qa_docs.partner_woomin")
+        self.assertEqual(fimo.name, "菲莫国际")
+        self.assertEqual(woomin.name, "韩国-友民")
+        self.assertTrue(fimo.qa_doc_is_shipper)
+        self.assertTrue(woomin.qa_doc_is_shipper)
+
+    def test_shipper_list_only_shows_shippers(self):
+        """资料模块「客户/发货商」菜单只该列客户，不该混进 OdooBot / 我的公司。"""
+        woomin = self.env.ref("qa_docs.partner_woomin")
+        shown = self.env["res.partner"].search([("qa_doc_is_shipper", "=", True)])
+        self.assertIn(woomin, shown)
+        self.assertNotIn(self.env.ref("base.partner_root"), shown)
+        self.assertNotIn(self.env.ref("base.main_partner"), shown)
+
+    def test_shipper_template_count_and_button(self):
+        """列表上的「专用版式」计数 = 绑到这一家的在用版式数；按钮只出这一家的。"""
+        woomin = self.env.ref("qa_docs.partner_woomin")
+        self.assertEqual(woomin.qa_doc_template_count, 0)
+        tpl = self._tpl(doc_type="pct_customer", partner=woomin, name="友民 PCT 客户版",
+                        content=_docx_bytes("pct_customer.docx"))
+        woomin.invalidate_recordset()  # 计数是算出来的，换了数据要让缓存失效
+        self.assertEqual(woomin.qa_doc_template_count, 1)
+        action = woomin.action_open_qa_doc_templates()
+        self.assertEqual(action["domain"], [("partner_id", "=", woomin.id)])
+        # 归档后不再算专用版式
+        tpl.state = "archived"
+        woomin.invalidate_recordset()
+        self.assertEqual(woomin.qa_doc_template_count, 0)
+        # 「配了专用版式」筛选走的就是这个计数的 search
+        self.assertNotIn(woomin, self.env["res.partner"].search(
+            [("qa_doc_template_count", ">", 0)]))
+
+    def test_woomin_route_independent_from_fimo(self):
+        """两家的版式互不串台：只给友民挂了，菲莫国际还是内置那几份。"""
+        woomin = self.env.ref("qa_docs.partner_woomin")
+        fimo = self.env.ref("qa_docs.partner_fimo")
+        tpl = self._tpl(doc_type="coa", partner=woomin, name="友民 CoA 版")
+        self.assertEqual(self.Template.resolve("coa", woomin)[2], tpl)
+        src, label, rec = self.Template.resolve("coa", fimo)
+        self.assertIsInstance(src, str)
+        self.assertFalse(rec)
+        self.assertIn("内置版式", label)

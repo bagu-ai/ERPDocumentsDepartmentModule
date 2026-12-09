@@ -80,7 +80,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（156 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.210.0）
+# 只跑资料部测试（164 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.211.0）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init
@@ -119,6 +119,8 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
    `resolve()` 三级回退 + 作业单 `customer_id`），但各家的真实 docx 样例还没拿到，锚点尚未按样例核对。
    样例到手后：按样例的锚点（表1 / 表2 成分区 / 页眉）对 `anchor_schema` / `qa.doc.projection`，
    绑到对客户的模板记录，再补一条「样例进 → 产物出」的回归测试。
+   **CoA 已按友民样例落地（20.0.1.211.0，见第 7 条第 7 款）**；友民的 MSDS 中文/英文、
+   PCT（Product Composition Table）样例还没核过。
 7. **客户的「文档路线」已就位（20.0.1.207.0）**：`qa.doc.route.line` 一客户一份文档一行开关；
    **「新建作业单」从 20.0.1.208.0 起直接开客户选择页**（`action_qa_doc_partner_pick`，一家一张卡片，
    卡上写「N 份」+ 路线摘要，卡底「按这一家开始」/「带批次开单」），207.0 的弹框向导退为次要入口
@@ -131,6 +133,16 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
     **从 20.0.1.210.0 起**，路线行一改（勾/取消/增删）就会回头刷这一家名下的作业单：
     没勾的步骤标「不适用」，重新勾上的恢复「未开始」；已经做完（done）的步骤不动。
     老库由 `migrations/20.0.1.210.0/post-migrate.py` 一次性补课。
+    **从 20.0.1.211.0 起**，客户专属版式不用改代码也能落地：`static/docx/partners/coa_woomin.docx`
+    （友民那份 43 行版式）装/升级时自动挂成 `qa.doc.template`（coa × 韩国-友民 × v1；
+    `hooks.post_init_hook` + `migrations/20.0.1.211.0/post-migrate.py`，两处都幂等），
+    `resolve()` 命中就按这份印。写入器 `services/docx_writer/coa.py` 改成**认模板上印的标签**
+    （`LABEL_RULES` 一张正则表：标签 → 值落第几格，`0`=标签格 / `1`=规格格 / `-1`=末格），
+    所以两条粒径（第二组落 `diameter_spec2`/`diameter_rate2`）、每公斤粒数、`Raw material Analysis`
+    的逐成分百分比、包装原文（bottle/bag 不跟着改）都能对上；一个标签都认不出才退回老的 29 行兜底。
+    只给一张「胶囊检测记录表」也能出（图二标识管理记录表可有可无，缺了批号/生产日期从作业单与批次取）。
+    坑：`resolve()` 给的模板是 `io.BytesIO`（附件流），打开模板一律走 `_open()`——
+    `Document(str(流))` 会把流拼成 `<_io.BytesIO object at ...>` 报 `Package not found`。
 
 ## 8. 边界（必须遵守）
 

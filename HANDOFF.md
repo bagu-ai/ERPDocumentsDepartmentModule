@@ -1,4 +1,4 @@
-# HANDOFF.md — 项目交接（2026-12-08 更新）
+# HANDOFF.md — 项目交接（2026-12-09 更新）
 
 > 给接手的 Agent / 另一个大模型：**先读本文件**，再读 `AGENTS.md`、`CHANGELOG.md`。
 > 上一版交接是 2026-12-03（qa_docs 1.5.0、旧分支、旧库名），已过期——以本文件为准。
@@ -17,17 +17,17 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 ```
 
 打开 `http://127.0.0.1:8069/web/login`，登录后：左上角九宫格 →「品管」→ 资料模块 → 批次作业。
-版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.210.0**。
+版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.211.0**。
 
 ## 1. 项目现状（2026-12-09）
 
-- 模块：`qa_docs` **20.0.1.210.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
+- 模块：`qa_docs` **20.0.1.211.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
 - 功能：一张作业单五步生成 11 份文件（成分核对 xlsx ×2 / PCT ×2 / MSDS ×4 / CoA ×1 / TDS ×2），
   另有文档台账、审核工作台、配方与成分、导入资料归档、系统信息页。
 - 仓库：`D:\odoo20\erp-qc`，分支 **main**，GitHub：
   https://github.com/bagu-ai/ERPDocumentsDepartmentModule
-- 最近提交：209.0「韩国-友民的路线定了：只出客户版、不做 TDS」（上一个版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上，204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据）
-- 测试：**156 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
+- 最近提交：211.0「修模板：CoA 认标签不认行号，友民 43 行版式落地」（版本线：204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据、207.0 客户文档路线、208.0 开单选客户页、209.0 友民只出 5 份、210.0 改路线刷已有单）
+- 测试：**164 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
 
 ### 1.1 接手复核记录（2026-12-08 16:20 实测，可直接对照）
 
@@ -150,6 +150,20 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 | 测试 | `erp_qc_docs_dev` **156 项 0 失败**（新增 4 项：新加路线刷到已有单、取消勾选同等生效、清空路线恢复未开始并清结论、done 不被抹） |
 | 冒烟基线 | `scripts/smoke-baseline-20.0.1.210.0.txt`（版本页变了；另因库里多了友民单 #61，batches / dashboard / work-todos 三条指纹随数据变化） |
 
+### 1.9 20.0.1.211.0 CoA 认标签不认行号 + 友民版式落地（2026-12-09 实测）
+
+| 项 | 结果 |
+|---|---|
+| 起因 | 友民那份 CoA 是 43 行（两条粒径、每公斤粒数、逐成分百分比、没有 Expiration Date 行），内置/菲莫那份是 29 行；老写入器按「第几行第几格」硬编码，换版式必错位 |
+| 现在的行为 | `services/docx_writer/coa.py` 改成**认模板上印的标签**：`LABEL_RULES` 一张「正则 → 值落第几格」的表（`0`=标签格 / `1`=规格格 / `-1`=末格），标签先归一（小写、全角括号转半角、空白压一格）再匹配；一个标签都对不上才退回老的 29 行兜底 |
+| 友民专有 | 两条粒径（第二个「粒径」标签落 `diameter_spec2`/`diameter_rate2`）、每公斤粒数（`≥71000`/`70175`，单粒重 14.25 推 `1e6/14.25`）、`Raw material Analysis` 逐成分百分比（成分浓度 ÷ 同段合计：Gellan 4.80/壳层 10.00 = 48.00%）、`Food grade bottle containing 2kg capsules` 保留模板原文（bottle 不会被改成 bag）、没有 Expiration Date 行就不写也不报缺 |
+| 模板随模块走 | `static/docx/partners/coa_woomin.docx` 装/升级时挂成 `qa.doc.template`（coa × 韩国-友民 × v1）：`hooks.post_init_hook` + `migrations/20.0.1.211.0/post-migrate.py`（都幂等，附件按内容哈希刷新） |
+| 只给一张记录表 | 图一（胶囊检测记录表）必须有；图二（标识管理记录表）可有可无——缺了批号/生产日期从作业单与批次上取，签发日期用图上认到的「检测日期」 |
+| 踩坑 1 | `resolve()` 命中模板记录时给的是 `io.BytesIO`（附件流），`Document(str(src))` 会把它拼成 `<_io.BytesIO object at ...>` 报 `Package not found`；打开模板统一走 `_open()`（路径 / 流 / 已开的 Document 都吃） |
+| 踩坑 2 | `run_for_work()` 返回的是 `{"coa": {...}, "work": ...}` 字典，测试要 `browse(res["coa"]["id"])` 才拿得到记录 |
+| 测试 | `erp_qc_docs_dev` **164 项 0 失败**（新增 8 项：43 行版式逐格比对、两张表/只一张表的 OCR 取值与回填、模板种子幂等、两家版式互不干扰） |
+| 冒烟基线 | 版本号变了 → `scripts/smoke-baseline-20.0.1.211.0.txt` |
+
 ## 2. 环境（这台机器已验证）
 
 | 项 | 值 |
@@ -204,7 +218,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 
 ## 4. 版本与打包（给别的电脑用）
 
-- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.210.0）。
+- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.211.0）。
 - 交付包都放桌面（发微信/拷 U 盘）：
   - `成分合规工作台-升级包-v20.0.1.207.0.zip`（1.67 MB，已部署的电脑用，一键升级）
   - `成分合规工作台-完整部署包-20261207.zip`（1.67 MB，新电脑联网部署）

@@ -20,3 +20,4 @@ from . import test_hazard
 from . import test_msds_writer
 from . import test_msds_model
 from . import test_template_partner
+from . import test_route_per_customer

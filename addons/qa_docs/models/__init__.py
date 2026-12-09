@@ -15,7 +15,9 @@ from . import qa_doc_additive
 from . import qa_doc_tds
 from . import qa_doc_coa
 from . import qa_doc_msds
+from . import qa_doc_route
 from . import qa_doc_batch_wizard
+from . import qa_doc_new_work_wizard
 from . import qa_docs_picker
 from . import qa_doc_intake
 from . import res_partner

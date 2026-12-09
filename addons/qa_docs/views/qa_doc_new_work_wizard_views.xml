@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 新建作业单：先选客户 / 发货商，再建单（207.0） -->
+    <record id="view_qa_doc_new_work_wizard_form" model="ir.ui.view">
+        <field name="name">qa.doc.new.work.wizard.form</field>
+        <field name="model">qa.doc.new.work.wizard</field>
+        <field name="arch" type="xml">
+            <form string="新建作业单">
+                <p class="text-muted mb-2">
+                    不同客户 / 发货商要出的文档不一样。先选这一家，下面会列出这一批要出哪几份、走哪几步；
+                    路线在「客户 / 发货商」里维护。
+                </p>
+                <group>
+                    <group>
+                        <field name="customer_id" options="{'no_create': False}"/>
+                        <field name="batch_id"/>
+                    </group>
+                    <group>
+                        <field name="route_text" readonly="1"/>
+                        <field name="step_text" readonly="1"/>
+                    </group>
+                </group>
+                <div class="alert alert-info" role="status" invisible="not customer_id">
+                    <field name="note" nolabel="1"/>
+                </div>
+                <footer>
+                    <button name="action_start" string="按这一家开始" type="object" class="btn-primary"/>
+                    <button name="action_full_run" string="全量空白单（老做法）" type="object" class="btn-secondary"
+                            confirm="不选客户就按全量 10 份出，且不记客户版式。确定？"/>
+                    <button name="action_open_customers" string="维护客户 / 路线" type="object" class="btn-link"/>
+                    <button string="取消" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

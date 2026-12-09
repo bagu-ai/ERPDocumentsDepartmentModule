@@ -83,11 +83,12 @@ class QaDocBatch(models.Model):
     )
     lot_no = fields.Char(related="batch_id.lot_no", string="批号", store=True, index=True)
     prod_date = fields.Date(related="batch_id.production_date", string="生产日期", store=True)
-    # 这一批货发给谁：PCT / TDS / MSDS / CoA 都按它挑模板（模板上挂了「客户/发货商」的优先）
-    # 默认跟着生产批次的客户走，仍可手改（同一批分给两家时用得着）
+    # 这一批货发给谁：PCT / TDS / MSDS / CoA 都按它挑模板、按它裁产物（路线）
+    # 挂上批次时默认继承批次的客户，之后各自独立：一张单可以先选客户再拖记录表建批次，
+    # 也给「同一批分给两家」留下余地（批次上再改客户不会反过来改已建的单）
     customer_id = fields.Many2one(
-        related="batch_id.customer_id", string="客户/发货商", store=True, readonly=False,
-        index=True, help="决定这一批的文档用谁的版式；空=用通用/内置版式",
+        "res.partner", string="客户/发货商", index=True,
+        help="决定这一批出哪几份（客户的文档路线）、每份用谁的版式；空=全量 + 通用/内置版式",
     )
     # 第②步「产品标识」四项：商品名走产品/编号，香型、粒径、单粒重是这一批的参数
     trade_name = fields.Char(string="商品名或俗名", help="默认用产品编号；要手改就填这里，PCT 表 0 / MSDS 第 1 部分取它")
@@ -144,18 +145,121 @@ class QaDocBatch(models.Model):
     step_tds_done = fields.Boolean(compute="_compute_step_done", store=False)
     step_msds_page_done = fields.Boolean(compute="_compute_step_done", store=False)
 
+    # ---- 客户/发货商的文档路线（出哪几份） -------------------------------- #
+    route_text = fields.Char(string="客户路线", compute="_compute_route",
+                             help="这一家出哪几份：客户上配了路线就按路线，没配就是全量")
+    step_check_on = fields.Boolean(compute="_compute_route", store=False)
+    step_pct_on = fields.Boolean(compute="_compute_route", store=False)
+    step_msds_on = fields.Boolean(compute="_compute_route", store=False)
+    step_coa_on = fields.Boolean(compute="_compute_route", store=False)
+    step_tds_on = fields.Boolean(compute="_compute_route", store=False)
+
+    def _route_kinds(self):
+        """这一张单要出哪几份：有客户按客户的路线，没客户按全量。"""
+        self.ensure_one()
+        if self.customer_id:
+            return self.customer_id._qa_doc_route_kinds()
+        from .qa_doc_route import ALL_KINDS
+
+        return set(ALL_KINDS)
+
+    def _route_allows(self, kind):
+        """这一份要不要出。"""
+        self.ensure_one()
+        return kind in self._route_kinds()
+
+    def _route_markets(self, prefix):
+        """按路线过滤「客户版 / 海关版」：prefix 为 pct / tds。"""
+        self.ensure_one()
+        kinds = self._route_kinds()
+        return [m for m in ("customer", "customs") if "%s_%s" % (prefix, m) in kinds]
+
+    def _route_msds_pairs(self):
+        """按路线过滤 MSDS 的 (客户版/海关版, 中/英) 组合。"""
+        self.ensure_one()
+        kinds = self._route_kinds()
+        return [
+            (scope, lang)
+            for scope in ("customer", "customs")
+            for lang in ("ch", "en")
+            if "msds_%s_%s" % (scope, lang) in kinds
+        ]
+
+    @api.depends("customer_id")
+    def _compute_route(self):
+        from .qa_doc_route import ALL_KINDS, KIND_LABELS, step_is_on
+
+        for rec in self:
+            kinds = rec._route_kinds() if rec.customer_id else set(ALL_KINDS)
+            if not rec.customer_id:
+                rec.route_text = "全量 %d 份（未选客户）" % len(ALL_KINDS)
+            else:
+                picked = [KIND_LABELS[k] for k in ALL_KINDS if k in kinds]
+                rec.route_text = (
+                    "%s：%s" % (rec.customer_id.display_name, "、".join(picked))
+                    if picked else "%s：一份都不出" % rec.customer_id.display_name
+                )
+            for code in ("check", "pct", "msds", "coa", "tds"):
+                setattr(rec, "step_%s_on" % code, step_is_on(code, kinds))
+
+    def _apply_route(self):
+        """把路线落到步骤上：不出的步骤标「不适用」，改回来时恢复成未开始。"""
+        from .qa_doc_route import ROUTE_SKIP_PREFIX, step_is_on
+
+        for rec in self:
+            if not rec.step_ids:
+                continue
+            kinds = rec._route_kinds()
+            who = rec.customer_id.display_name or "未选客户"
+            for step in rec.step_ids:
+                want = step_is_on(step.code, kinds)
+                marked = (step.conclusion or "").startswith(ROUTE_SKIP_PREFIX)
+                if want and step.state == "skip" and marked:
+                    step.write({"state": "todo", "conclusion": False})
+                elif not want and step.state != "skip":
+                    step.write({
+                        "state": "skip",
+                        "conclusion": "%s（%s）" % (ROUTE_SKIP_PREFIX, who),
+                    })
+
+    def _require_route_step(self, code):
+        """这一步在不在这家的路线里；不在就拦下来，别让人以为系统坏了。"""
+        self.ensure_one()
+        from .qa_doc_route import KIND_LABELS, kinds_of_step, step_is_on
+
+        if step_is_on(code, self._route_kinds()):
+            return True
+        wanted = "、".join(KIND_LABELS[k] for k in kinds_of_step(code))
+        raise UserError(
+            "「%s」的文档路线里没有这一步（这一步产出：%s）。\n\n"
+            "确实要出就给这家勾上：资料模块 →「客户/发货商」→ 打开这一家 → 文档路线。"
+            % (self.customer_id.display_name or "未选客户", wanted)
+        )
+
+    @api.onchange("batch_id")
+    def _onchange_batch_id_customer(self):
+        """新挂上批次时，客户默认跟批次走（已经选过客户就不覆盖）。"""
+        if self.batch_id and not self.customer_id:
+            self.customer_id = self.batch_id.customer_id
+
     @api.depends("batch_id", "coa_ids", "base_ids.line_ids", "screen_ids.market",
                  "pct_ids.market", "msds_ids", "tds_ids.market",
                  "msds_density", "msds_solubility", "msds_appearance", "msds_ph",
-                 "msds_cap_mg", "msds_maker", "msds_date")
+                 "msds_cap_mg", "msds_maker", "msds_date", "customer_id")
     def _compute_step_done(self):
         for rec in self:
+            # 「做完」按这一家实际要的份数算：只要客户版的客户，出一份就算这一步做完了
+            pct_markets = rec._route_markets("pct")
+            tds_markets = rec._route_markets("tds")
+            msds_pairs = rec._route_msds_pairs()
             rec.step_docs_done = bool(rec.batch_id) and bool(rec.coa_ids)
             rec.step_base_done = bool(rec.base_ids.filtered(lambda b: b.line_ids))
             rec.step_screen_done = len(rec.screen_ids.mapped("market")) >= 2
-            rec.step_pct_done = len(rec.pct_ids.mapped("market")) >= 2
-            rec.step_msds_done = len(rec.msds_ids) >= 4
-            rec.step_tds_done = len(rec.tds_ids.mapped("market")) >= 2
+            rec.step_pct_done = bool(pct_markets) and set(pct_markets) <= set(
+                rec.pct_ids.mapped("market"))
+            rec.step_msds_done = bool(msds_pairs) and len(rec.msds_ids) >= len(msds_pairs)
+            rec.step_tds_done = bool(tds_markets) and set(tds_markets) <= set(
+                rec.tds_ids.mapped("market"))
             rec.step_msds_page_done = bool(
                 rec.msds_density or rec.msds_solubility or rec.msds_appearance
                 or rec.msds_ph or rec.msds_cap_mg or rec.msds_maker or rec.msds_date
@@ -225,6 +329,9 @@ class QaDocBatch(models.Model):
                     title = rec._batch_title()
                     if title:
                         rec.title = title
+        # 换客户 / 换批次都会换「这一家出哪几份」，步骤要跟着重新标
+        if {"customer_id", "batch_id"} & set(vals):
+            self._apply_route()
         return res
 
     @api.depends("step_ids.state", "artifact_ids")
@@ -253,6 +360,11 @@ class QaDocBatch(models.Model):
                 title = work._batch_title()
                 if title:
                     work.title = title
+            # 单子上的客户没填就跟批次走（207.0 起客户是普通字段，不会自动同步）
+            if not work.customer_id and work.batch_id.customer_id:
+                work.customer_id = work.batch_id.customer_id
+            # 按这家的文档路线把「不出的步骤」先标成不适用
+            work._apply_route()
             work._sync_state()
         return works
 
@@ -307,6 +419,18 @@ class QaDocBatch(models.Model):
     # ---- 作废 ------------------------------------------------------------ #
     # ---- 原生视图（Odoo 表单按钮）用的动作 --------------------------------- #
     @api.model
+    def action_new_work_wizard(self):
+        """「新建作业单」：先弹客户 / 发货商选择，不同客户出不同表单（207.0）。"""
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "qa.doc.new.work.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "name": "新建作业单：先选客户 / 发货商",
+            "context": {"default_qa_doc_is_shipper": True},
+        }
+
+    @api.model
     def action_new_blank(self):
         """「新建作业单」：直接建一张空白单并打开表单。"""
         work = self.create({})
@@ -341,6 +465,7 @@ class QaDocBatch(models.Model):
     def action_screen(self):
         """① 成分核对：客户版 + 海关版各跑一次（禁用清单逐行比）。"""
         self.ensure_one()
+        self._require_route_step("check")
         formulas = self._ensure_formulas()
         if not any(f and f.ingredient_ids for f in (formulas or {}).values()):
             raise UserError("还没有成分表：先用「① 拖拽导入成分表」把配方表导入（导入即保存）。")
@@ -676,10 +801,13 @@ class QaDocBatch(models.Model):
 
     def action_pct(self):
         self.ensure_one()
+        self._require_route_step("pct")
+        markets = self._route_markets("pct")
         Base = self.env["qa.doc.base"]
         missing = [
-            label for market, label in (("customer", "客户版"), ("customs", "海关版"))
-            if not Base.find_for(self, market).line_ids
+            label
+            for market, label in (("customer", "客户版"), ("customs", "海关版"))
+            if market in markets and not Base.find_for(self, market).line_ids
         ]
         if missing:
             raise UserError(
@@ -688,7 +816,7 @@ class QaDocBatch(models.Model):
                 % "、".join(missing)
             )
         Pct = self.env["qa.doc.pct"]
-        for market in ("customer", "customs"):
+        for market in markets:
             Pct.run_for_work(self, market)
         return self.action_open_artifacts("pct")
 
@@ -768,6 +896,7 @@ class QaDocBatch(models.Model):
 
     def action_msds(self):
         self.ensure_one()
+        self._require_route_step("msds")
         try:
             self.action_fill_msds_section9()
         except UserError:
@@ -788,6 +917,7 @@ class QaDocBatch(models.Model):
 
     def action_tds(self):
         self.ensure_one()
+        self._require_route_step("tds")
         coa = self.env["qa.doc.coa"].search([("work_id", "=", self.id)], limit=1)
         if not coa or not coa.file_path or not os.path.exists(coa.file_path):
             raise UserError("先在第④步出 CoA（或上传一份），再出 TDS。")

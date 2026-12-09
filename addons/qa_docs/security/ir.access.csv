@@ -100,3 +100,8 @@ access_qa_doc_intake_user,qa.doc.intake user,qa.doc.intake,qa_docs.group_docs_us
 access_qa_doc_intake_manager,qa.doc.intake manager,qa.doc.intake,qa_docs.group_docs_manager,crud,
 access_qa_doc_intake_system,qa.doc.intake system,qa.doc.intake,base.group_system,crud,
 access_res_partner_docs_manager,res.partner docs manager,res.partner,qa_docs.group_docs_manager,cu,
+access_qa_doc_route_line_user,qa.doc.route.line user,qa.doc.route.line,qa_docs.group_docs_user,crud,
+access_qa_doc_route_line_manager,qa.doc.route.line manager,qa.doc.route.line,qa_docs.group_docs_manager,crud,
+access_qa_doc_route_line_system,qa.doc.route.line system,qa.doc.route.line,base.group_system,crud,
+access_qa_doc_new_work_wizard_user,qa.doc.new.work.wizard user,qa.doc.new.work.wizard,qa_docs.group_docs_user,crud,
+access_qa_doc_new_work_wizard_system,qa.doc.new.work.wizard system,qa.doc.new.work.wizard,base.group_system,crud,

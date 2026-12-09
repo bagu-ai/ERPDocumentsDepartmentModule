@@ -80,7 +80,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（130 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.206.0）
+# 只跑资料部测试（143 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.207.0）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init
@@ -101,6 +101,7 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
 | 一份文档/模板（已有 doc_type） | `qa.doc.template` + `qa.doc.projection` | 否 |
 | 某客户/发货商单独一套版式 | `qa.doc.template`（`doc_type` + `partner_id` + 附件） | 否 |
 | 加一个客户/发货商 | 资料模块 →「客户/发货商」建一条（或作业单客户下拉里直接建，会自动勾上「客户/发货商」） | 否 |
+| 这一家少出几份（不出 MSDS 英文等） | 客户表单 →「文档路线」页，把不要的那几行取消勾选；一行不配 = 全量 10 份 | 否 |
 | 客户版/海关版 | `qa.doc.formula/ingredient` + `variant` | 新 variant 要 |
 | 一条规则 | `qa.doc.rule` + 规则函数 | 是 |
 | 一类来源 | `qa.doc.source.kind` + 导入适配器 | 新 kind 要 |
@@ -118,6 +119,10 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
    `resolve()` 三级回退 + 作业单 `customer_id`），但各家的真实 docx 样例还没拿到，锚点尚未按样例核对。
    样例到手后：按样例的锚点（表1 / 表2 成分区 / 页眉）对 `anchor_schema` / `qa.doc.projection`，
    绑到对客户的模板记录，再补一条「样例进 → 产物出」的回归测试。
+7. **客户的「文档路线」已就位（20.0.1.207.0）**：`qa.doc.route.line` 一客户一份文档一行开关，
+   新建作业单先弹客户选择框（`qa.doc.new.work.wizard`），选完当场显示这一家出哪几份、走哪几步；
+   路线里没有的步骤会标"不适用"、按钮藏起来、生成也跳过（`_require_route_step()` 拦截）。没配路线=全量 10 份。
+   仍缺：**韩国-友民 到底要哪几份**——现在按全量预置（10 行全开），确认后把不要的行取消勾选即可。
 
 ## 8. 边界（必须遵守）
 

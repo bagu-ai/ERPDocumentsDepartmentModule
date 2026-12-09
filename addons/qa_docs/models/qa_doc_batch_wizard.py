@@ -58,6 +58,7 @@ class CoaWizard(models.TransientModel):
 
     def action_run(self):
         self.ensure_one()
+        self.work_id._require_route_step("coa")
         if not (self.lab_file and self.ident_file):
             raise UserError("两张记录表都要上传。")
         tmpdir = tempfile.mkdtemp(prefix="qa_doc_coa_")

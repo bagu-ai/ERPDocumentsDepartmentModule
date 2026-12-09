@@ -138,8 +138,15 @@ class QaDocMsds(models.Model):
         if not flavor:
             raise UserError("作业单上的香型还空着——MSDS 第 9 部分的「气味」印的就是它。")
 
+        # 按这一家的文档路线决定出哪几份（没配路线的客户=4 份，与老行为一致）
+        want = work._route_msds_pairs()
+        if not want:
+            raise UserError("这一家的文档路线里没有 MSDS 任何一份。要出就到「客户 / 发货商」里勾上。")
+        scopes = [s for s in ("customer", "customs") if any(sc == s for sc, _lk in want)]
         results = []
-        for scope in ("customer", "customs"):
+        for scope in scopes:
+            langs = [(lk, letter) for lk, letter in (("ch", "CH"), ("en", "EN"))
+                     if (scope, lk) in want]
             ings = self._ingredients(work, scope)
             cases = sorted({cas for _cn, _en, cas, _r in ings if cas})
             # 分类（带缓存）与卷宗毒性（带缓存）只查一次，两版共用
@@ -184,7 +191,7 @@ class QaDocMsds(models.Model):
                 "ph": (work.msds_ph or "").strip(),
             }
             maker = (work.msds_maker or "").strip()
-            for lang_key, letter in (("ch", "CH"), ("en", "EN")):
+            for lang_key, letter in langs:
                 is_en = lang_key == "en"
                 printed = []
                 for cn, en, cas, ratio in ings:

@@ -148,7 +148,11 @@ class QaDocTds(models.Model):
         day, batch = naming.day8(work.prod_date), naming.batch_of(work.lot_no)
         result = {"coa": coa_name or "", "flavor": flavor, "product_code": code,
                   "lot": coa.lot, "issue": coa.issue, "variants": []}
-        for market in MARKET_LABEL:
+        # 按这一家的文档路线决定出哪几份（没配路线的客户=客户版+海关版，与老行为一致）
+        markets = [m for m in MARKET_LABEL if work._route_allows("tds_%s" % m)]
+        if not markets:
+            raise UserError("这一家的文档路线里没有 TDS。要出就到「客户 / 发货商」里勾上。")
+        for market in markets:
             items = self._components(work, market)
             src, src_label, tpl = self._template_for(market, work.customer_id)
             try:

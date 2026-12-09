@@ -57,23 +57,28 @@
                     <field name="step_msds_done" invisible="1"/>
                     <field name="step_tds_done" invisible="1"/>
                     <field name="step_msds_page_done" invisible="1"/>
+                    <field name="step_check_on" invisible="1"/>
+                    <field name="step_pct_on" invisible="1"/>
+                    <field name="step_msds_on" invisible="1"/>
+                    <field name="step_coa_on" invisible="1"/>
+                    <field name="step_tds_on" invisible="1"/>
                     <button name="action_choose_docs" type="object" string="① 成分表 / 记录表" invisible="state not in ('draft', 'running') or step_docs_done"/>
                     <button name="action_choose_docs" type="object" string="① 成分表 / 记录表 ✓" class="oe_highlight" invisible="not step_docs_done"/>
                     <button name="action_choose_base" type="object" string="② 色素成分（基础料）" invisible="state not in ('draft', 'running') or step_base_done"/>
                     <button name="action_choose_base" type="object" string="② 色素成分（基础料）✓" class="oe_highlight" invisible="not step_base_done"/>
-                    <button name="action_screen" type="object" string="③ 成分核对" invisible="state not in ('draft', 'running') or step_screen_done"/>
-                    <button name="action_screen" type="object" string="③ 成分核对 ✓" class="oe_highlight" invisible="not step_screen_done"/>
-                    <button name="action_pct" type="object" string="④ PCT" invisible="state not in ('draft', 'running') or step_pct_done"/>
-                    <button name="action_pct" type="object" string="④ PCT ✓" class="oe_highlight" invisible="not step_pct_done"/>
-                    <button name="action_msds_page" type="object" string="⑤ 填写 MSDS" invisible="step_msds_page_done"/>
-                    <button name="action_msds_page" type="object" string="⑤ 填写 MSDS ✓" class="oe_highlight" invisible="not step_msds_page_done"/>
-                    <button name="action_msds" type="object" string="⑥ MSDS" invisible="state not in ('draft', 'running') or step_msds_done"/>
-                    <button name="action_msds" type="object" string="⑥ MSDS ✓" class="oe_highlight" invisible="not step_msds_done"/>
-                    <button name="action_open_coa" type="object" string="⑦ 查看/审核 CoA" invisible="coa_ids"/>
-                    <button name="action_open_coa" type="object" string="⑦ 查看/审核 CoA ✓" class="oe_highlight" invisible="not coa_ids"/>
-                    <button name="action_tds" type="object" string="⑧ TDS" invisible="state not in ('draft', 'running') or step_tds_done"/>
-                    <button name="action_tds" type="object" string="⑧ TDS ✓" class="oe_highlight" invisible="not step_tds_done"/>
-                    <button name="action_open_picker" type="object" string="查看核对明细 / 产物文件" class="btn-success" invisible="not step_screen_done"/>
+                    <button name="action_screen" type="object" string="③ 成分核对" invisible="not step_check_on or state not in ('draft', 'running') or step_screen_done"/>
+                    <button name="action_screen" type="object" string="③ 成分核对 ✓" class="oe_highlight" invisible="not step_check_on or not step_screen_done"/>
+                    <button name="action_pct" type="object" string="④ PCT" invisible="not step_pct_on or state not in ('draft', 'running') or step_pct_done"/>
+                    <button name="action_pct" type="object" string="④ PCT ✓" class="oe_highlight" invisible="not step_pct_on or not step_pct_done"/>
+                    <button name="action_msds_page" type="object" string="⑤ 填写 MSDS" invisible="not step_msds_on or step_msds_page_done"/>
+                    <button name="action_msds_page" type="object" string="⑤ 填写 MSDS ✓" class="oe_highlight" invisible="not step_msds_on or not step_msds_page_done"/>
+                    <button name="action_msds" type="object" string="⑥ MSDS" invisible="not step_msds_on or state not in ('draft', 'running') or step_msds_done"/>
+                    <button name="action_msds" type="object" string="⑥ MSDS ✓" class="oe_highlight" invisible="not step_msds_on or not step_msds_done"/>
+                    <button name="action_open_coa" type="object" string="⑦ 查看/审核 CoA" invisible="not step_coa_on or coa_ids"/>
+                    <button name="action_open_coa" type="object" string="⑦ 查看/审核 CoA ✓" class="oe_highlight" invisible="not step_coa_on or not coa_ids"/>
+                    <button name="action_tds" type="object" string="⑧ TDS" invisible="not step_tds_on or state not in ('draft', 'running') or step_tds_done"/>
+                    <button name="action_tds" type="object" string="⑧ TDS ✓" class="oe_highlight" invisible="not step_tds_on or not step_tds_done"/>
+                    <button name="action_open_picker" type="object" string="查看核对明细 / 产物文件" class="btn-success" invisible="not step_check_on or not step_screen_done"/>
                     <button name="conclude" type="object" string="定论" invisible="state != 'running'"/>
                     <button name="action_print_pdf" type="object" string="打印作业单（PDF）" class="btn-success"/>
                     <button name="unlink" type="object" string="删除" class="btn-danger"
@@ -90,6 +95,7 @@
                         <group string="产品与批次">
                             <field name="batch_id" options="{'no_create': True}"/>
                             <field name="customer_id" placeholder="决定这批文档用谁的版式；留空 = 通用/内置版式"/>
+                            <field name="route_text" readonly="1" invisible="not customer_id"/>
                             <field name="product_id" readonly="1"/>
                             <field name="lot_no" readonly="1" help="由「拖两张记录表」里的图二自动带出"/>
                             <field name="prod_date" readonly="1" help="由「拖两张记录表」里的图二自动带出"/>
@@ -291,7 +297,7 @@
         <field name="name">新建作业单</field>
         <field name="model_id" ref="model_qa_doc_batch"/>
         <field name="state">code</field>
-        <field name="code">action = model.action_new_blank()</field>
+        <field name="code">action = model.action_new_work_wizard()</field>
     </record>
 
     <menuitem id="menu_docs_batch" name="批次作业" parent="menu_docs_root"

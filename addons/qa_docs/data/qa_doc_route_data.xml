@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 两家预置客户的「文档路线」：先把 10 份都摆出来（全开），
+         不同发货商要得少，就在「客户 / 发货商」里把不要的那几行取消勾选。
+         noupdate=1：界面里改过/删过，升级不覆盖。 -->
+    <data noupdate="1">
+        <record id="route_partner_fimo_1" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">check</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_2" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">pct_customer</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_3" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">pct_customs</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_4" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">msds_customer_ch</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_5" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">msds_customer_en</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_6" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">msds_customs_ch</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_7" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">msds_customs_en</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_8" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">coa</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_9" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">tds_customer</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_fimo_10" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_fimo"/>
+            <field name="kind">tds_customs</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_1" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">check</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_2" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">pct_customer</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_3" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">pct_customs</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_4" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">msds_customer_ch</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_5" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">msds_customer_en</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_6" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">msds_customs_ch</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_7" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">msds_customs_en</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_8" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">coa</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_9" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">tds_customer</field>
+            <field name="enabled" eval="True"/>
+        </record>
+        <record id="route_partner_woomin_10" model="qa.doc.route.line">
+            <field name="partner_id" ref="partner_woomin"/>
+            <field name="kind">tds_customs</field>
+            <field name="enabled" eval="True"/>
+        </record>
+    </data>
+</odoo>

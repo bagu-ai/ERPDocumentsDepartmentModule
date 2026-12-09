@@ -80,7 +80,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（148 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.208.0）
+# 只跑资料部测试（152 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.209.0）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init
@@ -124,7 +124,10 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
    卡上写「N 份」+ 路线摘要，卡底「按这一家开始」/「带批次开单」），207.0 的弹框向导退为次要入口
    （客户表单上的按钮、卡片上的「带批次开单」仍能进）；
    路线里没有的步骤会标"不适用"、按钮藏起来、生成也跳过（`_require_route_step()` 拦截）。没配路线=全量 10 份。
-   仍缺：**韩国-友民 到底要哪几份**——现在按全量预置（10 行全开），确认后把不要的行取消勾选即可。
+    友民出哪几份已定（20.0.1.209.0）：只出客户版、不做 TDS → 5 份（核对表 / PCT 客户版 / MSDS 客户版中英 / CoA），
+    TDS 那一步整步不适用、⑧TDS 按钮隐藏；种子 `data/qa_doc_route_data.xml` 与
+    `migrations/20.0.1.209.0/pre-migrate.py` 都是这个口径。再要精简（例如 MSDS 只要中文）就在
+    客户表单的「文档路线」页把那一行取消勾选。
 
 ## 8. 边界（必须遵守）
 

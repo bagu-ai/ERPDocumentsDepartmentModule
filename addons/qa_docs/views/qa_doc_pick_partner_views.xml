@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 新建作业单第 0 步：选客户 / 发货商（208.0）
+         以前「新建作业单」直接开一张空白单，客户在单子里才选，选完也不知道这一家要出哪几份。
+         这里把「这一家有哪几家」摆成一页：每张卡片就是一家，卡片上写着这一家出几份、哪几份，
+         点「按这一家开始」就按这一家的路线建单。 -->
+    <record id="view_partner_kanban_docs_pick" model="ir.ui.view">
+        <field name="name">res.partner.kanban.docs.pick</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile" create="false" delete="false" default_order="name">
+                <field name="id"/>
+                <field name="name"/>
+                <field name="country_id"/>
+                <field name="qa_doc_route_text"/>
+                <field name="qa_doc_route_count"/>
+                <field name="qa_doc_template_count"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="oe_kanban_global_click o_kanban_record_body">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <strong class="fs-6"><field name="name"/></strong>
+                                <span class="badge rounded-pill text-bg-light"><field name="qa_doc_route_count"/> 份</span>
+                            </div>
+                            <div class="text-muted small mt-1"><field name="country_id"/></div>
+                            <div class="small mt-2" style="line-height:16px"><field name="qa_doc_route_text"/></div>
+                            <div class="mt-2 d-flex flex-wrap gap-2">
+                                <button type="object" name="action_qa_doc_start_work"
+                                        class="btn btn-sm btn-primary">按这一家开始</button>
+                                <button type="object" name="action_qa_doc_start_work_wizard"
+                                        class="btn btn-sm btn-light">带批次开单</button>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_partner_list_docs_pick" model="ir.ui.view">
+        <field name="name">res.partner.list.docs.pick</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <list create="false" delete="false" default_order="name">
+                <field name="name"/>
+                <field name="country_id"/>
+                <field name="qa_doc_route_count"/>
+                <field name="qa_doc_route_text"/>
+                <field name="qa_doc_template_count"/>
+                <button name="action_qa_doc_start_work" type="object" string="按这一家开始" class="btn-primary"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_partner_search_docs_pick" model="ir.ui.view">
+        <field name="name">res.partner.search.docs.pick</field>
+        <field name="model">res.partner</field>
+        <field name="arch" type="xml">
+            <search string="找客户 / 发货商">
+                <field name="name" string="客户 / 发货商"/>
+                <field name="country_id"/>
+                <filter name="f_shipper" string="只看客户 / 发货商" domain="[('qa_doc_is_shipper', '=', True)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_qa_doc_partner_pick" model="ir.actions.act_window">
+        <field name="name">新建作业单：先选客户 / 发货商</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="view_id" ref="view_partner_kanban_docs_pick"/>
+        <field name="search_view_id" ref="view_partner_search_docs_pick"/>
+        <field name="domain">[('qa_doc_is_shipper', '=', True)]</field>
+        <field name="context">{'default_qa_doc_is_shipper': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">还没有客户 / 发货商</p>
+            <p>先在「客户 / 发货商」里建一家（勾上「客户 / 发货商」），再回来按这一家开单。</p>
+        </field>
+    </record>
+</odoo>

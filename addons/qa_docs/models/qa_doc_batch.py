@@ -236,6 +236,20 @@ class QaDocBatch(models.Model):
             % (self.customer_id.display_name or "未选客户", wanted)
         )
 
+    def action_open_customer_route(self):
+        """作业单上「看 / 改这一家的文档路线」：直接跳到这一家的客户表单（文档路线页）。"""
+        self.ensure_one()
+        if not self.customer_id:
+            raise UserError("这张单还没选客户 / 发货商。先在上面选一家，再改它的路线。")
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "res.partner",
+            "res_id": self.customer_id.id,
+            "view_mode": "form",
+            "target": "current",
+            "name": "%s · 文档路线" % (self.customer_id.display_name or ""),
+        }
+
     @api.onchange("batch_id")
     def _onchange_batch_id_customer(self):
         """新挂上批次时，客户默认跟批次走（已经选过客户就不覆盖）。"""

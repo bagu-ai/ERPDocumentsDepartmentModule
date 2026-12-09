@@ -61,6 +61,16 @@ class ResPartner(models.Model):
         help="一眼看出这一家出几份、哪几份（没配 = 全量）",
     )
 
+    qa_doc_route_count = fields.Integer(
+        string="份数", compute="_compute_qa_doc_route_count",
+        help="这一家要出几份文档（没配路线 = 全量 10 份）",
+    )
+
+    @api.depends("qa_doc_route_line_ids.kind", "qa_doc_route_line_ids.enabled")
+    def _compute_qa_doc_route_count(self):
+        for rec in self:
+            rec.qa_doc_route_count = len(rec._qa_doc_route_kinds()) if rec.id else 0
+
     @api.depends("qa_doc_route_line_ids.kind", "qa_doc_route_line_ids.enabled")
     def _compute_qa_doc_route_text(self):
         from .qa_doc_route import ALL_KINDS, KIND_LABELS
@@ -106,6 +116,45 @@ class ResPartner(models.Model):
         self.ensure_one()
         self.qa_doc_route_line_ids.unlink()
         return True
+
+    # ---- 选客户 → 建单（「新建作业单」那一页的两个按钮） --------------------- #
+    def action_qa_doc_start_work(self):
+        """选这一家 → 按它这一家的路线建单，并直接打开表单。"""
+        self.ensure_one()
+        work = self.env["qa.doc.batch"].create({"customer_id": self.id})
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "qa.doc.batch",
+            "res_id": work.id,
+            "view_mode": "form",
+            "target": "current",
+            "name": "%s · 作业单" % self.display_name,
+        }
+
+    def action_qa_doc_start_work_wizard(self):
+        """同一件事，但要多带一个批次/柜号时走弹窗。"""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "qa.doc.new.work.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "name": "新建作业单：%s" % self.display_name,
+            "context": {"default_customer_id": self.id},
+        }
+
+    @api.model
+    def action_qa_doc_full_work(self):
+        """全量空白单（老做法）：不选客户，五步全出。"""
+        work = self.env["qa.doc.batch"].create({})
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "qa.doc.batch",
+            "res_id": work.id,
+            "view_mode": "form",
+            "target": "current",
+            "name": "作业单",
+        }
 
     def action_open_qa_doc_templates(self):
         """看这一家专用的版式。"""

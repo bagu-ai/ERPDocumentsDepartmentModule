@@ -179,3 +179,41 @@ class TestRoutePerCustomer(TransactionCase):
         self.assertIn("CoA", picky.route_text)
         self.assertIn("TDS 客户版", picky.route_text)
         self.assertNotIn("MSDS", picky.route_text)
+
+    # ---- 208.0「新建作业单」那一页：先选客户 ---------------------------- #
+    def test_pick_page_is_a_partner_kanban(self):
+        """「新建作业单」先开客户选择页，不是直接开一张空单。"""
+        action = self.env["ir.actions.actions"]._for_xml_id("qa_docs.action_qa_doc_partner_pick")
+        self.assertEqual(action["res_model"], "res.partner")
+        self.assertIn("kanban", action["view_mode"])
+        self.assertIn("qa_doc_is_shipper", action["domain"])
+
+    def test_pick_card_starts_work_with_route(self):
+        """卡片上点「按这一家开始」→ 单子已建好、客户已带、路线已裁。"""
+        action = self.picky.action_qa_doc_start_work()
+        work = self.Work.browse(action["res_id"])
+        self.assertEqual(work.customer_id, self.picky)
+        self.assertEqual(work._route_kinds(), {"coa", "tds_customer"})
+        self.assertEqual(self._step(work, "pct").state, "skip")
+
+    def test_pick_card_route_count(self):
+        """卡片上的「份数」= 这一家真要出的份数。"""
+        self.assertEqual(self.picky.qa_doc_route_count, 2)
+        self.assertEqual(self.plain.qa_doc_route_count, len(ALL_KINDS))
+
+    def test_full_work_button_has_no_customer(self):
+        """「全量空白单（老做法）」还是老行为：没客户、五步全在。"""
+        action = self.Partner.action_qa_doc_full_work()
+        work = self.Work.browse(action["res_id"])
+        self.assertFalse(work.customer_id)
+        self.assertEqual(work._route_kinds(), set(ALL_KINDS))
+
+    def test_work_opens_its_customer_route(self):
+        """作业单上「看 / 改这一家的文档路线」跳到客户表单；没客户时明确报错。"""
+        work = self._work(self.picky)
+        action = work.action_open_customer_route()
+        self.assertEqual(action["res_model"], "res.partner")
+        self.assertEqual(action["res_id"], self.picky.id)
+        with self.assertRaises(UserError):
+            self._work().action_open_customer_route()
+

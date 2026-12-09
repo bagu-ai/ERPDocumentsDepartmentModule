@@ -1,6 +1,6 @@
 {
     "name": "QA Docs 品管资料",
-    "version": "20.0.1.207.0",
+    "version": "20.0.1.208.0",
     "category": "Quality",
     "summary": "品管资料：素材→事实→规则→投影→文档，含判定与限值快照",
     "author": "QA Team",
@@ -16,6 +16,7 @@
         "data/qa_doc_route_data.xml",
         "reports/qa_doc_reports.xml",
     "views/qa_doc_views.xml",
+    "views/qa_doc_pick_partner_views.xml",
     "views/qa_doc_batch_native_views.xml",
         "views/qa_doc_new_work_wizard_views.xml",
         "views/product_views.xml",

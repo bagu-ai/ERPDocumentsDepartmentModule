@@ -10,6 +10,7 @@
                 <field name="name"/>
                 <field name="qa_doc_template_count" string="专用版式"/>
                 <field name="qa_doc_route_text" string="文档路线" optional="hide"/>
+                <field name="qa_doc_route_count" string="份数" optional="show"/>
                 <field name="country_id"/>
                 <field name="phone" optional="show"/>
                 <field name="email" optional="show"/>
@@ -88,7 +89,11 @@
                             <field name="note"/>
                         </list>
                     </field>
-                    <div class="mt-3">
+                    <div class="mt-3 d-flex flex-wrap gap-2">
+                        <button name="action_qa_doc_start_work" type="object"
+                                class="btn-primary" string="按这一家开始作业单"/>
+                        <button name="action_qa_doc_start_work_wizard" type="object"
+                                class="btn-secondary" string="带批次 / 柜号开单"/>
                         <button name="action_qa_doc_route_fill_full" type="object"
                                 class="btn-secondary" string="按全量 10 份补齐"/>
                         <button name="action_qa_doc_route_clear" type="object"

@@ -139,13 +139,13 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 
 - 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.206.0）。
 - 交付包都放桌面（发微信/拷 U 盘）：
-  - `成分合规工作台-升级包-v20.0.1.206.0.zip`（1.64 MB，已部署的电脑用，一键升级）
-  - `成分合规工作台-完整部署包-20261207.zip`（1.65 MB，新电脑联网部署）
+  - `成分合规工作台-升级包-v20.0.1.206.0.zip`（1.65 MB，已部署的电脑用，一键升级）
+  - `成分合规工作台-完整部署包-20261207.zip`（1.66 MB，新电脑联网部署）
   - `成分合规工作台-离线安装包-20261207.zip`（773 MB，含 Odoo + PostgreSQL 安装程序）
 - 打包方式：`python scripts/make_packs.py` —— 以桌面旧包为模板，把包内 `addons/` 换成**当前仓库 HEAD**
   的 5 个模块（qa_docs / qa_base / platform_core / qa_capsule / qa_flavor，跳过 `__pycache__` / `.pyc`），
   重写 `版本信息.txt` 与 `升级说明.md`，顶层脚本与安装程序沿用旧包原文（大安装程序按原压缩方式原样搬运）。
-- 打完核对：`python scripts/make_packs.py --check`（逐文件 sha256 比对包内 addons 与仓库，三个包应各 283 个文件全一致）。
+- 打完核对：`python scripts/make_packs.py --check`（逐文件 sha256 比对包内 addons 与仓库，三个包应各 286 个文件全一致）。
 - 注意：离线包 / 完整包文件名里的 `20261207` 是历史命名，**不随打包日改**（脚本里的 `PACK_DATE`）。
 
 ## 5. 接手必须知道的坑（都踩过）

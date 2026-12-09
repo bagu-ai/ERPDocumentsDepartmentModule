@@ -1045,6 +1045,7 @@ class QaDocBatch(models.Model):
         blocks = book["blocks"]
         # 作业单上填了香精编号就只在这些块里认（成分表常常是整本配方目录）
         flavor = naming.code_of(self.flavor_code) or (self.flavor_code or "")
+        narrowed = False
         if flavor:
             matched = [b for b in blocks
                        if naming.same_code(b.get("code") or "", flavor)]
@@ -1057,6 +1058,7 @@ class QaDocBatch(models.Model):
                                if naming.base_code(b.get("product") or "") == base]
             if matched:
                 blocks = matched
+                narrowed = True
         groups = {}
         for block in blocks:
             key = (block.get("product_raw") or "", block.get("code") or "")
@@ -1071,9 +1073,19 @@ class QaDocBatch(models.Model):
             ]
             lines = "\n".join("· %s → %s（%d 行）" % (prod or "（无编号）", code or "（无编号）", n)
                                for (prod, code), n in list(groups.items())[:8])
+            # 报错要把「为什么没认出」说准：没填编号 / 编号对多块 / 编号根本不在表里
+            if not flavor:
+                head = "这张单还没有香精编号，成分表里有 %d 套配方，认不准用哪一套：" % len(groups)
+            elif narrowed:
+                head = ("香精编号「%s」在成分表里对上 %d 套配方（产品不同），认不准用哪一套："
+                        % (flavor, len(groups)))
+            else:
+                head = ("成分表里没有「%s」这个香精编号或产品，里面有 %d 套配方，认不准用哪一套："
+                        % (flavor, len(groups)))
             raise UserError(
-                "这张单还没有香精编号，成分表里有 %d 套配方，认不准用哪一套：\n\n%s\n\n"
-                "把成分表换成只有一套的，或先在作业单上填香精编号再导入。" % (len(groups), lines)
+                "%s\n\n%s\n\n"
+                "在网页上点一套就继续（同一份文件，不用重拖）；也可以把香精编号填对、"
+                "或换成只有一套配方的成分表再导入。" % (head, lines)
             )
         (product_raw, flavor_code), _n = next(iter(groups.items()))
         return {"product_raw": product_raw, "flavor_code": flavor_code}

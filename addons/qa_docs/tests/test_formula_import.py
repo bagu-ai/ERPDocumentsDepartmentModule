@@ -207,6 +207,48 @@ class TestFormulaImport(TransactionCase):
         self.assertIn("认不准", str(ctx.exception))
         self.assertFalse(draft.batch_id)
 
+    def test_draft_choice_names_the_given_code(self):
+        """填了香精编号但对不上：报错要说「没有这个编号」，不能再说「还没填编号」。"""
+        rows = [
+            ["HU-99004-1 Apple胶囊", "SS-99004-1\n客户", "叶醇", "LEAF ALCOHOL", 1, "928-96-1", 1],
+            ["HU-99005-1 Cherry胶囊", "SS-99005-1\n客户", "叶醇", "LEAF ALCOHOL", 1, "928-96-1", 1],
+        ]
+        draft = self.env["qa.doc.batch"].create({"flavor_code": "TB-99008-9"})
+        path = _write_book(rows)
+        # 这里不用 assertRaises：Odoo 的 assertRaises 会开 savepoint 并回滚，
+        # 回滚会把 _draft_choice 落在作业单上的候选块一起丢掉
+        try:
+            try:
+                draft.import_formula_sheet(path, apply=False)
+                self.fail("多套配方应该报错，不能猜")
+            except UserError as exc:
+                msg = str(exc)
+        finally:
+            os.remove(path)
+        self.assertIn("TB-99008-9", msg)          # 说的是用户填的那个编号
+        self.assertIn("认不准用哪一套", msg)        # 控制器靠这句转成候选块
+        self.assertNotIn("还没有香精编号", msg)
+        # 全量候选留给网页点选（每个候选带产品/香精编号/行数）
+        self.assertEqual(len(draft.formula_candidates), 2)
+        self.assertTrue(all(c["rows"] == 1 for c in draft.formula_candidates))
+
+    def test_draft_choice_code_matches_two_products(self):
+        """同一个香精编号挂在两个产品上：说明「对上 N 套」，别说成没填编号。"""
+        rows = [
+            ["HU-99009-1 Apple胶囊", "SS-99009-1\n客户", "叶醇", "LEAF ALCOHOL", 1, "928-96-1", 1],
+            ["HU-99010-1 Cherry胶囊", "SS-99009-1\n客户", "叶醇", "LEAF ALCOHOL", 1, "928-96-1", 1],
+        ]
+        draft = self.env["qa.doc.batch"].create({"flavor_code": "SS-99009-1"})
+        path = _write_book(rows)
+        try:
+            with self.assertRaises(UserError) as ctx:
+                draft.import_formula_sheet(path, apply=False)
+        finally:
+            os.remove(path)
+        msg = str(ctx.exception)
+        self.assertIn("对上 2 套配方", msg)
+        self.assertNotIn("还没有香精编号", msg)
+
     def test_dry_run_writes_nothing(self):
         path = self._make_file()
         try:

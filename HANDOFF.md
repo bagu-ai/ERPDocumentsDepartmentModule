@@ -17,17 +17,17 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 ```
 
 打开 `http://127.0.0.1:8069/web/login`，登录后：左上角九宫格 →「品管」→ 资料模块 → 批次作业。
-版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.211.0**。
+版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.212.0**。
 
 ## 1. 项目现状（2026-12-09）
 
-- 模块：`qa_docs` **20.0.1.211.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
+- 模块：`qa_docs` **20.0.1.212.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
 - 功能：一张作业单五步生成 11 份文件（成分核对 xlsx ×2 / PCT ×2 / MSDS ×4 / CoA ×1 / TDS ×2），
   另有文档台账、审核工作台、配方与成分、导入资料归档、系统信息页。
 - 仓库：`D:\odoo20\erp-qc`，分支 **main**，GitHub：
   https://github.com/bagu-ai/ERPDocumentsDepartmentModule
-- 最近提交：211.0「修模板：CoA 认标签不认行号，友民 43 行版式落地」（版本线：204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据、207.0 客户文档路线、208.0 开单选客户页、209.0 友民只出 5 份、210.0 改路线刷已有单）
-- 测试：**164 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
+- 最近提交：212.0「修模板（续）：CoA 成分行数跟着成分表走」（版本线：204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据、207.0 客户文档路线、208.0 开单选客户页、209.0 友民只出 5 份、210.0 改路线刷已有单）
+- 测试：**166 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
 
 ### 1.1 接手复核记录（2026-12-08 16:20 实测，可直接对照）
 
@@ -164,6 +164,22 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 | 测试 | `erp_qc_docs_dev` **164 项 0 失败**（新增 8 项：43 行版式逐格比对、两张表/只一张表的 OCR 取值与回填、模板种子幂等、两家版式互不干扰） |
 | 冒烟基线 | 版本号变了 → `scripts/smoke-baseline-20.0.1.211.0.txt` |
 
+### 1.10 20.0.1.212.0 CoA 成分行数跟着成分表走（2026-12-09 实测）
+
+| 项 | 结果 |
+|---|---|
+| 起因 | 211.0 认了标签，但**成分段的行数仍照模板来**；友民四个样例里 43 行只对应 9 个香精成分，另外三个是 6/7/8 个，多一个就压到 `Report Only` 那格 |
+| 分段 | `_component_groups()` 按段标题 `Shell component contents` / `Flavor component contents`（容许 `1.` `1、` `1)` 编号前缀）切组；认不出段标题就退成「全部成分行一组」 |
+| 行数 | `_fit_rows()`：段内多则从末尾删、少则深拷贝最后一行 `addnext`（边框/字号/底纹跟着走）；`_fill_components()` 某段没有对应成分就整段不动，**绝不删到 0 行** |
+| 落位 | `_write_comp_rows()` 名字归一后比对（`_comp_key`）：模板印 `Gellan Gum` / `D,L-Menthol` 就保持客户大小写，只换末格百分比；`Report Only` 不碰 |
+| 保质期/签名 | `_shelf_text()` 模板印 `One Year` 就保留原文，天数对不上才写 `365 Days`；`_sig_text()` 从模板格子取前缀，`Lister：`（全角）与 `Lister:`（半角）各按各的 |
+| 数据口径 | `qa.doc.coa._components_of()` → `(成分, 壳层名单)`，壳层在前香精在后（PCT 行序）；`normalize()` 的 `lister`/`audit` 是纯英文名（不再带 `Lister:` 前缀） |
+| 保真 | 友民 43 行版式独立跑 vs 真实 `TB-72370`：43 行 0 缺，仅 2 处数据差（爆破率 100.00 记录表真值 vs 样例 99.00；Lister 当前检验员 vs 样例 Guoao,Li）；香精 6 个成分 → 40 行、12 个 → 46 行（生产库实测同此规律）|
+| 细节差 | 四份样例里 TB-71997-1 / TB-72182-1 在 `Heavy Metals` 前多一行空行（另两份没有），属手工排版，不复制；`Aerobic Bacterial Count（CFU/g）` 全角括号也只跟模板原文 |
+| 待定 | 模板印的 `Capsule Weight 14.00±1.50` 是 TB-72370 的公差，同系列别的是 18.50±1.50 / 20.50±1.50；`qa.doc.batch.unit_weight` 只有 HU 两档、`coa_ocr` 也没有 `weight_spec` 标签 —— 暂时**模板印的规格优先**，等定「公差以谁为准」再改 |
+| 测试 | `erp_qc_docs_dev` **166 项 0 失败**（新增 2 项：香精 6 个成分 → 40 行且不留旧成分、模板外多 2 个成分 → 45 行） |
+| 冒烟基线 | 版本号变了 → `scripts/smoke-baseline-20.0.1.212.0.txt` |
+
 ## 2. 环境（这台机器已验证）
 
 | 项 | 值 |
@@ -218,7 +234,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 
 ## 4. 版本与打包（给别的电脑用）
 
-- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.211.0）。
+- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.212.0）。
 - 交付包都放桌面（发微信/拷 U 盘）：
   - `成分合规工作台-升级包-v20.0.1.207.0.zip`（1.67 MB，已部署的电脑用，一键升级）
   - `成分合规工作台-完整部署包-20261207.zip`（1.67 MB，新电脑联网部署）
@@ -265,7 +281,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 1. 桌面版「成分合规工作台」exe 的源码不在本机，HIU 编号防呆等修复同步不过去——需要源工程。
 2. 把「导入资料」的历史（升级前）补录脚本（可选）。
 3. ~~控制器 `api_v1.py` 仍 3000+ 行~~ → 已在 20.0.1.204.0 拆分完成（10 个文件，见 §1.2 与 `addons/qa_docs/controllers/AGENTS.md`）。下一个可动的点：`mixin_outputs.py`（804 行）与 `mixin_documents.py`（910 行）还能按「MSDS / CoA / TDS / PCT」再分。
-4. 每次合并前跑 156 项测试；发包前更新版本号 + 重打三个包。
+4. 每次合并前跑全部测试（当前 166 项）；发包前更新版本号 + 重打三个包。
 
 ## 8. Git
 

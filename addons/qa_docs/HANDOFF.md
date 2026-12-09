@@ -141,6 +141,12 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
     所以两条粒径（第二组落 `diameter_spec2`/`diameter_rate2`）、每公斤粒数、`Raw material Analysis`
     的逐成分百分比、包装原文（bottle/bag 不跟着改）都能对上；一个标签都认不出才退回老的 29 行兜底。
     只给一张「胶囊检测记录表」也能出（图二标识管理记录表可有可无，缺了批号/生产日期从作业单与批次取）。
+
+  **从 20.0.1.212.0 起**成分段的行数是活的：`coa.py` 的 `_component_groups()` 按段标题
+  `Shell component contents` / `Flavor component contents` 把成分行分两组，
+  `_fit_rows()` 段内多则删、少则深拷贝最后一行补（边框/字号/底纹跟着走），
+  `_write_comp_rows()` 名字归一后只换末格百分比（模板的大小写与 `Report Only` 都保留）。
+  所以同一份 43 行友民版式，6 个香精成分出 40 行、12 个出 45 行，都对。
     坑：`resolve()` 给的模板是 `io.BytesIO`（附件流），打开模板一律走 `_open()`——
     `Document(str(流))` 会把流拼成 `<_io.BytesIO object at ...>` 报 `Package not found`。
 

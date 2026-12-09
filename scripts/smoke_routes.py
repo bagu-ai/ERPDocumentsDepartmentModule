@@ -6,7 +6,7 @@
     python scripts/smoke_routes.py --url http://127.0.0.1:8069 --db erp_qc_test
     python scripts/smoke_routes.py --url ... --out before.txt     # 存基线
     python scripts/smoke_routes.py --url ... --out after.txt --baseline before.txt
-    python scripts/smoke_routes.py --quiet --baseline scripts/smoke-baseline-20.0.1.206.0.txt
+    python scripts/smoke_routes.py --quiet --baseline scripts/smoke-baseline-20.0.1.207.0.txt
 
 退出码：0=与基线一致，1=指纹不一致，2=登录/连接失败。
 

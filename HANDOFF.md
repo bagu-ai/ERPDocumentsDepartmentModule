@@ -17,17 +17,17 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 ```
 
 打开 `http://127.0.0.1:8069/web/login`，登录后：左上角九宫格 →「品管」→ 资料模块 → 批次作业。
-版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.209.0**。
+版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.210.0**。
 
 ## 1. 项目现状（2026-12-09）
 
-- 模块：`qa_docs` **20.0.1.209.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
+- 模块：`qa_docs` **20.0.1.210.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
 - 功能：一张作业单五步生成 11 份文件（成分核对 xlsx ×2 / PCT ×2 / MSDS ×4 / CoA ×1 / TDS ×2），
   另有文档台账、审核工作台、配方与成分、导入资料归档、系统信息页。
 - 仓库：`D:\odoo20\erp-qc`，分支 **main**，GitHub：
   https://github.com/bagu-ai/ERPDocumentsDepartmentModule
 - 最近提交：209.0「韩国-友民的路线定了：只出客户版、不做 TDS」（上一个版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上，204.0 控制器拆分、205.0 按客户分版式、206.0 客户主数据）
-- 测试：**152 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
+- 测试：**156 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
 
 ### 1.1 接手复核记录（2026-12-08 16:20 实测，可直接对照）
 
@@ -138,6 +138,18 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 > 还想再少一份（例如 MSDS 只要中文）就在「客户/发货商 → 韩国-友民 → 文档路线」里取消勾选，
 > 卡片上的份数会跟着变；作业单建单时按新口径落步骤。
 
+### 1.8 20.0.1.210.0 改路线 → 已有作业单跟着变（2026-12-09 实测）
+
+| 项 | 结果 |
+|---|---|
+| 起因 | 209.0 改的只是客户主数据；在那之前开出来的友民单子（生产库 #61），第⑤步 TDS 还挂在「未开始」 |
+| 现在的行为 | 在「客户/发货商 → 文档路线」勾/取消任意一行（或增删行）→ 这一家名下所有作业单立刻按新路线刷步骤：该标的标「不适用」、重新勾上的自动恢复成「未开始」 |
+| 实现 | `qa.doc.route.line` 的 create / write（管 `kind``enabled`）/ unlink → `res.partner._qa_doc_reapply_route()` → 逐单 `qa.doc.batch._apply_route()` |
+| 保护 | `_apply_route()` 只动 **todo / running** 的步骤：已经 done 的不会被改路线抹成「不适用」 |
+| 老库补课 | `migrations/20.0.1.210.0/post-migrate.py` 给所有配过路线的客户刷一遍（幂等；生产库 #61 的 TDS 就是这一步变成「不适用」的） |
+| 测试 | `erp_qc_docs_dev` **156 项 0 失败**（新增 4 项：新加路线刷到已有单、取消勾选同等生效、清空路线恢复未开始并清结论、done 不被抹） |
+| 冒烟基线 | `scripts/smoke-baseline-20.0.1.210.0.txt`（版本页变了；另因库里多了友民单 #61，batches / dashboard / work-todos 三条指纹随数据变化） |
+
 ## 2. 环境（这台机器已验证）
 
 | 项 | 值 |
@@ -192,7 +204,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 
 ## 4. 版本与打包（给别的电脑用）
 
-- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.209.0）。
+- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.210.0）。
 - 交付包都放桌面（发微信/拷 U 盘）：
   - `成分合规工作台-升级包-v20.0.1.207.0.zip`（1.67 MB，已部署的电脑用，一键升级）
   - `成分合规工作台-完整部署包-20261207.zip`（1.67 MB，新电脑联网部署）
@@ -239,7 +251,7 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 1. 桌面版「成分合规工作台」exe 的源码不在本机，HIU 编号防呆等修复同步不过去——需要源工程。
 2. 把「导入资料」的历史（升级前）补录脚本（可选）。
 3. ~~控制器 `api_v1.py` 仍 3000+ 行~~ → 已在 20.0.1.204.0 拆分完成（10 个文件，见 §1.2 与 `addons/qa_docs/controllers/AGENTS.md`）。下一个可动的点：`mixin_outputs.py`（804 行）与 `mixin_documents.py`（910 行）还能按「MSDS / CoA / TDS / PCT」再分。
-4. 每次合并前跑 152 项测试；发包前更新版本号 + 重打三个包。
+4. 每次合并前跑 156 项测试；发包前更新版本号 + 重打三个包。
 
 ## 8. Git
 

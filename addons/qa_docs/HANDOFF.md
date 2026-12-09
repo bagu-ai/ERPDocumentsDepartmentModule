@@ -80,7 +80,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（152 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.209.0）
+# 只跑资料部测试（156 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.210.0）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init
@@ -128,6 +128,9 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
     TDS 那一步整步不适用、⑧TDS 按钮隐藏；种子 `data/qa_doc_route_data.xml` 与
     `migrations/20.0.1.209.0/pre-migrate.py` 都是这个口径。再要精简（例如 MSDS 只要中文）就在
     客户表单的「文档路线」页把那一行取消勾选。
+    **从 20.0.1.210.0 起**，路线行一改（勾/取消/增删）就会回头刷这一家名下的作业单：
+    没勾的步骤标「不适用」，重新勾上的恢复「未开始」；已经做完（done）的步骤不动。
+    老库由 `migrations/20.0.1.210.0/post-migrate.py` 一次性补课。
 
 ## 8. 边界（必须遵守）
 

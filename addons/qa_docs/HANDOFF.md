@@ -80,7 +80,7 @@ D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf 
 ## 5. 测试
 
 ```powershell
-# 只跑资料部测试（106 个用例，最近一次 0 failed / 0 error，2026-12-04）
+# 只跑资料部测试（126 个用例，最近一次 0 failed / 0 error，2026-12-09，版本 20.0.1.205.0）
 D:\odoo20\venv\Scripts\python.exe D:\odoo20\src\odoo-bin -c D:\odoo20\odoo.conf `
   -d erp_qc_docs_dev --addons-path D:\odoo20\erp-qc\addons,D:\odoo20\src\addons `
   -u qa_docs --test-enable --test-tags /qa_docs --stop-after-init
@@ -99,6 +99,7 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
 |---|---|---|
 | 一个字段 | `qa.doc.field` + 事实/投影 | 否 |
 | 一份文档/模板（已有 doc_type） | `qa.doc.template` + `qa.doc.projection` | 否 |
+| 某客户/发货商单独一套版式 | `qa.doc.template`（`doc_type` + `partner_id` + 附件） | 否 |
 | 客户版/海关版 | `qa.doc.formula/ingredient` + `variant` | 新 variant 要 |
 | 一条规则 | `qa.doc.rule` + 规则函数 | 是 |
 | 一类来源 | `qa.doc.source.kind` + 导入适配器 | 新 kind 要 |
@@ -107,10 +108,14 @@ python erp-qc\scripts\check_cross_module.py # 三部门边界
 ## 7. 已知缺口 / 下一步
 
 1. `doc_type`、`variant`、`source.kind`、产品别名 `system` 仍是 Selection——新增值要改代码；目标改成字典表/`Many2one`。
-2. **③MSDS 还没接**（数据源与版式已备：`services/echa.py` 查 ECHA、`services/toxlib.py` 合并毒理库、`static/docx/msds/` 四份版式；下一步 `hazard.py` 分类汇总 → `msds.py` 四份填表）。② PCT、④ CoA、⑤ TDS 已通且与工作台产物逐格一致。
+2. ③MSDS **已接**（`services/echa.py` 查 ECHA、`services/toxlib.py` 合并毒理库、`hazard.py` 分类汇总 → `msds.py` 四份填表，`static/docx/msds/` 四份内置版式）。五步（成分核对 / PCT / MSDS / CoA / TDS）全通。
 3. 前端「色素成分填写」窗口已上（`web/docs-web/src/components/BaseMaterialDialog.vue`，已构建进 `static/docs-web`）：图片识别 / Excel 导入 / 手改 / 恢复照模板；改前端后必须重新构建才生效。
 4. `docs/contracts/events.md`、`module-api.md` 已就位；`permissions.md` 仍缺，跨模块前先补。
 5. 前端 39 个视图集中在 `views/qa_doc_views.xml`（43 KB），复杂交互再拆 `static/`。
+6. **按客户/发货商分版式的「版式内容」还缺样例**（20.0.1.205.0）：机制已就位（`qa.doc.template.partner_id` +
+   `resolve()` 三级回退 + 作业单 `customer_id`），但各家的真实 docx 样例还没拿到，锚点尚未按样例核对。
+   样例到手后：按样例的锚点（表1 / 表2 成分区 / 页眉）对 `anchor_schema` / `qa.doc.projection`，
+   绑到对客户的模板记录，再补一条「样例进 → 产物出」的回归测试。
 
 ## 8. 边界（必须遵守）
 

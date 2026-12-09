@@ -559,6 +559,7 @@
             <list string="文档模板" sample="1">
                 <field name="name"/>
                 <field name="doc_type"/>
+                <field name="partner_id" optional="show"/>
                 <field name="version"/>
                 <field name="state"/>
                 <field name="attachment_id" optional="show"/>
@@ -580,6 +581,7 @@
                         <group>
                             <field name="name"/>
                             <field name="doc_type"/>
+                            <field name="partner_id" placeholder="选客户/发货商 = 专用版式；留空 = 通用版式"/>
                             <field name="version"/>
                         </group>
                         <group>
@@ -932,8 +934,11 @@
         <field name="arch" type="xml">
             <search string="文档模板">
                 <field name="name"/>
+                <field name="partner_id"/>
                 <filter name="f_active" string="在用" domain="[('state', '=', 'active')]"/>
+                <filter name="f_generic" string="通用版式" domain="[('partner_id', '=', False)]"/>
                 <group>
+                    <filter name="g_partner" string="客户/发货商" context="{'group_by': 'partner_id'}"/>
                     <filter name="g_doc_type" string="文档类型" context="{'group_by': 'doc_type'}"/>
                     <filter name="g_state" string="状态" context="{'group_by': 'state'}"/>
                 </group>

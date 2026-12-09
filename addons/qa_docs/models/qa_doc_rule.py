@@ -1,5 +1,23 @@
+import io
+import os
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+
+_MODULE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# 内置版式：模板记录没建、或者建了但没挂附件，就退回这几份（模块自带，与工作台同一批字节）
+BUILTIN_DOCX = {
+    "coa": "coa.docx",
+    "tds_customer": "tds_customer.docx",
+    "tds_customs": "tds_customs.docx",
+    "pct_customer": "pct_customer.docx",
+    "pct_customs": "pct_customs.docx",
+    "msds_customer_ch": os.path.join("msds", "msds_customer_ch.docx"),
+    "msds_customer_en": os.path.join("msds", "msds_customer_en.docx"),
+    "msds_customs_ch": os.path.join("msds", "msds_customs_ch.docx"),
+    "msds_customs_en": os.path.join("msds", "msds_customs_en.docx"),
+}
 
 
 class QaDocRule(models.Model):
@@ -60,12 +78,20 @@ class QaDocTemplate(models.Model):
             ("pct_customs", "PCT 海关版"),
             ("msds_cn", "MSDS 中文"),
             ("msds_en", "MSDS 英文"),
+            ("msds_customer_ch", "MSDS 客户版中文"),
+            ("msds_customer_en", "MSDS 客户版英文"),
+            ("msds_customs_ch", "MSDS 海关版中文"),
+            ("msds_customs_en", "MSDS 海关版英文"),
             ("other", "其他"),
         ],
         required=True,
         index=True,
     )
     version = fields.Char(default="v1", required=True)
+    partner_id = fields.Many2one(
+        "res.partner", string="客户/发货商", index=True, ondelete="cascade",
+        help="空=通用版式（谁都能用）；填了就只给这一家出，同一 doc_type 下它优先于通用版式",
+    )
     attachment_id = fields.Many2one("ir.attachment", string="模板文件")
     anchor_schema = fields.Json(string="锚点结构")
     state = fields.Selection(
@@ -74,7 +100,11 @@ class QaDocTemplate(models.Model):
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
     note = fields.Char()
 
-    _uniq = models.Constraint("unique (doc_type, version)", "同类型模板同一版本只能一条")
+    # 版本唯一要按「客户/发货商」分开算：通用版式 partner 为空，用 COALESCE 兜住 NULL
+    _uniq_partner = models.UniqueIndex(
+        "(doc_type, version, COALESCE(partner_id, 0))",
+        "同类型 + 同客户/发货商 + 同一版本只能一条",
+    )
 
     def action_view(self):
         """浏览器里看模板（转 PDF）。"""
@@ -91,6 +121,53 @@ class QaDocTemplate(models.Model):
             raise UserError("这个模板还没有附件文件，先上传。")
         return {"type": "ir.actions.act_url",
                 "url": "/qa/docs/template/%d/download" % self.id, "target": "self"}
+
+    # ---- 取版式：客户/发货商专属 → 通用 → 内置 ---------------------------- #
+    @api.model
+    def builtin_path(self, doc_type):
+        """这一类文档的模块内置版式路径（找不到就把该放哪说清楚）。"""
+        rel = BUILTIN_DOCX.get(doc_type)
+        path = os.path.join(_MODULE_DIR, "static", "docx", rel) if rel else ""
+        if not path or not os.path.exists(path):
+            raise UserError(
+                "找不到 %s 的模板文件：%s\n\n"
+                "要么在「文档模板」里给这一型模板挂上附件（可按客户/发货商挂专属版式），"
+                "要么把工作台那份版式放到这个路径。"
+                % (doc_type, path or "（这一类还没有内置版式）")
+            )
+        return path
+
+    @api.model
+    def resolve(self, doc_type, partner=None):
+        """这一版到底用哪份模板：该客户/发货商的专属版式 → 通用版式 → 内置版式。
+
+        返回 (src, 说明, 记录)：
+          src  —— 模板记录挂了附件时是 BytesIO（直接喂 python-docx），否则是内置文件路径；
+          说明 —— 写进产物的 template_text，回头能回答「这份按谁的版式印的」；
+          记录 —— 命中的 qa.doc.template（走内置时是空记录）。
+        """
+        if doc_type not in BUILTIN_DOCX:
+            raise UserError("不认识的模板类型：%s" % doc_type)
+        for owner in ([partner, False] if partner else [False]):
+            tpl = self.search(
+                [
+                    ("doc_type", "=", doc_type),
+                    ("state", "=", "active"),
+                    ("company_id", "=", self.env.company.id),
+                    ("partner_id", "=", owner.id if owner else False),
+                ],
+                order="version desc, id desc",
+                limit=1,
+            )
+            if not (tpl and tpl.attachment_id and tpl.attachment_id.raw):
+                continue
+            if owner:
+                label = "「%s」专用版式 %s（%s）" % (owner.display_name, tpl.name, tpl.version)
+            else:
+                label = "%s（%s）" % (tpl.name, tpl.version)
+            return io.BytesIO(tpl.attachment_id.raw), label, tpl
+        path = self.builtin_path(doc_type)
+        return path, "内置版式（%s）" % os.path.basename(path), self
 
 
 class QaDocProjection(models.Model):

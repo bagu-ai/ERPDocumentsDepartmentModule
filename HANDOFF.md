@@ -17,17 +17,17 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 ```
 
 打开 `http://127.0.0.1:8069/web/login`，登录后：左上角九宫格 →「品管」→ 资料模块 → 批次作业。
-版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.204.0**。
+版本自查：资料模块 → **系统信息（版本）**，应为 **qa_docs 20.0.1.205.0**。
 
-## 1. 项目现状（2026-12-08）
+## 1. 项目现状（2026-12-09）
 
-- 模块：`qa_docs` **20.0.1.204.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
+- 模块：`qa_docs` **20.0.1.205.0**（依赖 qa_base 20.0.1.3.0 / platform_core）
 - 功能：一张作业单五步生成 11 份文件（成分核对 xlsx ×2 / PCT ×2 / MSDS ×4 / CoA ×1 / TDS ×2），
   另有文档台账、审核工作台、配方与成分、导入资料归档、系统信息页。
 - 仓库：`D:\odoo20\erp-qc`，分支 **main**，GitHub：
   https://github.com/bagu-ai/ERPDocumentsDepartmentModule
-- 最近提交：代码 `c077dbc`（重构）+ 紧随其后的文档同步提交（同一版本 204.0；上一个版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上）
-- 测试：**118 项，0 失败**（命令见 §3；2026-12-08 复核连跑 3 次均 118/118）
+- 最近提交：205.0「按客户/发货商分版式」（上一个版本 tag `qa_docs-20.0.1.203.0` 打在 `f333bdd` 上，204.0 是控制器拆分）
+- 测试：**126 项，0 失败**（命令见 §3；2026-12-09 在 `erp_qc_docs_dev` 上跑 Upgrade + 全量测试）
 
 ### 1.1 接手复核记录（2026-12-08 16:20 实测，可直接对照）
 
@@ -50,6 +50,22 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_stop.ps1
 | 交付包 | 升级包 v204.0 / 完整部署包 / 离线包 均已重打，**281 个 addons 文件与当前 HEAD 逐字节一致**（含 `controllers/AGENTS.md`） |
 | 组合方式 | 只有一个 `http.Controller` 子类，其余 5 个是普通 mixin（原文件 0 处 `super()`，路由不会重复注册） |
 | 目录说明 | `addons/qa_docs/controllers/AGENTS.md`（改哪块去哪个文件、拆分硬约束、改完要跑的检查） |
+
+### 1.3 20.0.1.205.0 按客户/发货商分版式（2026-12-09 实测）
+
+| 项 | 结果 |
+|---|---|
+| 一句话 | 同一类文档（PCT/TDS/CoA/MSDS）可以给不同客户/发货商各挂一套版式；没挂的继续用通用版式或内置版式 |
+| 回退顺序 | 这一家的专属版式 → 通用版式（`partner_id` 为空）→ 模块内置 `static/docx/`；**谁都不绑时输出与 204.0 逐字节相同** |
+| 唯一约束 | `qa_doc_template_uniq_partner` = `unique(doc_type, version, COALESCE(partner_id, 0))`（旧的 `unique(doc_type, version)` 已在迁移里删掉） |
+| 模板类型 | MSDS 拆成 4 个：`msds_customer_ch` / `msds_customer_en` / `msds_customs_ch` / `msds_customs_en`（旧的 `msds_cn`/`msds_en` 仍保留兼容） |
+| 可追溯 | PCT / TDS / CoA / MSDS 记录上新增 `template_text`，例：`「客户甲」专用版式 CoA 客户甲版（v1）`、`内置版式（coa.docx）` |
+| 作业单 | `qa.doc.batch.customer_id` 跟随生产批次的客户，可手改；列表/表单/搜索与接口都多了这一维 |
+| 升级 | `migrations/20.0.1.205.0/pre-migrate.py` 删旧约束（带回滚步骤）；老库升级不用手工动 SQL |
+| 测试 | `erp_qc_docs_dev` **126 项 0 失败**（新增 8 项，见 `tests/test_template_partner.py`） |
+
+> 还差一步才算「齐了」：**各家的版式样例 docx 还没拿到**。样例到手后按样例里的锚点（表1 / 表2 成分区 / 页眉）逐个对锚点、
+> 绑到对客户的模板记录上，再补一条「样例进、产物出」的回归测试。在这一步之前，功能是「能按客户分版式」，但**版式内容仍是同一套**。
 
 ## 2. 环境（这台机器已验证）
 
@@ -105,9 +121,9 @@ powershell -ExecutionPolicy Bypass -File D:\odoo20\erp-qc\scripts\dev_check.ps1 
 
 ## 4. 版本与打包（给别的电脑用）
 
-- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.204.0）。
+- 改完代码：`__manifest__.py` 与 `controllers/api_v1.py` 里的 `module_version` 一起加版本号（当前 20.0.1.205.0）。
 - 交付包都放桌面（发微信/拷 U 盘）：
-  - `成分合规工作台-升级包-v20.0.1.204.0.zip`（1.64 MB，已部署的电脑用，一键升级）
+  - `成分合规工作台-升级包-v20.0.1.205.0.zip`（1.64 MB，已部署的电脑用，一键升级）
   - `成分合规工作台-完整部署包-20261207.zip`（1.65 MB，新电脑联网部署）
   - `成分合规工作台-离线安装包-20261207.zip`（773 MB，含 Odoo + PostgreSQL 安装程序）
 - 打包方式：`python scripts/make_packs.py` —— 以桌面旧包为模板，把包内 `addons/` 换成**当前仓库 HEAD**

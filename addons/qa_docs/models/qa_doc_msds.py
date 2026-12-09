@@ -74,6 +74,22 @@ class QaDocMsds(models.Model):
                                       scope_label.get(rec.scope, ""),
                                       lang_label.get(rec.lang, ""))
 
+    # ---- 版式 -------------------------------------------------------------- #
+    def _template_file(self, src, scope, lang_key, uniq=""):
+        """模板来源 → python-docx 能打开的文件路径。
+
+        模板记录挂了附件时 resolve() 给的是 BytesIO，落一份临时文件再用（与生成时那些
+        临时文件同一个目录，用完就删——文件名带上作业单 id，两家客户同时出不会互相覆盖）。
+        """
+        if isinstance(src, str):
+            return src
+        tmp_dir = os.path.join(odoo_config["data_dir"], "qa_docs", "msds")
+        os.makedirs(tmp_dir, exist_ok=True)
+        path = os.path.join(tmp_dir, "tpl_%s_%s_%s.docx" % (scope, lang_key, uniq or "x"))
+        with open(path, "wb") as fh:
+            fh.write(src.getvalue() if hasattr(src, "getvalue") else src.read())
+        return path
+
     # ---- 组分 -------------------------------------------------------------- #
     def _ingredients(self, work, scope):
         """基础料 + 这一版配方：[(name_cn, name_en, cas, ratio)]，顺序照表。"""
@@ -82,7 +98,7 @@ class QaDocMsds(models.Model):
         if not base:
             from ..services.docx_writer import pct as pct_service
 
-            path, _label, _tpl = self.env["qa.doc.pct"]._template_for(scope)
+            path, _label, _tpl = self.env["qa.doc.pct"]._template_for(scope, work.customer_id)
             base = [pct_service.FormRow(r["cn"], r["en"], float(r["pct"] or 0), r["cas"])
                     for r in pct_service.template_base_rows(path)]
         for row in base:
@@ -192,7 +208,10 @@ class QaDocMsds(models.Model):
                 rows = [msds.MsdsRow(name=p["name"], cas=p["cas"], pct=p["pct"],
                                      ec=p["ec"], index=p["index"], clp=p["clp"],
                                      scl=p["scl"], wt=p["wt"]) for p in printed]
-                template = msds.template_path("%s_%s" % (scope, lang_key))
+                src, tpl_label, _tpl = self.env["qa.doc.template"].resolve(
+                    "msds_%s_%s" % (scope, lang_key), work.customer_id
+                )
+                template = self._template_file(src, scope, lang_key, work.id)
                 buf = io.BytesIO()
                 tmp = os.path.join(odoo_config["data_dir"], "qa_docs", "msds")
                 os.makedirs(tmp, exist_ok=True)
@@ -202,6 +221,11 @@ class QaDocMsds(models.Model):
                                    tox=tox, ident={"code": code, "flavor": flavor},
                                    sign={"by": maker or "",
                                          "date": str(work.msds_date or "")} if (maker or work.msds_date) else None)
+                if not isinstance(src, str):  # 客户专属版式是临时落盘的，填完就删
+                    try:
+                        os.remove(template)
+                    except OSError:
+                        pass
                 # 页眉那一行「编码：MSDS-…」（每页都有）：模板里没有，跟 PCT/TDS 一样后加
                 scope_cn = "海关" if scope == "customs" else "客户"
                 header_line = naming.header_text(
@@ -239,7 +263,7 @@ class QaDocMsds(models.Model):
                                    ("lang", "=", lang_key)], limit=1) or self
                 vals = {
                     "work_id": work.id, "scope": scope, "lang": lang_key,
-                    "template_text": os.path.basename(str(template)),
+                    "template_text": tpl_label,
                     "product_code": code, "flavor": flavor,
                     "row_count": result.rows, "missing": result.missing,
                     "hazard_text": result.hazard or hazard_res.summary(lang_key),

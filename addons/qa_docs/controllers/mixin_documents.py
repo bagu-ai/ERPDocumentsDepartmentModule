@@ -702,6 +702,7 @@ class DocumentsMixin:
             "product": m2o(work.product_id),
             "lot_no": s(work.lot_no),
             "prod_date": d(work.prod_date),
+            "customer": m2o(work.customer_id),
             "trade_name": s(work.trade_name),
             "flavor_name": s(work.flavor_name),
             "flavor_code": s(work.flavor_code),

@@ -104,6 +104,9 @@ class BatchesMixin:
         for key in ("trade_name", "flavor_name", "flavor_code", "particle_size", "unit_weight"):
             if key in data:
                 wvals[key] = (data.get(key) or "").strip() or None
+        if "customer_id" in data:
+            # 发货商换了，后面几步的版式也就跟着换；空值表示回到通用版式
+            wvals["customer_id"] = int(data.get("customer_id") or 0) or None
         if wvals:
             work.write(wvals)
         bvals = {}
@@ -123,6 +126,7 @@ class BatchesMixin:
         """开一张空白作业单：产品/批次等第①步导入成分表时自动认（不弹任何表单）。"""
         data = body()
         work = request.env["qa.doc.batch"].create({
+            "customer_id": int(data.get("customer_id") or 0) or None,
             "flavor_name": (data.get("flavor_name") or "").strip() or None,
             "flavor_code": (data.get("flavor_code") or "").strip() or None,
             "particle_size": (data.get("particle_size") or "").strip() or None,
@@ -182,6 +186,7 @@ class BatchesMixin:
             work = Work.create(
                 {
                     "batch_id": batch.id,
+                    "customer_id": int(data.get("customer_id") or 0) or None,
                     "flavor_name": (data.get("flavor_name") or "").strip() or None,
                     "flavor_code": (data.get("flavor_code") or "").strip() or None,
                     "particle_size": (data.get("particle_size") or "").strip() or None,
@@ -223,6 +228,7 @@ class BatchesMixin:
         work = request.env["qa.doc.batch"].create(
             {
                 "batch_id": batch.id,
+                "customer_id": int(data.get("customer_id") or 0) or None,
                 "flavor_name": (data.get("flavor_name") or "").strip() or None,
                 "flavor_code": (data.get("flavor_code") or "").strip() or None,
                 "particle_size": (data.get("particle_size") or "").strip() or None,

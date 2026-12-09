@@ -130,31 +130,13 @@ class QaDocPct(models.Model):
         return ident, doc_code
 
     def _template(self, market):
-        """这条记录这一版的模板（重新下载时用）。"""
-        return self._template_for(market)
+        """这条记录这一版的模板（重新下载时用）：按这一批的客户/发货商取。"""
+        return self._template_for(market, self.work_id.customer_id)
 
     @api.model
-    def _template_for(self, market):
-        """认这一版用哪份模板：模板记录挂了附件就用附件，否则用内置那两份之一。"""
-        tpl = self.env["qa.doc.template"].search(
-            [
-                ("doc_type", "=", DOC_TYPES[market]),
-                ("state", "=", "active"),
-                ("company_id", "=", self.env.company.id),
-            ],
-            order="version desc, id desc",
-            limit=1,
-        )
-        if tpl and tpl.attachment_id and tpl.attachment_id.raw:
-            return io.BytesIO(tpl.attachment_id.raw), "%s（%s）" % (tpl.name, tpl.version), tpl
-        path = os.path.join(_MODULE_DIR, "static", "docx", "pct_%s.docx" % market)
-        if not os.path.exists(path):
-            raise UserError(
-                "找不到%s PCT 的模板文件：%s\n\n"
-                "要么在「文档模板」里给 %s 型模板挂上附件，要么把工作台那份版式放到这个路径。"
-                % (MARKET_LABEL[market], path, DOC_TYPES[market])
-            )
-        return path, "内置版式（%s）" % os.path.basename(path), tpl or self.env["qa.doc.template"]
+    def _template_for(self, market, partner=None):
+        """认这一版用哪份模板：客户/发货商专属 → 通用 → 内置（见 qa.doc.template.resolve）。"""
+        return self.env["qa.doc.template"].resolve(DOC_TYPES[market], partner)
 
     # ---- 填表 ------------------------------------------------------------ #
     @api.model
@@ -178,7 +160,7 @@ class QaDocPct(models.Model):
 
         rec = self.search([("work_id", "=", work.id), ("market", "=", market)], limit=1)
         ident, doc_code = self._ident_of(work)
-        src, src_label, tpl = self._template_for(market)
+        src, src_label, tpl = self._template_for(market, work.customer_id)
         # 文件名那三段：编号、生产日期 20261020、批次 004（与工作台同一套算法）
         day, batch = naming.day8(work.prod_date), naming.batch_of(work.lot_no)
         file_name = naming.file_stem("PCT", doc_code, day, batch, SCOPES[market]) + ".docx"

@@ -76,22 +76,9 @@ class QaDocTds(models.Model):
 
     # ---- 模板 ------------------------------------------------------------ #
     @api.model
-    def _template_for(self, market):
-        tpl = self.env["qa.doc.template"].search(
-            [("doc_type", "=", DOC_TYPES[market]), ("state", "=", "active"),
-             ("company_id", "=", self.env.company.id)],
-            order="version desc, id desc", limit=1,
-        )
-        if tpl and tpl.attachment_id and tpl.attachment_id.raw:
-            return io.BytesIO(tpl.attachment_id.raw), "%s（%s）" % (tpl.name, tpl.version), tpl
-        path = os.path.join(_MODULE_DIR, "static", "docx", "tds_%s.docx" % market)
-        if not os.path.exists(path):
-            raise UserError(
-                "找不到%s TDS 的模板文件：%s\n\n"
-                "要么在「文档模板」里给 %s 型模板挂上附件，要么把工作台那份版式放到这个路径。"
-                % (MARKET_LABEL[market], path, DOC_TYPES[market])
-            )
-        return path, "内置版式（%s）" % os.path.basename(path), tpl or self.env["qa.doc.template"]
+    def _template_for(self, market, partner=None):
+        """认这一版用哪份模板：客户/发货商专属 → 通用 → 内置（见 qa.doc.template.resolve）。"""
+        return self.env["qa.doc.template"].resolve(DOC_TYPES[market], partner)
 
     # ---- 组分 ------------------------------------------------------------ #
     def _components(self, work, market):
@@ -103,7 +90,7 @@ class QaDocTds(models.Model):
         rows = []
         base = self.env["qa.doc.base"].form_rows_for(work, market)
         if not base:
-            src, _label, _tpl = self._template_for(market)
+            src, _label, _tpl = self._template_for(market, work.customer_id)
             base = [
                 pct.FormRow(r["cn"], r["en"], float(r["pct"] or 0), r["cas"])
                 for r in pct.template_base_rows(src)
@@ -163,7 +150,7 @@ class QaDocTds(models.Model):
                   "lot": coa.lot, "issue": coa.issue, "variants": []}
         for market in MARKET_LABEL:
             items = self._components(work, market)
-            src, src_label, tpl = self._template_for(market)
+            src, src_label, tpl = self._template_for(market, work.customer_id)
             try:
                 doc, res = tds.fill(src, items, coa, flavor=flavor, code=code)
             except ValueError as exc:
@@ -251,7 +238,7 @@ class QaDocTds(models.Model):
         self.ensure_one()
         if not self.components:
             raise UserError("这份 TDS 库里没存组分，重新跑一次第⑤步再来下载。")
-        src, _label, _tpl = self._template_for(self.market)
+        src, _label, _tpl = self._template_for(self.market, self.work_id.customer_id)
         coa = tds.Coa(product_code=self.product_code or "", lot=self.lot or "",
                       description="", flavor=self.flavor or "", qc=[tuple(r) for r in (self.qc or [])],
                       issue=self.issue or "")

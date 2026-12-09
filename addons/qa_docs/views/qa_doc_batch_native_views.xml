@@ -27,6 +27,7 @@
             <list string="作业单" decoration-muted="state == 'void'" create="false">
                 <field name="name"/>
                 <field name="product_id"/>
+                <field name="customer_id" optional="show"/>
                 <field name="lot_no"/>
                 <field name="prod_date"/>
                 <field name="trade_name"/>
@@ -88,6 +89,7 @@
                     <group>
                         <group string="产品与批次">
                             <field name="batch_id" options="{'no_create': True}"/>
+                            <field name="customer_id" placeholder="决定这批文档用谁的版式；留空 = 通用/内置版式"/>
                             <field name="product_id" readonly="1"/>
                             <field name="lot_no" readonly="1" help="由「拖两张记录表」里的图二自动带出"/>
                             <field name="prod_date" readonly="1" help="由「拖两张记录表」里的图二自动带出"/>
@@ -246,6 +248,7 @@
                 <field name="name" string="作业单 / 批号" filter_domain="['|', '|', '|', '|', ('name', 'ilike', self), ('lot_no', 'ilike', self), ('product_id.name', 'ilike', self), ('trade_name', 'ilike', self), ('flavor_name', 'ilike', self)]"/>
                 <field name="lot_no"/>
                 <field name="product_id"/>
+                <field name="customer_id"/>
                 <field name="trade_name"/>
                 <field name="flavor_name"/>
                 <filter name="f_draft" string="草稿" domain="[('state','=','draft')]"/>
@@ -260,6 +263,7 @@
                 <separator/>
                 <filter name="g_state" string="按状态" context="{'group_by':'state'}"/>
                 <filter name="g_product" string="按产品" context="{'group_by':'product_id'}"/>
+                <filter name="g_customer" string="按客户/发货商" context="{'group_by':'customer_id'}"/>
                 <filter name="g_flavor" string="按香型" context="{'group_by':'flavor_name'}"/>
                 <filter name="g_date" string="按生产日期" context="{'group_by':'prod_date:month'}"/>
             </search>

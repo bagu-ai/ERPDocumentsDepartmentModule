@@ -21,6 +21,26 @@
 
 > 说明：20.0.1.183.0–203.0 期间的改动没有逐版记录在本文件（历史缺失，不补造）；从 204.0 起恢复逐版记录。
 
+### [20.0.1.205.0] — 2026-12-09 — 按客户/发货商分版式（同一类文档，每家一套排版）
+
+- 文档模板 `qa.doc.template` 新增 `partner_id`（客户/发货商）：空 = 通用版式（谁都能用），填了 = 只给这一家出。
+  唯一约束由 `unique(doc_type, version)` 换成表达式唯一索引 `qa_doc_template_uniq_partner`
+  = `unique(doc_type, version, COALESCE(partner_id, 0))`——同一类同一版本，每家可以各挂一条。
+- 新增 `qa.doc.template.resolve(doc_type, partner)`：**专属版式 → 通用版式 → 模块内置版式** 三级回退，
+  返回「文件来源 / 说明文字 / 命中的模板记录」。谁都不绑时行为与 204.0 完全相同（内置 9 份字节不变）。
+- PCT / TDS / CoA / MSDS 四类生成全部改走 `resolve()`：CoA 以前写死 `static/docx/coa.docx`，现在也认模板记录；
+  MSDS 按「客户/海关 × 中/英」拆成 4 个 doc_type（`msds_customer_ch` 等），可分别挂不同版式。
+- 产物新增 `template_text`：PCT/TDS/CoA/MSDS 记录上多一列，写清这份文档「按谁的版式印的」。
+- 作业单 `qa.doc.batch` 新增 `customer_id`（跟随生产批次的客户，仍可手改）：一张单子按客户出文档；
+  批次列表/表单/搜索、模板列表/表单/搜索都加上这一维；`/api/v1/batches` 与 `/api/v1/batches/<id>/params`
+  接受 `customer_id`，`/api/v1/works/<id>` 返回 `customer`。
+- 新增 `migrations/20.0.1.205.0/pre-migrate.py`：删掉旧的 `qa_doc_template_uniq`。
+  （Odoo 不会自动清理「模型里已不存在的表对象」，不删就永远绑不了第二个客户的版式——这一条在升级时必踩。）
+  文件头带完整回滚步骤。
+- 测试 118 → **126 项 0 失败**（新增 `tests/test_template_partner.py` 8 项：回退顺序、两家同版本共存、
+  同一家重复被数据库挡住、空附件/归档模板不参与挑选、template_text 落库）。
+- 冒烟基线改名为 `scripts/smoke-baseline-20.0.1.205.0.txt`（路由没动，27 条指纹与前一份内容相同）。
+
 ### [20.0.1.204.0] — 2026-12-08 — 控制器拆分（纯重构，行为不变）
 
 - `controllers/api_v1.py`（3319 行）拆成 10 个文件：`page_templates.py`（HTML 模板）/ `common.py`（基础设施）/ `serializers.py`（通用序列化）+ 5 个功能域 mixin（`mixin_pages` / `mixin_documents` / `mixin_batches` / `mixin_outputs` / `mixin_tools`）；

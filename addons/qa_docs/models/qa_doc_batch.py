@@ -83,6 +83,12 @@ class QaDocBatch(models.Model):
     )
     lot_no = fields.Char(related="batch_id.lot_no", string="批号", store=True, index=True)
     prod_date = fields.Date(related="batch_id.production_date", string="生产日期", store=True)
+    # 这一批货发给谁：PCT / TDS / MSDS / CoA 都按它挑模板（模板上挂了「客户/发货商」的优先）
+    # 默认跟着生产批次的客户走，仍可手改（同一批分给两家时用得着）
+    customer_id = fields.Many2one(
+        related="batch_id.customer_id", string="客户/发货商", store=True, readonly=False,
+        index=True, help="决定这一批的文档用谁的版式；空=用通用/内置版式",
+    )
     # 第②步「产品标识」四项：商品名走产品/编号，香型、粒径、单粒重是这一批的参数
     trade_name = fields.Char(string="商品名或俗名", help="默认用产品编号；要手改就填这里，PCT 表 0 / MSDS 第 1 部分取它")
     flavor_name = fields.Char(string="香型", help="填「Cherry香」这种写法，PCT/TDS 抬头取它")

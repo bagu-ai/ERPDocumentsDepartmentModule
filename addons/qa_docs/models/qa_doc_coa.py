@@ -58,6 +58,7 @@ class QaDocCoa(models.Model):
     lot = fields.Char(string="生产批次（LOT NUMBER）")
     issue = fields.Char(string="签发日期")
     values = fields.Json(string="填进去的值")
+    template_text = fields.Char(string="版式", help="用的是哪份 CoA 版式：内置的，还是某客户/发货商的专用版式")
     parts = fields.Json(string="两图识别结果")
     trace = fields.Json(string="每个值从哪来")
     missing_text = fields.Char(string="没认到的字段")
@@ -247,10 +248,11 @@ class QaDocCoa(models.Model):
                 "作业单上的编号是「%s」，两张记录表上认到的是「%s」——不是同一批货。\n\n"
                 "批号和指标印在同一张 CoA 上，混了没人看得出来。" % (expected, got_code)
             )
+        src, tpl_label, _tpl = self.env["qa.doc.template"].resolve("coa", work.customer_id)
         try:
-            doc, vals, missing = coa.fill(TEMPLATE, data)
+            doc, vals, missing = coa.fill(src, data)
         except ValueError as exc:
-            raise UserError("CoA 填不了：%s" % exc) from exc
+            raise UserError("「%s」这份 CoA 填不了：%s" % (tpl_label, exc)) from exc
         # 页眉编码：跟 PCT/TDS/MSDS 一样加一行「Code：COA-…」（CoA 不分客户/海关与语言）
         coa_day = naming.day8(work.prod_date)
         coa_batch = naming.batch_of(vals.get("lot") or work.lot_no)
@@ -293,6 +295,7 @@ class QaDocCoa(models.Model):
             "product_code": vals.get("product_code"), "lot": vals.get("lot"),
             "issue": vals.get("issue"),
             "values": vals, "parts": {"lab": lab_sheet, "ident": ident_sheet},
+            "template_text": tpl_label,
             "trace": trace,
             "missing_text": "、".join(missing) or False,
             "warn_text": "\n".join(lab_sheet.get("notes") or [] + ident_sheet.get("notes") or []) or False,
@@ -383,7 +386,8 @@ class QaDocCoa(models.Model):
         vals = dict(self.values or {})
         for key, value in (patch or {}).items():
             vals[key] = "" if value is None else str(value).strip()
-        doc, _filled, _missing = coa.fill(TEMPLATE, vals)
+        src, _tpl_label, _tpl = self.env["qa.doc.template"].resolve("coa", self.work_id.customer_id)
+        doc, _filled, _missing = coa.fill(src, vals)
         work = self.work_id
         day = naming.day8(work.prod_date)
         batch = naming.batch_of(vals.get("lot") or work.lot_no)
@@ -428,7 +432,8 @@ class QaDocCoa(models.Model):
         self.ensure_one()
         if not self.values:
             raise UserError("这份 CoA 库里没存填进去的值，重新跑一次第④步再来下载。")
-        doc, _vals, _missing = coa.fill(TEMPLATE, dict(self.values))
+        src, _tpl_label, _tpl = self.env["qa.doc.template"].resolve("coa", self.work_id.customer_id)
+        doc, _vals, _missing = coa.fill(src, dict(self.values))
         # 下载这条路也要页眉编码（与生成时同源）
         vals = dict(self.values or {})
         work = self.work_id

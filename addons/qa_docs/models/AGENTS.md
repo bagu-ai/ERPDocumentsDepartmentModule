@@ -34,3 +34,6 @@
 3. 权限相关读 `docs/contracts/permissions.md`；
 4. 模块间只通过公开服务或事件交互，禁止直接读写别人表；
 5. 改完跑测试与 CI 检查（check_naming / check_events / check_agents），再提交。
+6. **取版式一律走 `qa.doc.template.resolve(doc_type, partner)`**（三级回退：专属 → 通用 → 内置），
+   不要自己 `search` 模板记录、更不要写死 `static/docx/xxx.docx`——CoA 就是这么写死过来的。
+   新增一类文档：先往 `qa_doc_rule.py` 的 `BUILTIN_DOCX` 登记内置版式，再加 `doc_type` 选项。
